@@ -4499,11 +4499,26 @@ function renderAnnuel(sim) {
       </div>
     </div>`;
 
+  // Revalorisations du SMIC en cours d'année (en jaune dans la colonne SMIC) et
+  // leur sort pour la réduction générale : depuis 2025 elle garde le SMIC du
+  // 1er janvier, que le back renvoie à part (smic_fillon).
+  const hausses = rows.filter((r, i) => i > 0 && r.smic !== smics[i - 1])
+    .map(r => `1<sup>er</sup> ${CT_MOIS[r.mois - 1]} : ${fmt(r.smic)}`);
+  const fillonGele = rows.every(r => r.smic_fillon === rows[0].smic_fillon)
+    && rows.some(r => r.smic !== r.smic_fillon);
+  const noteSmic = hausses.length ? `
+    <div style="font-size:0.70rem;color:var(--yellow);margin-bottom:0.4rem">
+      SMIC mensuel revalorisé en cours d'année — ${hausses.join(' ; ')} (au lieu de ${fmt(rows[0].smic)} en janvier).
+      ${fillonGele
+        ? `La réduction Fillon n'en tient pas compte : elle reste calculée toute l'année sur le SMIC du 1<sup>er</sup> janvier (${fmt(rows[0].smic_fillon)}).`
+        : `La réduction Fillon suit le SMIC revalorisé.`}
+    </div>` : '';
+
   el.innerHTML = `
     <div class="tbl-section-head"><span class="sh-fl">-&gt;</span> SIMULATION ANNUELLE ${sim.annee} <span class="sh-fl">&lt;-</span></div>
     <div style="font-size:0.70rem;color:var(--muted-txt);margin-bottom:0.4rem">
       Décembre inclut un 13e mois (salaire doublé). Brut total = 13 mois. Fillon régularisé sur rémunération annuelle réelle.
-    </div>
+    </div>${noteSmic}
     <table class="ann-tbl">
       ${thead}
       <tbody>${tbody}</tbody>

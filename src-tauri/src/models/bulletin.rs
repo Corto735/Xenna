@@ -578,6 +578,8 @@ pub struct LigneMensuelle {
     pub mois_libelle: String,
     #[serde(with = "rust_decimal::serde::str")] pub brut:             Decimal,
     #[serde(with = "rust_decimal::serde::str")] pub smic:             Decimal,
+    /// SMIC de référence de la réduction générale (gelé au 1er janvier depuis 2025).
+    #[serde(with = "rust_decimal::serde::str")] pub smic_fillon:      Decimal,
     #[serde(with = "rust_decimal::serde::str")] pub pmss:             Decimal,
     #[serde(with = "rust_decimal::serde::str")] pub total_sal:        Decimal,
     #[serde(with = "rust_decimal::serde::str")] pub total_pat_brut:   Decimal,

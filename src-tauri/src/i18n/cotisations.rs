@@ -803,6 +803,23 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
             _ => return None,
         },
         // Références de la réduction Fillon (chaîne {ref_smic}) — sans placeholder
+        // Hausses du SMIC 2026 non répercutées (préfixées à {ref_smic})
+        "REDUCTION_FILLON_HAUSSE_DEC_2026" => match lang {
+            "en" => "\nMonthly SMIC in force this month: {smic_courant} € (increase of 01/12/2026, decree no. 2026-1082 of 25/11/2026). Like the one of 01/06/2026, this increase is not passed on to the general reduction.",
+            "de" => "\nIn diesem Monat geltender monatlicher SMIC: {smic_courant} € (Anhebung zum 01.12.2026, Dekret Nr. 2026-1082 vom 25.11.2026). Wie die Anhebung zum 01.06.2026 wird sie nicht auf die allgemeine Senkung übertragen.",
+            "nl" => "\nMaandelijkse SMIC die deze maand geldt: {smic_courant} € (verhoging per 01/12/2026, decreet nr. 2026-1082 van 25/11/2026). Net als die van 01/06/2026 wordt deze verhoging niet doorgerekend in de algemene vermindering.",
+            "it" => "\nSMIC mensile in vigore questo mese: {smic_courant} € (aumento del 01/12/2026, decreto n. 2026-1082 del 25/11/2026). Come quello del 01/06/2026, questo aumento non si riflette sulla riduzione generale.",
+            "es" => "\nSMIC mensual vigente este mes: {smic_courant} € (subida del 01/12/2026, decreto n.º 2026-1082 de 25/11/2026). Al igual que la del 01/06/2026, esta subida no se traslada a la reducción general.",
+            _ => return None,
+        },
+        "REDUCTION_FILLON_HAUSSE_JUIN_2026" => match lang {
+            "en" => "\nMonthly SMIC in force this month: {smic_courant} € (increase of 01/06/2026), not passed on to the general reduction.",
+            "de" => "\nIn diesem Monat geltender monatlicher SMIC: {smic_courant} € (Anhebung zum 01.06.2026), nicht auf die allgemeine Senkung übertragen.",
+            "nl" => "\nMaandelijkse SMIC die deze maand geldt: {smic_courant} € (verhoging per 01/06/2026), niet doorgerekend in de algemene vermindering.",
+            "it" => "\nSMIC mensile in vigore questo mese: {smic_courant} € (aumento del 01/06/2026), non riflesso sulla riduzione generale.",
+            "es" => "\nSMIC mensual vigente este mes: {smic_courant} € (subida del 01/06/2026), no trasladado a la reducción general.",
+            _ => return None,
+        },
         "REDUCTION_FILLON_REF_2026" => match lang {
             "en" => "\n\nRef.: decree no. 2026-509 of 12/06/2026 (OJ 14/06/2026)\nCSS art. L241-13 and D241-7.",
             "de" => "\n\nRef.: Dekret Nr. 2026-509 vom 12.06.2026 (JO 14.06.2026)\nCSS Art. L241-13 und D241-7.",

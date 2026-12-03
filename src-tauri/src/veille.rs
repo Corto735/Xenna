@@ -76,6 +76,18 @@ pub enum Specificite {
 /// barèmes y ajoute une ligne dans le même commit (voir `CLAUDE.md`).
 pub const JOURNAL: &[MiseAJour] = &[
     MiseAJour {
+        date: "2026-12-03",
+        pays: Pays::France,
+        specificite: None,
+        objet: "SMIC revalorisé de 1,6 % au 1er décembre 2026 (décret n° 2026-1082 du 25/11/2026) : 12,51 € de l'heure, 1 897,35 € par mois. Non répercuté sur la réduction générale, qui reste calculée sur le SMIC du 1er janvier 2026 (1 823,03 €, décret n° 2026-509 du 12/06/2026). L'abattement « contrats courts » du prélèvement à la source qui en découle n'est pas encore publié au BOFiP (BOI-BAREME-000037) : 766 € reste appliqué",
+        taux: true,
+        sources: &[
+            "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000055143987",
+            "https://entreprendre.service-public.gouv.fr/actualites/A17008",
+            "https://www.legisocial.fr/actualites-sociales/8270-smic-1er-decembre-2026-decret-confirme-hausse-16.html",
+        ],
+    },
+    MiseAJour {
         date: "2026-10-28",
         pays: Pays::Italia,
         specificite: None,

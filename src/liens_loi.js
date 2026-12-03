@@ -171,6 +171,7 @@ const TEXTES = [
   t('\\bloi du 25 octobre 1919\\b', jorf('JORFTEXT000000869167')),
   t(`\\b${LOI} ${N}90-1168(?: ${DU} 29\\/12\\/1990)?|\\bloi de finances (?:du 29 décembre 1990|pour 1991)\\b`, jorf('JORFTEXT000000717191')),
   t(`\\b${ORDO} ${N}96-50(?: ${DU} 24\\/01\\/1996)?|\\bordonnance du 24 janvier 1996\\b`, jorf('JORFTEXT000000190291')),
+  t(`\\b${DECRET} ${N}2026-1082(?: ${DU} 25\\/11\\/2026| du 25 novembre 2026)?`, jorf('JORFTEXT000055143987')),
   t(`\\b${DECRET} ${N}2026-509(?: ${DU} 12\\/06\\/2026| du 12 juin 2026)?`, jorf('JORFTEXT000054248488')),
   t(`\\b${LOI} ${N}2003-47(?: ${DU} 17\\/01\\/2003)?|\\bloi (?:Fillon )?du 17(?:\\/01\\/| janvier )2003\\b`, jorf('JORFTEXT000000594652')),
   t('\\b(?:loi (?:locale )?du|local law of|lokales gesetz vom|lokale wet van|legge locale del|ley local del) 1(?:er juin |\\/06\\/)1924\\b', `${LF}/loda/id/LEGITEXT000006069443`),

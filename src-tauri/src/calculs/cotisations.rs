@@ -439,8 +439,22 @@ pub fn reduction_fillon(brut: Decimal, etp_pct: f64, absence_ratio: Decimal, ctx
     // n°2026-509 du 12/06/2026 a formalisé ce gel pour 2026 (neutralisation de la
     // revalorisation du SMIC au 1er juin) ; hors 2026 on ne cite que les articles.
     let annee = ctx.date_paie.format("%Y").to_string();
+    // Hausses de 2026 neutralisées : le SMIC en vigueur du mois est cité à côté du
+    // SMIC gelé, pour qu'on voie l'écart. Pas de « retenu » dans ces phrases :
+    // dsn.js relit le SMIC de référence sur ce mot.
+    let hausse_2026 = if ctx.date_paie >= chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()
+        && annee == "2026" {
+        ctx.expl("REDUCTION_FILLON_HAUSSE_DEC_2026",
+            "\nSMIC mensuel en vigueur ce mois : {smic_courant} € (hausse du 01/12/2026, décret n°2026-1082 du 25/11/2026). \
+            Pas plus que celle du 01/06/2026, cette hausse n'est répercutée sur la réduction générale.")
+    } else if ctx.date_paie >= chrono::NaiveDate::from_ymd_opt(2026, 6, 1).unwrap() && annee == "2026" {
+        ctx.expl("REDUCTION_FILLON_HAUSSE_JUIN_2026",
+            "\nSMIC mensuel en vigueur ce mois : {smic_courant} € (hausse du 01/06/2026), non répercuté sur la réduction générale.")
+    } else {
+        String::new()
+    }.replace("{smic_courant}", &eur(ctx.smic_mensuel));
     let ref_smic = if annee == "2026" {
-        ctx.expl("REDUCTION_FILLON_REF_2026",
+        hausse_2026 + &ctx.expl("REDUCTION_FILLON_REF_2026",
             "\n\nRéf. : décret n°2026-509 du 12/06/2026 (JO 14/06/2026)\nCSS art. L241-13 et D241-7.")
     } else {
         ctx.expl("REDUCTION_FILLON_REF", "\n\nRéf. : CSS art. L241-13 et D241-7.")

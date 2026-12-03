@@ -132,6 +132,7 @@ pub async fn generer_annee(
             mois_libelle:     MOIS_FR[(mois - 1) as usize].to_string(),
             brut:             brut_mois,
             smic:             ctx.smic_mensuel,
+            smic_fillon:      ctx.smic_mensuel_fillon,
             pmss:             ctx.pmss,
             total_sal,
             total_pat_brut,
