@@ -214,6 +214,10 @@ document.addEventListener("DOMContentLoaded", () => {
     _syncToggleUI('H');
   }
 
+  // « Soutenir le projet » ne figure au menu qu'une visite sur dix, tirée au
+  // sort à chaque chargement : rappeler sans harceler.
+  if (Math.random() < 0.1) document.getElementById('burger-mecenat')?.style.removeProperty('display');
+
   // Quand l'utilisateur tape manuellement, le toggle est désactivé
   ['d-prenom', 'm-prenom', 'd-nom', 'm-nom'].forEach(id => {
     document.getElementById(id)?.addEventListener('input', () => {
