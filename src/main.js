@@ -1,11 +1,12 @@
 import { trStatic, CAT_DICT, trCat, COUNTRY_DICT } from './lang.js';
 import { renderDsnPanel } from './dsn.js';
-import { poserGlossaire, activerGlossaire, glossaireHtml } from './glossaire.js';
+import { poserGlossaire, activerGlossaire } from './glossaire.js';
 import { tx, enClair } from './textes.js';
 import { composerBulletinPdf, modeleApplicable, nomFichierBulletin, montantNetSocial, regrouperCotisations } from './bulletin_pdf.js';
 import { demarrerLiens, delierDans, suspendreLiens } from './liens_loi.js';
 import pkg from '../package.json';
 import { amphInit, amphQuitter, amphVeille } from './amphipoolis.js';
+import { potiInit } from './potiidee.js';
 
 // ── Couche API : Tauri invoke en desktop, HTTP POST en web ───────────────────
 //
@@ -927,7 +928,7 @@ function esc(str) {
 
 // ── Vue active ───────────────────────────────────────────────────────────────
 window.setView = function (v) {
-  ['mobile', 'desktop', 'annuel', 'apropos', 'carnet', 'ccn', 'contact', 'contrat', 'gaabrielle', 'hercule', 'quizz', 'mecenat', 'meliinda', 'amphipoolis'].forEach(name =>
+  ['mobile', 'desktop', 'annuel', 'apropos', 'carnet', 'ccn', 'contact', 'contrat', 'gaabrielle', 'hercule', 'quizz', 'mecenat', 'meliinda', 'amphipoolis', 'potiidee'].forEach(name =>
     document.body.classList.toggle('is-' + name, v === name)
   );
   // La bascule ne reflète que le couple bureau/mobile : dans la vue annuelle
@@ -947,14 +948,11 @@ window.setView = function (v) {
   if (v === 'contrat')    contratInit();
   if (v === 'gaabrielle') gaabInit();
   if (v === 'hercule')    herculeInit();
-  if (v === 'apropos')    {
-    _humanInputLoad();
-    const g = document.getElementById('apropos-glossaire');
-    if (g && !g.innerHTML) g.innerHTML = glossaireHtml();
-  }
+  if (v === 'apropos')    _humanInputLoad();
   if (v === 'carnet')     _carnetLoad();
   if (v === 'ccn')        { _chakrramVeille(); ccnInit(); }
   if (v === 'meliinda')   meliindaInit();
+  if (v === 'potiidee')   potiInit(GAAB_EMPLOYES, api, esc);
   // Amphipoolis relit le serveur toutes les quelques secondes : seulement
   // tant que la vue est affichée.
   if (v === 'amphipoolis') amphInit(); else amphQuitter();
@@ -6572,7 +6570,17 @@ function openBurger()  {
 }
 window.closeBurger = function() {
   burgerBtn.classList.remove('open');
-  burgerMenu.classList.remove('open');
+  burgerMenu.classList.remove('open', 'protos');
+};
+// Menu des prototypes : remplace la page principale du menu ; la fermeture
+// du menu le referme aussi, la prochaine ouverture repart de l'accueil.
+window.ouvrirProtos = function() {
+  burgerMenu.classList.add('protos');
+  burgerMenu.querySelector('#burger-protos .burger-item:not(.burger-item--retour)')?.focus();
+};
+window.fermerProtos = function() {
+  burgerMenu.classList.remove('protos');
+  burgerMenu.querySelector('.burger-item--protos')?.focus();
 };
 
 burgerBtn.addEventListener('click', e => {

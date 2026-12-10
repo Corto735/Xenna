@@ -21,6 +21,9 @@ export const STATIC_DICT = {
   'La Forge':               ['The Forge', 'Die Schmiede', 'De Smidse', 'La Fucina', 'La Fragua'],
   'À propos':               ['About', 'Über uns', 'Over ons', 'Informazioni', 'Acerca de'],
   'Menu':                   ['Menu', 'Menü', 'Menu', 'Menu', 'Menú'],
+  'Prototypes':             ['Prototypes', 'Prototypen', 'Prototypes', 'Prototipi', 'Prototipos'],
+  'MENU DES PROTOTYPES':    ['PROTOTYPES MENU', 'PROTOTYPEN-MENÜ', 'MENU VAN DE PROTOTYPES', 'MENU DEI PROTOTIPI', 'MENÚ DE PROTOTIPOS'],
+  'Retour':                 ['Back', 'Zurück', 'Terug', 'Indietro', 'Volver'],
 
   // ── Formulaire salarié ───────────────────────────────────────────────────
   'SAISIE SALARIÉ':         ['EMPLOYEE DETAILS', 'MITARBEITERDATEN', 'WERKNEMERSINVOER', 'DATI DIPENDENTE', 'DATOS DEL EMPLEADO'],
@@ -236,7 +239,6 @@ export const STATIC_DICT = {
   'Domicile fiscal':         ['Tax residence', 'Steuerlicher Wohnsitz', 'Fiscale woonplaats', 'Domicilio fiscale', 'Domicilio fiscal'],
   'Contrat court (≤ 2 mois)': ['Short contract (≤ 2 months)', 'Kurzer Vertrag (≤ 2 Monate)', 'Kort contract (≤ 2 maanden)', 'Contratto breve (≤ 2 mesi)', 'Contrato corto (≤ 2 meses)'],
   'Cas types':               ['Sample cases', 'Beispielfälle', 'Voorbeeldgevallen', 'Casi tipo', 'Casos tipo'],
-  'LE VOCABULAIRE DU BULLETIN': ['PAYSLIP VOCABULARY', 'DAS VOKABULAR DER ABRECHNUNG', 'DE WOORDENSCHAT VAN DE LOONBRIEF', 'IL LESSICO DELLA BUSTA PAGA', 'EL VOCABULARIO DE LA NÓMINA'],
   'VEILLE RÉGLEMENTAIRE ET LÉGISLATIVE': ['REGULATORY AND LEGISLATIVE MONITORING', 'REGULATORISCHE UND GESETZLICHE BEOBACHTUNG', 'OPVOLGING VAN REGELGEVING EN WETGEVING', 'MONITORAGGIO NORMATIVO E LEGISLATIVO', 'VIGILANCIA REGLAMENTARIA Y LEGISLATIVA'],
 
   // ── Simulation annuelle ──────────────────────────────────────────────────

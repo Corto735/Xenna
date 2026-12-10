@@ -180,7 +180,7 @@ fn quota_pour(chemin: &str) -> Option<(u32, Duration)> {
     // Calculs : bon marché à l'unité, mais c'est le gros du trafic anonyme.
     if chemin.starts_with("/api/calculer_bulletin") || chemin.starts_with("/api/simuler_annee")
         || chemin == "/api/esat_minimum" || chemin == "/api/plafond_ss"
-        || chemin == "/api/taux_change"
+        || chemin == "/api/taux_change" || chemin == "/api/potiidee_bilan"
     {
         return Some((120, Duration::from_secs(60)));
     }
@@ -383,6 +383,30 @@ async fn handle_taux_change() -> Result<impl IntoResponse, ApiError> {
     })
 }
 
+#[derive(Deserialize)]
+struct PotiideeReq {
+    #[serde(rename = "datePaie")]
+    date_paie: String,
+    effectif: Vec<xenna_paie_lib::potiidee::Collegue>,
+    dons: Vec<xenna_paie_lib::potiidee::Don>,
+}
+
+/// Potiidée (prototype) : jetons de gratitude validés et chiffrés par le moteur.
+async fn handle_potiidee(
+    State(pool): State<Db>,
+    Json(req): Json<PotiideeReq>,
+) -> Result<impl IntoResponse, ApiError> {
+    let date = NaiveDate::parse_from_str(&req.date_paie, "%Y-%m-%d")
+        .map_err(|_| ApiError(format!("Date invalide : '{}'", req.date_paie)))?;
+    let ctx = ContextPaie::charger(&pool, date).await.map_err(|e| {
+        tracing::error!("ContextPaie::charger error: {:?}", e);
+        ApiError("Erreur interne du serveur".into())
+    })?;
+    xenna_paie_lib::potiidee::bilan(&req.effectif, &req.dons, &ctx)
+        .map(Json)
+        .map_err(ApiError)
+}
+
 async fn handle_bulletin(
     State(pool): State<Db>,
     Json(req): Json<BulletinReq>,
@@ -491,6 +515,7 @@ async fn main() {
         .route("/api/veille_baremes", post(handle_veille))
         .route("/api/veille_baremes_tous", post(handle_veille_tous))
         .route("/api/journal_baremes", post(handle_journal))
+        .route("/api/potiidee_bilan", post(handle_potiidee))
         .route("/api/generer_contrat_pdf", post(handle_contrat_pdf))
         .route("/api/generer_bulletin_pdf", post(handle_bulletin_pdf))
         .route("/altcha/challenge", get(altcha_challenge))

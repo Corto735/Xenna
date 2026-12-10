@@ -81,7 +81,7 @@ export const GLOSSAIRE = [
 const PAR_CLE = new Map(GLOSSAIRE.map(g => [g.cle, g]));
 
 // Pas de bulle dans les contrôles, les montants cliquables ni dans une bulle déjà posée.
-const EXCLUS = 'button, input, select, textarea, a, dfn, label, script, style, pre, .fm-val, .sb-val, .mob-val, .cc-val, .formula-star, .vc-bascule, .glo-liste';
+const EXCLUS = 'button, input, select, textarea, a, dfn, label, script, style, pre, .fm-val, .sb-val, .mob-val, .cc-val, .formula-star, .vc-bascule';
 
 const _echap = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -177,11 +177,4 @@ export function activerGlossaire() {
     if (!_cible) return;
     if (_cible.isConnected) _montrer(_cible); else _cacher();
   }, { passive: true });
-}
-
-/** Liste complète, pour la page « À propos ». */
-export function glossaireHtml() {
-  return `<dl class="glo-liste">${[...GLOSSAIRE]
-    .sort((a, b) => a.terme.localeCompare(b.terme, 'fr'))
-    .map(g => `<div><dt>${_echap(g.terme)}</dt><dd>${_echap(g.def)}</dd></div>`).join('')}</dl>`;
 }

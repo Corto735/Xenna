@@ -1309,10 +1309,49 @@
                       padding: 0.55rem 0.7rem; font-size: 0.68rem; line-height: 1.5; letter-spacing: 0.02em;
                       box-shadow: 0 4px 14px rgba(0,0,0,0.5); pointer-events: none; text-transform: none; font-weight: normal; }
     .glo-bulle strong { color: var(--blue); }
-    .glo-liste      { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.5rem 1.2rem;
-                      font-size: 0.68rem; line-height: 1.55; margin: 0 0 1.75rem; }
-    .glo-liste dt   { color: var(--white); }
-    .glo-liste dd   { margin: 0.1rem 0 0; color: var(--muted-txt); }
+    /* ── Schéma de fonctionnement (À propos) ──
+       Étages = briques logiques, flèches = routes. Couleurs par nature :
+       bleu = interface, or = moteur Rust, vert = données, violet = modules. */
+    .arch           { font-size: 0.68rem; line-height: 1.5; margin: 0 0 1.75rem; color: var(--muted-txt); }
+    .arch-intro     { margin-bottom: 0.9rem; }
+    .arch-legende   { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-bottom: 1rem; font-size: 0.6rem; letter-spacing: 0.06em; }
+    .arch-legende span::before { content: '■ '; }
+    .arch-l-ui::before   { color: var(--blue); }
+    .arch-l-rust::before { color: var(--or); }
+    .arch-l-data::before { color: var(--green); }
+    .arch-l-mod::before  { color: var(--purple); }
+    .arch-corps     { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: 1rem; align-items: start; }
+    @media (max-width: 760px) { .arch-corps { grid-template-columns: 1fr; } }
+    .arch-etage     { border: 1px solid var(--border); border-left: 3px solid var(--c, var(--blue)); background: var(--bg3); padding: 0.65rem 0.8rem; }
+    .arch-etage--ui   { --c: var(--blue); }
+    .arch-etage--rust { --c: var(--or); }
+    .arch-etage--data { --c: var(--green); }
+    .arch-etage--mod  { --c: var(--purple); }
+    .arch-titre     { color: var(--c, var(--blue)); font-size: 0.62rem; letter-spacing: 0.14em; margin-bottom: 0.35rem; }
+    .arch-titre b   { color: var(--white); font-weight: normal; }
+    .arch-etage p   { margin: 0.2rem 0; }
+    .arch-etage strong { color: var(--text); font-weight: normal; }
+    .arch-code      { font-family: var(--font-mono); color: var(--gray-txt); font-size: 0.95em; }
+    .arch-puces     { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
+    .arch-puces span { border: 1px solid var(--border); padding: 0.1rem 0.4rem; font-size: 0.6rem; color: var(--text); }
+    .arch-route     { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0 0.35rem 1.1rem; font-size: 0.62rem; color: var(--gray-txt); }
+    .arch-route::before { content: '▼'; color: var(--blue); font-size: 0.7rem; }
+    .arch-route--retour::before { content: '▲'; color: var(--or); }
+    .arch-double    { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.4rem; }
+    @media (max-width: 520px) { .arch-double { grid-template-columns: 1fr; } }
+    .arch-double > div { border: 1px dashed var(--border); padding: 0.45rem 0.55rem; }
+    .arch-chaine    { list-style: none; counter-reset: arch; margin: 0.45rem 0 0; padding: 0; }
+    .arch-chaine > li { counter-increment: arch; position: relative; padding: 0.35rem 0 0.35rem 1.9rem; border-top: 1px dotted var(--border); }
+    .arch-chaine > li::before { content: counter(arch); position: absolute; left: 0.2rem; top: 0.35rem; width: 1.15rem; height: 1.15rem;
+                      border: 1px solid var(--or); color: var(--or); text-align: center; line-height: 1.15rem; font-size: 0.58rem; }
+    .arch-fil       { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.3rem; }
+    .arch-fil span  { border: 1px solid var(--or); color: var(--text); padding: 0.08rem 0.35rem; font-size: 0.6rem; }
+    .arch-fil i     { font-style: normal; color: var(--or); }
+    .arch-branche   { margin-top: 0.5rem; border: 1px dashed var(--or); padding: 0.45rem 0.55rem; }
+    .arch-cote      { display: flex; flex-direction: column; gap: 0.6rem; }
+    .arch-mods      { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+    .arch-mods li   { padding: 0.25rem 0; border-top: 1px dotted var(--border); }
+    .arch-mods li strong { display: block; }
     /* Cas types (sous le bouton de lien) */
     .cas-types      { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.8rem; font-size: 0.6rem;
                       letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim-txt); }
@@ -2703,6 +2742,17 @@
       text-align: center;
       display: inline-block;
     }
+    /* Deux pages dans le même menu : la principale, et le menu des prototypes
+       qui la remplace (classe .protos sur le menu) jusqu'au retour ou à la fermeture. */
+    .burger-page { display: flex; flex-direction: column; }
+    .burger-page--protos,
+    .burger-menu.protos .burger-page--main { display: none; }
+    .burger-menu.protos .burger-page--protos { display: flex; }
+    .burger-page .burger-item:last-child { border-bottom: none; }
+    .burger-item-fleche { margin-left: auto; color: var(--muted-txt); }
+    .burger-item--retour { font-size: 0.68rem; color: var(--muted-txt); }
+    .burger-titre { padding: 0.5rem 1rem 0.4rem; font-size: 0.6rem; letter-spacing: 0.14em; color: var(--blue);
+                    border-bottom: 1px solid var(--border); }
     .burger-item-sub {
       display: block;
       font-size: 0.62rem;
@@ -2980,6 +3030,81 @@
     body.is-amphipoolis .view-annuel { display: none !important; }
     body.is-amphipoolis .view-bar    { display: none !important; }
     body.is-amphipoolis .view-amphipoolis { display: flex; }
+
+    /* ══════════════════════════════
+       POTIIDÉE (prototype) — jetons de gratitude entre collègues
+       Or = remerciement, rose = reconnaissance ; le reste suit le thème.
+    ══════════════════════════════ */
+    .view-potiidee  { display: none; padding: 1.5rem; max-width: 68.75rem; margin: 0 auto 3rem; }
+    body.is-potiidee .view-desktop,
+    body.is-potiidee .view-mobile,
+    body.is-potiidee .view-annuel  { display: none !important; }
+    body.is-potiidee .view-bar     { display: none !important; }
+    body.is-potiidee .view-potiidee { display: block; }
+    .poti-kicker    { font-size: 0.58rem; color: var(--dim-txt); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 0.6rem; }
+    .poti-intro     { font-size: 0.72rem; line-height: 1.6; color: var(--muted-txt); margin-bottom: 1.2rem; max-width: 46rem; }
+    .poti-intro strong { color: var(--text); font-weight: normal; }
+    .poti-budget    { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; padding: 0.7rem 0.9rem; margin-bottom: 1rem;
+                      border: 1px solid var(--border); background: var(--bg3); }
+    .poti-budget > div { display: flex; align-items: center; gap: 0.35rem; }
+    .poti-budget-lbl { font-size: 0.6rem; letter-spacing: 0.08em; color: var(--muted-txt); margin-right: 0.4rem; }
+    .poti-jeton     { font-size: 1rem; line-height: 1; transition: opacity 0.2s; }
+    .poti-jeton--merci { color: var(--or); }
+    .poti-jeton--reco  { color: var(--pink); }
+    .poti-jeton--donne { opacity: 0.18; }
+    .poti-corps     { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.2rem; align-items: start; }
+    @media (max-width: 860px) { .poti-corps { grid-template-columns: 1fr; } }
+    .poti-liste     { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+    .poti-col       { border-bottom: 1px solid var(--border); }
+    .poti-col--ouvert { background: var(--bg3); }
+    .poti-col-tete  { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.55rem 0.4rem; }
+    .poti-col-id    { font-size: 0.72rem; color: var(--text); min-width: 0; flex: 1 1 18rem; }
+    .poti-col-id strong { font-weight: normal; color: var(--white); }
+    .poti-col-poste,
+    .poti-col-meta  { display: block; font-size: 0.62rem; color: var(--muted-txt); }
+    .poti-col-meta  { color: var(--dim-txt); }
+    .poti-recu      { margin-left: 0.3rem; letter-spacing: 0.1em; color: var(--or); font-size: 0.7rem; }
+    .poti-col-actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
+    .poti-btn       { background: none; border: 1px solid var(--or); color: var(--or); font-family: inherit; font-size: 0.62rem;
+                      letter-spacing: 0.06em; padding: 0.3rem 0.6rem; cursor: pointer; }
+    .poti-btn:hover:not(:disabled),
+    .poti-btn:focus-visible { background: var(--or); color: var(--bg3); }
+    .poti-btn--reco { border-color: var(--pink); color: var(--pink); }
+    .poti-btn--reco:hover:not(:disabled),
+    .poti-btn--reco:focus-visible { background: var(--pink); color: var(--bg3); }
+    .poti-btn--ok   { border-color: var(--green); color: var(--green); }
+    .poti-btn--ok:hover,
+    .poti-btn--ok:focus-visible { background: var(--green); color: var(--bg3); }
+    .poti-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .poti-form      { padding: 0 0.4rem 0.7rem; }
+    .poti-form label { display: block; font-size: 0.64rem; color: var(--blue); letter-spacing: 0.06em; margin-bottom: 0.3rem; }
+    .poti-form textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+                      font-family: inherit; font-size: 0.72rem; line-height: 1.5; padding: 0.45rem 0.55rem; resize: vertical; }
+    .poti-form textarea:focus { outline: none; border-color: var(--blue); }
+    .poti-form-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+    .poti-compte    { font-size: 0.6rem; color: var(--green); }
+    .poti-compte--court { color: var(--dim-txt); }
+    .poti-form-aide { font-size: 0.6rem; color: var(--dim-txt); margin-right: auto; }
+    .poti-erreur    { margin-top: 0.4rem; font-size: 0.64rem; color: var(--red); }
+    .poti-titre     { font-size: 0.6rem; letter-spacing: 0.14em; color: var(--blue); margin: 0 0 0.45rem; }
+    .poti-titre:not(:first-child) { margin-top: 1.2rem; }
+    .poti-journal   { list-style: none; margin: 0; padding: 0; }
+    .poti-journal li { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px dotted var(--border); font-size: 0.66rem; }
+    .poti-journal li > div { flex: 1; min-width: 0; }
+    .poti-journal strong { font-weight: normal; color: var(--white); }
+    .poti-journal-motif { display: block; color: var(--muted-txt); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .poti-retirer   { background: none; border: none; color: var(--dim-txt); cursor: pointer; font-size: 0.9rem; line-height: 1; padding: 0 0.2rem; }
+    .poti-retirer:hover,
+    .poti-retirer:focus-visible { color: var(--red); }
+    .poti-cout      { width: 100%; border-collapse: collapse; font-size: 0.62rem; }
+    .poti-cout th   { text-align: right; font-weight: normal; color: var(--dim-txt); padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--border); }
+    .poti-cout td   { text-align: right; padding: 0.25rem 0.3rem; color: var(--text); border-bottom: 1px dotted var(--border); white-space: nowrap; }
+    .poti-cout th:first-child,
+    .poti-cout td:first-child { text-align: left; white-space: normal; }
+    .poti-cout td:last-child { color: var(--or); }
+    .poti-cout tfoot td { color: var(--white); border-bottom: none; border-top: 1px solid var(--border); }
+    .poti-note      { font-size: 0.62rem; line-height: 1.55; color: var(--dim-txt); margin: 0.6rem 0 0.8rem; }
+    .poti-note strong { color: var(--or); font-weight: normal; }
 
     .view-amphipoolis {
       display: none; flex-direction: column; align-items: center;
@@ -3834,6 +3959,7 @@
     body.is-mecenat    .page-exit,
     body.is-contrat    .page-exit,
     body.is-annuel     .page-exit,
+    body.is-potiidee   .page-exit,
     body.is-amphipoolis .page-exit { display: flex; }
 
     @media (max-width: 680px) {
@@ -3849,6 +3975,7 @@
       body.is-mecenat    .page-exit,
       body.is-contrat    .page-exit,
       body.is-annuel     .page-exit,
+      body.is-potiidee   .page-exit,
       body.is-amphipoolis .page-exit {
         position: fixed;
         bottom: 1.5rem;
@@ -4063,6 +4190,35 @@
         <span></span>
       </button>
       <nav class="burger-menu" id="burger-menu" aria-label="Navigation principale">
+        <!-- Menu des prototypes : remplace la page principale du menu tant qu'il est ouvert. -->
+        <div class="burger-page burger-page--protos" id="burger-protos" role="group" aria-label="Menu des prototypes">
+          <button class="burger-item burger-item--retour" type="button" onclick="fermerProtos()">
+            <span class="burger-item-icon" aria-hidden="true">‹</span>
+            Retour
+          </button>
+          <div class="burger-titre">MENU DES PROTOTYPES</div>
+          <button class="burger-item" onclick="setView('meliinda'); closeBurger()">
+            <span class="burger-item-icon">▍</span>
+            Meliinda
+          </button>
+          <button class="burger-item" onclick="setView('amphipoolis'); closeBurger()">
+            <span class="burger-item-icon">♟</span>
+            Amphipoolis
+          </button>
+          <button class="burger-item" onclick="setView('ccn'); closeBurger()">
+            <span class="burger-item-icon">◎</span>
+            Le Chakrram<sup class="ccn-idcc">IDCC</sup>
+          </button>
+          <button class="burger-item" onclick="setView('quizz'); closeBurger()">
+            <span class="burger-item-icon">✦</span>
+            Cyyrène <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">Quizz</span>
+          </button>
+          <button class="burger-item" onclick="setView('potiidee'); closeBurger()">
+            <span class="burger-item-icon">⚘</span>
+            Potiidée <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">Gratitude</span>
+          </button>
+        </div>
+        <div class="burger-page burger-page--main">
         <button class="burger-item burger-item--majeur" style="font-size:0.88rem" onclick="setView('desktop'); closeBurger()">
           <span class="burger-item-icon" style="display:inline-flex;align-items:center;justify-content:center">
             <span class="pastille-or"></span>
@@ -4077,21 +4233,9 @@
           <span class="burger-item-icon">□</span>
           Hercuule <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">Compta</span>
         </button>
-        <button class="burger-item" onclick="setView('meliinda'); closeBurger()">
-          <span class="burger-item-icon">▍</span>
-          Meliinda <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">prototype</span>
-        </button>
-        <button class="burger-item" onclick="setView('amphipoolis'); closeBurger()">
-          <span class="burger-item-icon">♟</span>
-          Amphipoolis <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">prototype</span>
-        </button>
-        <button class="burger-item" onclick="setView('ccn'); closeBurger()">
-          <span class="burger-item-icon">◎</span>
-          Le Chakrram<sup class="ccn-idcc">IDCC</sup>
-        </button>
-        <button class="burger-item" onclick="setView('quizz'); closeBurger()">
-          <span class="burger-item-icon">✦</span>
-          Cyyrène <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">Quizz</span>
+        <button class="burger-item burger-item--protos" type="button" aria-haspopup="true" aria-controls="burger-protos" onclick="ouvrirProtos()">
+          <span class="burger-item-icon">⚗</span>
+          Prototypes <span class="burger-item-fleche" aria-hidden="true">›</span>
         </button>
         <button id="burger-login" class="burger-item" style="display:none" onclick="window.location.href='/la_forge'; closeBurger()">
           <span class="burger-item-icon">⬡</span>
@@ -4113,6 +4257,7 @@
           <span class="burger-item-icon">♥</span>
           Soutenir le projet
         </button>
+        </div>
       </nav>
     </div>
 
@@ -5272,9 +5417,128 @@
       et l'application de bureau. Interface en JavaScript simple, sans framework.
     </div>
 
-    <!-- ── Glossaire (src/glossaire.js) ── -->
-    <div class="sect-label">LE VOCABULAIRE DU BULLETIN</div>
-    <div id="apropos-glossaire"></div>
+    <!-- ── Schéma de fonctionnement ── -->
+    <div class="sect-label">LE SCHÉMA : COMMENT ÇA MARCHE</div>
+    <div class="arch">
+      <div class="arch-intro">
+        Le trajet d'un bulletin, du clic au PDF. Chaque bloc est une brique logique,
+        chaque flèche une route : ce qui circule et par où.
+      </div>
+      <div class="arch-legende">
+        <span class="arch-l-ui">Interface (navigateur)</span>
+        <span class="arch-l-rust">Moteur Rust</span>
+        <span class="arch-l-data">Données</span>
+        <span class="arch-l-mod">Autres modules</span>
+      </div>
+
+      <div class="arch-corps">
+        <div>
+          <!-- ① Saisie -->
+          <div class="arch-etage arch-etage--ui">
+            <div class="arch-titre">① <b>VOUS SAISISSEZ</b> · INTERFACE</div>
+            <p>Une page HTML et du JavaScript simple, sans framework (<span class="arch-code">index.html</span>, <span class="arch-code">src/*.js</span>).
+               Rien n'est calculé ici : l'interface rassemble la demande.</p>
+            <div class="arch-puces">
+              <span>Salaire brut ou net visé</span><span>Date de paie</span><span>Pays (44 régimes)</span>
+              <span>Statut, temps de travail</span><span>Absence</span><span>Heures supp.</span>
+              <span>Avantages en nature</span><span>Paramètres (si APPLIQUER est cochée)</span>
+            </div>
+          </div>
+
+          <div class="arch-route">bouton CALCULER → <span class="arch-code">api('calculer_bulletin', demande)</span></div>
+
+          <!-- ② Passerelle -->
+          <div class="arch-etage arch-etage--ui">
+            <div class="arch-titre">② <b>LA PASSERELLE</b> · UNE FONCTION, DEUX CHEMINS</div>
+            <p>La même fonction <span class="arch-code">api()</span> choisit le chemin selon l'endroit où tourne Xenna :</p>
+            <div class="arch-double">
+              <div><strong>Application de bureau</strong> (Tauri)<br>
+                appel direct au moteur, sans réseau ;<br>base dans le dossier de l'application.</div>
+              <div><strong>Site web</strong> (serveur Axum, Clever Cloud)<br>
+                <span class="arch-code">POST /api/calculer_bulletin</span> ;<br>quotas par adresse, base <span class="arch-code">xenna.db</span>.</div>
+            </div>
+            <p>Derrière les deux : la même bibliothèque Rust, donc le même résultat au centime.</p>
+          </div>
+
+          <div class="arch-route">demande en JSON : salarié, date, langue, absence, net visé</div>
+
+          <!-- ③ Moteur -->
+          <div class="arch-etage arch-etage--rust">
+            <div class="arch-titre">③ <b>LE MOTEUR</b> · RUST, DÉCIMALES EXACTES</div>
+            <ol class="arch-chaine">
+              <li><strong>Charger le contexte de la date.</strong> <span class="arch-code">ContextPaie</span> lit en une seule passe
+                tous les taux, plafonds (SMIC, PMSS) et barèmes valides à la date de paie. Ensuite, plus aucune lecture :
+                le calcul est pur, rejouable à l'identique.</li>
+              <li><strong>Aiguiller vers le bon régime.</strong> France, fonction publique territoriale, ou l'un des 42 pays :
+                chacun a son calculateur (cotisations, impôt local, plafonds).</li>
+              <li><strong>Calculer le bulletin français</strong>, dans cet ordre :
+                <div class="arch-fil">
+                  <span>Absence : retenue, maintien, IJSS</span><i>→</i>
+                  <span>Heures supp.</span><i>→</i>
+                  <span>Avantages en nature</span><i>→</i>
+                  <span>Assiette</span><i>→</i>
+                  <span>Cotisations ligne à ligne, salarié et employeur</span><i>→</i>
+                  <span>Réduction générale</span><i>→</i>
+                  <span>CSG / CRDS</span><i>→</i>
+                  <span>Net imposable, net à payer, coût employeur</span>
+                </div>
+                En arrêt maladie subrogé, une garantie du net ajuste le brut pour que le salarié ne gagne ni ne perde
+                à cause des IJSS.</li>
+              <li><strong>Compléter.</strong> Prélèvement à la source (grille datée), taux changés depuis douze mois,
+                droits retraite du mois, alertes de seuil, histoire de chaque cotisation, libellés et explications
+                dans la langue choisie (six langues).</li>
+            </ol>
+            <div class="arch-branche">
+              <strong>Paye inversée.</strong> Si vous visez un net, le moteur cherche le brut par approximations
+              successives (dichotomie) : il relance tout le calcul ci-dessus jusqu'à tomber sur le net au centime.
+            </div>
+          </div>
+
+          <div class="arch-route arch-route--retour">le bulletin revient en JSON : lignes, bases, taux, montants, explications, textes de loi</div>
+
+          <!-- ④ Restitution -->
+          <div class="arch-etage arch-etage--ui">
+            <div class="arch-titre">④ <b>L'INTERFACE RESTITUE</b></div>
+            <p>Affichage bureau ou mobile, puis des usages qui partent du même bulletin :</p>
+            <div class="arch-puces">
+              <span>Définitions au survol</span><span>Liens Légifrance</span><span>Fraîcheur des barèmes</span>
+              <span>Vue « comme sur mon bulletin »</span><span>Extrait DSN annoté</span><span>Écritures comptables (Hercuule)</span>
+            </div>
+            <p style="margin-top:0.45rem">Deux d'entre eux repartent vers le moteur :</p>
+            <div class="arch-double">
+              <div><strong>Bulletin PDF</strong><br>l'interface regroupe les lignes,
+                Rust compose la page A4 (<span class="arch-code">generer_bulletin_pdf</span>).</div>
+              <div><strong>Simulation annuelle</strong><br>douze mois et régularisation
+                de la réduction générale (<span class="arch-code">simuler_annee</span>).</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Colonne : données et modules -->
+        <div class="arch-cote">
+          <div class="arch-etage arch-etage--data">
+            <div class="arch-titre"><b>LES DONNÉES</b></div>
+            <p><strong>Base SQLite</strong> : taux datés, plafonds, barèmes par tranches, conventions collectives.
+              155 migrations, rejouées au démarrage : chaque valeur a sa date de début, sa date de fin et sa source.</p>
+            <p><strong>Veille</strong> : jusqu'à quelle année chaque régime est à jour, déclaré dans le code et daté au journal.</p>
+            <p><strong>Cours de change</strong> : BCE du jour, gardés 6 h. Ils servent seulement à convertir la saisie, jamais le calcul.</p>
+            <p><strong>Traduction</strong> : dictionnaires intégrés ; à défaut, service MyMemory.</p>
+          </div>
+          <div class="arch-etage arch-etage--mod">
+            <div class="arch-titre"><b>LES AUTRES MODULES</b></div>
+            <ul class="arch-mods">
+              <li><strong>Gaabrielle RH</strong>contrat de travail : clauses assemblées par l'interface, PDF composé par Rust.</li>
+              <li><strong>Le Chakrram</strong>conventions collectives et journal de veille (<span class="arch-code">/api/ccn</span>).</li>
+              <li><strong>Cyyrène</strong>quizz, scores et suggestions (<span class="arch-code">/quizz</span>).</li>
+              <li><strong>La Forge</strong>comptes contributeurs et forum (<span class="arch-code">/la_forge</span>).</li>
+              <li><strong>Amphipoolis</strong>discussion sous pseudonyme, modérée message par message.</li>
+              <li><strong>Meliinda</strong>empreinte de frappe : enregistrement et relecture.</li>
+            </ul>
+            <p style="margin-top:0.4rem">Sur le site, chacun a ses routes sur le même serveur et la même base.</p>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- ── Licence GPL-3.0 ── -->
     <div class="sect-label">LICENCE GPL-3.0</div>
@@ -5810,6 +6074,20 @@
     </div>
   </div>
 
+
+  <!-- ════════════════════════════════
+       VUE POTIIDÉE (prototype) — src/potiidee.js, règles dans src-tauri/src/potiidee.rs
+  ════════════════════════════════ -->
+  <div class="view-potiidee">
+    <div class="poti-kicker">// Potiidée · prototype · se remercier entre collègues</div>
+    <div class="poti-intro">
+      Dans le village, on dit merci. Vous avez des <strong>jetons de gratitude</strong> à donner aux collègues
+      de l'effectif de Gaabrielle : des <strong>remerciements</strong> et une <strong>reconnaissance</strong>,
+      qui en vaut cinq. Chaque jeton dit pourquoi, et devient une petite prime exceptionnelle pour qui le reçoit.
+      En face, ce que cette gratitude coûte vraiment à l'employeur.
+    </div>
+    <div id="poti-racine"></div>
+  </div><!-- /view-potiidee -->
 
   <!-- ════════════════════════════════
        VUE MÉCÉNAT

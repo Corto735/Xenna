@@ -136,3 +136,20 @@ pub fn veille_baremes_tous() -> Vec<VeillePays> {
 pub fn journal_baremes() -> Vec<MiseAJour> {
     journal().to_vec()
 }
+
+/// Potiidée (prototype) : valide les jetons de gratitude donnés et chiffre leur
+/// coût réel, bulletin avec prime moins bulletin sans (voir `crate::potiidee`).
+#[tauri::command]
+pub async fn potiidee_bilan(
+    state: tauri::State<'_, AppState>,
+    date_paie: String,
+    effectif: Vec<crate::potiidee::Collegue>,
+    dons: Vec<crate::potiidee::Don>,
+) -> Result<crate::potiidee::Bilan, String> {
+    let date = NaiveDate::parse_from_str(&date_paie, "%Y-%m-%d")
+        .map_err(|_| format!("Date invalide : '{date_paie}' (format attendu : YYYY-MM-DD)"))?;
+    let ctx = ContextPaie::charger(&state.db, date)
+        .await
+        .map_err(|e| e.to_string())?;
+    crate::potiidee::bilan(&effectif, &dons, &ctx)
+}

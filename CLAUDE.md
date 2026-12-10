@@ -389,7 +389,7 @@ registre de l'effectif de Gaabrielle.
 Crate à part `amphipoolis/` (même montage que `meliinda/` : `path = "../amphipoolis"`
 dans `src-tauri/Cargo.toml`, copiée à `/amphipoolis` par le Dockerfile), branchée
 dans `src-tauri/src/bin/web.rs` ; front dans `src/amphipoolis.js`, vue
-`.view-amphipoolis` de `index.html`, entrée « Amphipoolis prototype » du burger.
+`.view-amphipoolis` de `index.html`, entrée « Amphipoolis » du menu des prototypes (burger → Prototypes).
 Web uniquement. Tables `amph_*` créées au démarrage dans la base partagée.
 
 Règles portées par le serveur — le front ne fait que les montrer :
@@ -436,3 +436,25 @@ les POST de sujets/messages sont bornés (les GET servent le rafraîchissement :
 15 s même hors de la vue et onglet caché (`amphVeille`, lancé au chargement du
 site) : file d'attente dans le titre de l'onglet, « (3) Xenna Paye », et deux
 notes brèves à l'arrivée de nouveaux textes (désactivables, « son : oui/non »).
+
+## Module « Potiidée » — jetons de gratitude entre collègues (prototype)
+
+Simulation sur l'effectif fictif de Gaabrielle (`GAAB_EMPLOYES`, passé tel quel à
+`potiInit`) : le visiteur donne des jetons motivés par écrit, convertis en prime
+exceptionnelle, et voit ce qu'ils coûtent à l'employeur. Entrée « Potiidée » du
+menu des prototypes ; front `src/potiidee.js` (préfixe CSS `poti-`), vue
+`.view-potiidee`. Règles et chiffres dans `src-tauri/src/potiidee.rs`, commande
+`potiidee_bilan` (Tauri) / `POST /api/potiidee_bilan` (web), test
+`cargo test --test potiidee`.
+
+1. **Sans état.** Le front renvoie à chaque changement l'effectif et la liste
+   complète des jetons ; le serveur revalide tout (budget 5 remerciements + 1
+   reconnaissance, motif de 10 à 280 caractères, destinataire dans l'effectif)
+   et refait le bilan. Les jetons restent dans le navigateur (`poti.dons`).
+2. **Aucune valeur en dur côté front** : budget, valeur des jetons (5 € et 25 €
+   brut) et bornes du motif arrivent dans `bilan.regles`.
+3. **Le coût est mesuré, pas estimé** : bulletin France du collègue avec la prime
+   moins le même sans, par `generer_bulletin`. La réduction générale perdue
+   explique qu'un euro de prime coûte davantage sur un petit salaire.
+4. Le statut cadre est déduit de l'intitulé du poste (fictif) : l'effectif de
+   Gaabrielle ne le porte pas.
