@@ -2961,7 +2961,7 @@
     .mc-btn:focus-visible { background: var(--blue); color: var(--bg3); }
 
     /* Bannière de soutien, dans « À propos » seulement : le blason ● / □
-       (le même que la vue Mécénat), cliquable vers Tipeee. */
+       (le même que la vue Mécénat), cliquable vers le dépôt GitHub. */
     .ap-soutien {
       display: block; width: 100%; margin: 0.9rem 0 1.6rem; padding: 0;
       background: none; border: 1px solid var(--border); cursor: pointer;
@@ -4045,7 +4045,7 @@
     .bn-conv.err { color: var(--orange); }
   </style>
   <script src="/altcha.min.js" async defer type="module"></script>
-  <script type="module" crossorigin src="/assets/index-BUGtJO6N.js"></script>
+  <script type="module" crossorigin src="/assets/index-B7jUt4P3.js"></script>
 </head>
 <body>
 
@@ -4110,7 +4110,7 @@
           <span class="burger-item-icon">?</span>
           À propos
         </button>
-        <button id="burger-mecenat" class="burger-item burger-item--soutien" onclick="setView('mecenat'); closeBurger()">
+        <button id="burger-mecenat" class="burger-item burger-item--soutien" style="display:none" onclick="setView('mecenat'); closeBurger()">
           <span class="burger-item-icon">♥</span>
           Soutenir le projet
         </button>
@@ -5291,15 +5291,15 @@
       Tenir à jour les barèmes et vérifier chaque taux gagne à être partagé.
       Chacun peut aider : signaler un taux faux, proposer une convention collective,
       relire une explication, traduire, contribuer au code.
-      Le soutien sur Tipeee couvre l'hébergement.
+      Le code et les contributions sont sur GitHub.
     </div>
-    <button class="ap-soutien" type="button" onclick="openExternal('https://fr.tipeee.com/xenna-paye')">
+    <button class="ap-soutien" type="button" onclick="openExternal('https://github.com/Corto735/Xenna')">
       <span class="mc-blason ap-soutien-blason" aria-hidden="true">
         <span class="pastille-or"></span>
         <span class="mc-glyphe mc-glyphe--barre">/</span>
         <span class="mc-glyphe mc-glyphe--carre">□</span>
       </span>
-      <span class="ap-soutien-legende">♥ &nbsp;Soutenir Xenna sur Tipeee — fr.tipeee.com/xenna-paye</span>
+      <span class="ap-soutien-legende">♥ &nbsp;Xenna sur GitHub — github.com/Corto735/Xenna</span>
     </button>
 
   </div>
@@ -5824,10 +5824,10 @@
     </div>
     <div class="mc-texte">
       Xenna est un projet open source et libre. S'il vous est utile,
-      vous pouvez soutenir son développement sur Tipeee.
+      vous pouvez soutenir son développement sur GitHub.
     </div>
-    <button class="mc-btn" type="button" onclick="openExternal('https://fr.tipeee.com/xenna-paye')">
-      ♥ &nbsp;fr.tipeee.com/xenna-paye
+    <button class="mc-btn" type="button" onclick="openExternal('https://github.com/Corto735/Xenna')">
+      ♥ &nbsp;github.com/Corto735/Xenna
     </button>
   </div><!-- /view-mecenat -->
 
