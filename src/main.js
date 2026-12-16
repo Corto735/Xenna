@@ -302,7 +302,6 @@ document.addEventListener("DOMContentLoaded", () => {
       _captureNoms(_genre, prefix);   // saisie permanente, mémorisée pour le sexe courant
       const prenom = (_noms[_genre].prenom || '').trim();
       const isLeeloo = prenom.toLowerCase() === 'leeloo';
-      document.getElementById('burger-login')?.style && (document.getElementById('burger-login').style.display = isLeeloo ? '' : 'none');
       const bAdmin = document.getElementById('burger-admin');
       if (bAdmin) {
         bAdmin.style.display = isLeeloo ? '' : 'none';

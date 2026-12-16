@@ -36,18 +36,11 @@ barèmes (SMIC, PMSS, taux), jamais des données de personnes.
 
 ## Ce qui collecte aujourd'hui
 
-Onze tables alimentées par des visiteurs. (`admin_users`, `apropos_posts` et
+Tables alimentées par des visiteurs (Amphipoolis et Aargo, plus récents, restent à inventorier ici). (`admin_users`, `apropos_posts` et
 `ccn_reglementations` sont exclues : contenu d'exploitation, pas d'utilisateurs.)
 
 | Table | Contenu | Origine |
 |---|---|---|
-| `users` | email chiffré AES-GCM + HMAC de recherche, hash argon2id du mot de passe, jeton de vérification | `forge/routes.rs` — `POST /forge/profil` |
-| `contributor_profiles` | pseudo, poste, URL LinkedIn, statut de modération | idem |
-| `contributor_ccn_expertises` | IDCC et niveau déclarés | idem + `membre/routes.rs` |
-| `contributor_pays_expertises` | pays et niveau déclarés | idem |
-| `forum_topics` | titre, contenu, auteur | `membre/routes.rs` — `POST /la_forge/forum/topic` |
-| `forum_replies` | contenu, auteur | idem |
-| `forge_votes` | votant, auteur voté, sujet | idem |
 | `quizz_scores` | pseudo libre, pays, score | `quizz/routes.rs` — `POST /quizz/score` |
 | `quizz_suggestions` | pseudo libre, question, réponses, source | `POST /quizz/suggestion` |
 | `quizz_suggestion_votes` | `voter_id` pseudonyme persistant | `POST /quizz/vote/{id}` |
@@ -152,7 +145,6 @@ Sans transmission au serveur, sauf mention contraire :
 | `QZ_SESSION_KEY` | `sessionStorage` | progression du quizz en cours |
 | `QZ_VOTER_KEY` | `localStorage` | **identifiant pseudonyme persistant**, transmis au serveur à chaque vote et stocké dans `quizz_suggestion_votes` |
 | `QZ_VOTED_KEY` | `localStorage` | suggestions déjà votées |
-| `forge_member_token` | `localStorage` | JWT membre, 7 jours |
 | `xenna_admin_token` | `sessionStorage` | JWT admin, 8 heures |
 
 ## Options chiffrées, si la question se repose
@@ -162,9 +154,8 @@ Sans transmission au serveur, sauf mention contraire :
    fonctionnalité perdue hormis la traduction des chaînes hors dictionnaire.
 2. **Retrait de Meliinda** — le point 1, plus la suppression de la route, de la
    table et du panneau. Supprime la collecte biométrique. Le crate `meliinda`
-   et sa vue disparaissent ; La Forge, le forum et le quizz survivent.
-3. **Zéro compte, zéro table** — retrait de La Forge, du forum, du quizz, de
-   Meliinda, de la table `users`, du SMTP et du captcha. Il reste le simulateur,
+   et sa vue disparaissent ; le quizz survit.
+3. **Zéro table de visiteurs** — retrait du quizz, de Meliinda et du captcha. Il reste le simulateur,
    Le Chakrram et les pages éditoriales, tous sans état. La majorité des failles
    du diagnostic de sécurité du 15 août 2026 disparaîtraient avec le code
    correspondant — c'est la propriété la plus intéressante de cette option, et

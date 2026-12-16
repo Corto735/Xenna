@@ -1,6 +1,5 @@
 pub mod admin;
 pub mod altcha;
-pub mod membre;
 pub mod calculs;
 pub mod change;
 pub mod ccn;
@@ -10,7 +9,6 @@ pub mod paie_pdf;
 pub mod crypto;
 pub mod db;
 pub mod i18n;
-pub mod forge;
 pub mod quizz;
 pub mod ratelimit;
 pub mod models;

@@ -49,7 +49,6 @@ l'estimer. Une lacune assumée vaut mieux qu'une valeur plausible et fausse.
 | Nombres | **`rust_decimal::Decimal`** partout — jamais de `f64` sur un montant |
 | Frontend | **JavaScript vanilla**, aucun framework, build **Vite 6** |
 | Auth/sécurité | argon2, jsonwebtoken, aes-gcm, hmac/sha2, Altcha (captcha open source) |
-| Mail | lettre (SMTP) |
 | Déploiement | **Clever Cloud** (région OVH) via le `Dockerfile` racine |
 
 ---
@@ -108,11 +107,9 @@ Xenna/
 | `i18n/` | Traductions des libellés et explications (6 langues). |
 | `commands/paie.rs` | Commandes Tauri (bureau uniquement, `#[cfg(feature="desktop")]`). |
 | `admin/` | Espace de modération, auth JWT + argon2. |
-| `membre/` | « La Forge » : comptes contributeurs + forum. |
-| `forge/` | Profils publics de contributeurs et leurs expertises. |
 | `quizz/` | Quizz paie : scores, leaderboard, suggestions communautaires, votes. |
 | `ccn/` | « Le Chakrram » : consultation des conventions collectives (IDCC). |
-| `crypto.rs` | Chiffrement AES-GCM des emails en base. |
+| `crypto.rs` | Clé maîtresse `ENCRYPTION_KEY` (scellés du code de conformité). |
 | `altcha.rs` | Challenge de preuve de travail anti-bot. |
 | `ratelimit.rs` | Quota par IP, appliqué en couche la plus externe. |
 
@@ -237,10 +234,9 @@ Tables principales : `cotisation` (définition : code, catégorie, type
 d'assiette, population concernée), `cotisation_taux` (taux datés),
 `plafond_reference` (PMSS, PASS, SMIC, SMIC_FILLON, aides…), `organisme`,
 `texte_loi` (+ signataires), `allegement_type`/`allegement_param`, les tables
-IRPEF italiennes, puis les tables applicatives : `users`, `admin_users`,
-`forum_topics`/`forum_replies`, `quizz_scores`/`quizz_suggestions`/
-`quizz_suggestion_votes`, `contributor_profiles` et ses tables d'expertises,
-`forge_votes`, `apropos_posts`, `meliinda_sequences`, et le référentiel CCN.
+IRPEF italiennes, puis les tables applicatives : `admin_users`,
+`quizz_scores`/`quizz_suggestions`/`quizz_suggestion_votes`, `apropos_posts`,
+`meliinda_sequences`, les tables `amph_*` et `aargo_coffres`, et le référentiel CCN.
 
 Deux conventions fortes :
 
@@ -301,8 +297,8 @@ totaux annuels. France uniquement.
 
 ### Autres routeurs mergés dans l'app Axum
 
-`/altcha/challenge`, `/quizz/*`, `/forge/*`, `/profil/{pseudo}`, `/la_forge*`
-(login, profil, forum), `/api/ccn/*`, `/api/meliinda/*`, et l'espace admin.
+`/altcha/challenge`, `/quizz/*`, `/api/ccn/*`, `/api/meliinda/*`,
+`/api/amphipoolis/*`, `/api/aargo/*`, et l'espace admin.
 
 ⚠️ **Le préfixe de l'espace admin n'est pas `/admin`** : il a été changé en
 `/archives-bareme-1997` comme leurre (audit de sécurité de juillet 2026). Il est
@@ -435,12 +431,10 @@ Variables d'environnement du mode web :
 | `DATABASE_PATH` | `./xenna.db` (image Docker : `/tmp/xenna.db`) | fichier SQLite |
 | `DIST_DIR` | `../dist` | front statique servi |
 | `ADMIN_JWT_SECRET` | — | **obligatoire** |
-| `MEMBER_JWT_SECRET` | — | **obligatoire** |
 | `ENCRYPTION_KEY` | — | **obligatoire**, base64 de 32 octets exactement |
 | `ALTCHA_SECRET` | — | **obligatoire** |
-| `SMTP_*`, `BASE_URL` | — | email de vérification d'inscription |
 
-Les quatre secrets sont **vérifiés au démarrage** : leur absence provoque un
+Les trois secrets sont **vérifiés au démarrage** : leur absence provoque un
 `exit(1)`. Le contournement `XENNA_DEV_MODE` n'existe que dans un binaire de
 debug (`#[cfg(debug_assertions)]`) — compilé en release, il ne veut plus rien
 dire.
@@ -466,7 +460,7 @@ Audit mené en juillet 2026, correctifs commités (`fc9c93d`).
 - Redirection HTTP → HTTPS via `X-Forwarded-Proto`.
 - Rate limit par IP, en couche la plus externe : une requête refusée ne touche
   jamais un handler ni la base.
-- Mots de passe en argon2, sessions en JWT, emails chiffrés en AES-GCM.
+- Mots de passe (admin, Amphipoolis) en argon2, sessions en JWT.
 - Altcha (preuve de travail) sur les formulaires publics.
 - Espace admin déplacé sur un préfixe leurre.
 - `meliinda_router` ne route **délibérément pas** la suppression de séquence :
@@ -489,11 +483,11 @@ se mesurer à ce principe.
   France, inexistant ailleurs), plafonds encore codés en dur à certains
   endroits, couverture de tests inégale entre pays.
 - **DNS apex** `payetonbulletin.fr` → toujours OVH au lieu de Clever Cloud.
-- `CLAUDE.md` est **partiellement obsolète** : son arborescence des modules Rust date d'avant `admin/`, `membre/`,
-  `forge/`, `quizz/`, `ccn/`, `crypto.rs`, `altcha.rs`, `ratelimit.rs`.
+- `CLAUDE.md` est **partiellement obsolète** : son arborescence des modules Rust date d'avant `admin/`,
+  `quizz/`, `ccn/`, `crypto.rs`, `altcha.rs`, `ratelimit.rs`.
 - La base de production est en `/tmp/xenna.db` dans l'image Docker : elle est
   **reconstruite à chaque déploiement** par les migrations. Les données
-  applicatives (forum, scores de quizz, profils) ne survivent donc pas à un
+  applicatives (scores de quizz, Amphipoolis, coffres Aargo) ne survivent donc pas à un
   redéploiement.
 - Toutes les fontes sont auto-hébergées (Roboto via @fontsource, OpenDyslexic,
   Minitel) : la CSP limite `font-src` à `'self'`, aucun appel à Google Fonts.

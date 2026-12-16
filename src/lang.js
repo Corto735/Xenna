@@ -18,7 +18,6 @@ export const STATIC_DICT = {
   '☰ MOBILE':               ['☰ MOBILE', '☰ MOBIL', '☰ MOBIEL', '☰ MOBILE', '☰ MÓVIL'],
   '▦ SIMULATION ANNUELLE':  ['▦ ANNUAL SIMULATION', '▦ JAHRESSIMULATION', '▦ JAARSIMULATIE', '▦ SIMULAZIONE ANNUALE', '▦ SIMULACIÓN ANUAL'],
   'HISTOIRE':               ['HISTORY', 'GESCHICHTE', 'GESCHIEDENIS', 'STORIA', 'HISTORIA'],
-  'La Forge':               ['The Forge', 'Die Schmiede', 'De Smidse', 'La Fucina', 'La Fragua'],
   'À propos':               ['About', 'Über uns', 'Over ons', 'Informazioni', 'Acerca de'],
   'Menu':                   ['Menu', 'Menü', 'Menu', 'Menu', 'Menú'],
   'Prototypes':             ['Prototypes', 'Prototypen', 'Prototypes', 'Prototipi', 'Prototipos'],

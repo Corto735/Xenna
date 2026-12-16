@@ -26,8 +26,6 @@ use xenna_paie_lib::{
     calculs::{generer_annee, generer_bulletin},
     ccn::ccn_router,
     db::{init_db, ContextPaie},
-    forge::forge_router,
-    membre::membre_router,
     pages::pages_router,
     quizz::quizz_router,
     models::{AbsenceInput, Salarie, Statut},
@@ -82,7 +80,7 @@ impl IntoResponse for ApiError {
 // emails chiffrés avec une clé nulle, captcha désactivé). En production on
 // refuse de démarrer plutôt que de tourner vulnérable.
 fn verifier_secrets_ou_quitter() {
-    const REQUIS: [&str; 4] = ["ADMIN_JWT_SECRET", "MEMBER_JWT_SECRET", "ENCRYPTION_KEY", "ALTCHA_SECRET"];
+    const REQUIS: [&str; 3] = ["ADMIN_JWT_SECRET", "ENCRYPTION_KEY", "ALTCHA_SECRET"];
     let manquants: Vec<&str> = REQUIS
         .iter()
         .copied()
@@ -164,8 +162,6 @@ async fn https_redirect(req: Request, next: Next) -> Response {
 fn quota_pour(chemin: &str) -> Option<(u32, Duration)> {
     // Authentification et inscription : coûteuses (Argon2id) et sensibles.
     let auth = chemin.ends_with("/login")
-        || chemin == "/forge/profil"
-        || chemin == "/la_forge/login"
         || chemin == "/api/amphipoolis/creer"
         || chemin == "/api/amphipoolis/entrer";
     if auth {
@@ -690,11 +686,9 @@ async fn main() {
         .route("/api/conformite_sceller", post(handle_conformite_sceller))
         .route("/api/conformite_verifier", post(handle_conformite_verifier))
         .route("/altcha/challenge", get(altcha_challenge))
-        .merge(forge_router())
         .merge(quizz_router())
         .merge(ccn_router())
         .merge(admin_router())
-        .merge(membre_router())
         .merge(meliinda)
         .merge(amphipoolis)
         // Pages publiques lisibles sans JavaScript : taux, veille, méthode,

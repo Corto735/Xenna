@@ -79,10 +79,9 @@ base64       = "0.22"
 # Code de conformité : le bulletin scellé est compressé avant chiffrement.
 flate2       = "1"
 hex          = "0.4"
-# Cours de change BCE (src/change.rs) : rustls sur ring, comme sqlx et lettre —
+# Cours de change BCE (src/change.rs) : rustls sur ring, comme sqlx —
 # pas d'OpenSSL ni d'aws-lc à compiler dans l'image Docker.
 reqwest      = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-lettre       = { version = "0.11", default-features = false, features = ["tokio1-rustls-tls", "smtp-transport", "hostname", "builder"] }
 
 tracing            = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

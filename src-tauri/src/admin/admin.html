@@ -202,10 +202,6 @@
 
     <div class="dash-grid">
       <div class="panel">
-        <div class="panel-title">INSCRIPTIONS EN ATTENTE <span class="panel-count" id="inscr-count"></span></div>
-        <div id="inscr-list"><div class="spinner">chargement…</div></div>
-      </div>
-      <div class="panel">
         <div class="panel-title">QUESTIONS QUIZZ À VALIDER <span class="panel-count" id="quizz-count"></span></div>
         <div id="quizz-list"><div class="spinner">chargement…</div></div>
       </div>
@@ -440,29 +436,12 @@ async function loadDashboard() {
     });
     if (r.status === 401) { doLogout(); return; }
     const data = await r.json();
-    renderInscriptions(data.inscriptions_pending || []);
     renderQuizz(data.quizz_pending || []);
     const now = new Date().toLocaleTimeString('fr-FR');
     document.getElementById('dash-subtitle').textContent = `Dernière mise à jour : ${now}`;
   } catch(e) {
     document.getElementById('dash-subtitle').textContent = 'Erreur de chargement';
   }
-}
-
-function renderInscriptions(list) {
-  const el = document.getElementById('inscr-list');
-  document.getElementById('inscr-count').textContent = `(${list.length})`;
-  if (!list.length) { el.innerHTML = '<div class="empty">Aucune inscription en attente</div>'; return; }
-  el.innerHTML = list.map(p => `
-    <div class="card" id="inscr-${p.id}">
-      <div class="card-pseudo">${esc(p.pseudo)} <span class="badge badge-pending">PENDING</span></div>
-      <div class="card-email">${esc(p.email_clair)}</div>
-      <div class="card-meta">${esc(p.poste)} · inscrit le ${esc(p.created_at.slice(0,10))}</div>
-      <div class="card-actions">
-        <button class="btn btn-sm btn-green" onclick="actionInscription(${p.id},'approve')">✓ Approuver</button>
-        <button class="btn btn-sm btn-red"   onclick="actionInscription(${p.id},'reject')">✗ Rejeter</button>
-      </div>
-    </div>`).join('');
 }
 
 function renderQuizz(list) {
@@ -480,20 +459,6 @@ function renderQuizz(list) {
         <button class="btn btn-sm btn-red"   onclick="actionQuizz(${q.id},'reject')">✗ Rejeter</button>
       </div>
     </div>`).join('');
-}
-
-async function actionInscription(id, action) {
-  const r = await fetch(`${BASE}/inscription/${id}/${action}`, {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + TOKEN }
-  });
-  if (r.ok) {
-    const card = document.getElementById(`inscr-${id}`);
-    if (card) card.remove();
-    const count = document.querySelectorAll('#inscr-list .card').length;
-    document.getElementById('inscr-count').textContent = `(${count})`;
-    if (!count) document.getElementById('inscr-list').innerHTML = '<div class="empty">Aucune inscription en attente</div>';
-  }
 }
 
 async function actionQuizz(id, action) {

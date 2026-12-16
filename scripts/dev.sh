@@ -2,8 +2,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Front de dev (Vite :1420) + backend Axum (:8080), lancés ensemble.
 #
-# Pourquoi : en dev, Vite proxifie /api, /admin, /forge, /quizz… vers Axum :8080
-# (cf. vite.config.js) — Meliinda, la Forge, l'admin, le quizz, « À propos »
+# Pourquoi : en dev, Vite proxifie /api, /admin, /quizz… vers Axum :8080
+# (cf. vite.config.js) — Meliinda, l'admin, le quizz, « À propos »
 # n'existent que là. Sans ce serveur : ECONNREFUSED dans le terminal.
 #
 # C'est la commande `npm run dev`, que Tauri lance lui-même avant l'appli

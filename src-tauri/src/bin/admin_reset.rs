@@ -6,8 +6,6 @@
 // (Re)crée la ligne `admin_users` correspondante avec un hash argon2id
 // produit par le même code que celui qui vérifie le login. Si le pseudo
 // existe déjà, son mot de passe est remplacé.
-//
-// Rien à voir avec la Forge (/la_forge), qui s'authentifie par email.
 
 use sqlx::sqlite::SqlitePoolOptions;
 use xenna_paie_lib::admin::auth::hash_password;

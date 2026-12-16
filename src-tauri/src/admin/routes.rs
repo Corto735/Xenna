@@ -13,10 +13,9 @@ use uuid::Uuid;
 
 use super::auth::{dummy_hash, generate_jwt, hash_password, jwt_secret, verify_password, AdminAuth};
 use super::models::{
-    AproposPost, ChangePasswordReq, DashboardData, InscriptionAdmin, LoginReq, LoginResp,
+    AproposPost, ChangePasswordReq, DashboardData, LoginReq, LoginResp,
     PublishAproposReq, PublishAproposResp, QuizzSuggestionAdmin,
 };
-use crate::crypto::{decrypt_email, parse_encryption_key};
 
 type Db = Arc<SqlitePool>;
 
@@ -117,30 +116,6 @@ async fn dashboard(
     State(pool): State<Db>,
     _auth: AdminAuth,
 ) -> Result<Json<DashboardData>, (StatusCode, &'static str)> {
-    let enc_key = parse_encryption_key();
-
-    // Profils en attente avec email chiffré
-    let rows = sqlx::query_as::<_, (i64, String, String, Option<String>, String, String)>(
-        "SELECT cp.id, cp.pseudo, cp.poste, u.email_enc, cp.status, cp.created_at
-         FROM contributor_profiles cp
-         INNER JOIN users u ON u.id = cp.user_id
-         WHERE cp.status = 'pending'
-         ORDER BY cp.created_at ASC",
-    )
-    .fetch_all(&*pool)
-    .await
-    .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Erreur DB"))?;
-
-    let inscriptions_pending: Vec<InscriptionAdmin> = rows
-        .into_iter()
-        .map(|(id, pseudo, poste, email_enc, status, created_at)| {
-            let email_clair = email_enc
-                .and_then(|enc| decrypt_email(&enc, &enc_key).ok())
-                .unwrap_or_else(|| "— chiffrement indisponible —".into());
-            InscriptionAdmin { id, pseudo, poste, email_clair, status, created_at }
-        })
-        .collect();
-
     // Suggestions quizz en attente
     let quizz_pending = sqlx::query_as::<_, QuizzSuggestionAdmin>(
         "SELECT id, pays, question, reponse, reps_alt, mauvaises_rep, source, pseudo, created_at, votes
@@ -152,37 +127,7 @@ async fn dashboard(
     .await
     .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Erreur DB"))?;
 
-    Ok(Json(DashboardData { inscriptions_pending, quizz_pending }))
-}
-
-// ── POST /admin/inscription/:id/approve ──────────────────────────────────────
-
-async fn approve_inscription(
-    State(pool): State<Db>,
-    _auth: AdminAuth,
-    Path(id): Path<i64>,
-) -> impl IntoResponse {
-    sqlx::query("UPDATE contributor_profiles SET status = 'approved' WHERE id = ?")
-        .bind(id)
-        .execute(&*pool)
-        .await
-        .map(|_| StatusCode::NO_CONTENT)
-        .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
-}
-
-// ── POST /admin/inscription/:id/reject ───────────────────────────────────────
-
-async fn reject_inscription(
-    State(pool): State<Db>,
-    _auth: AdminAuth,
-    Path(id): Path<i64>,
-) -> impl IntoResponse {
-    sqlx::query("UPDATE contributor_profiles SET status = 'rejected' WHERE id = ?")
-        .bind(id)
-        .execute(&*pool)
-        .await
-        .map(|_| StatusCode::NO_CONTENT)
-        .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
+    Ok(Json(DashboardData { quizz_pending }))
 }
 
 // ── POST /admin/quizz/:id/approve ────────────────────────────────────────────
@@ -351,8 +296,6 @@ pub fn admin_router() -> Router<Db> {
         .route(&p("/login"),                      post(login))
         .route(&p("/password"),                   post(change_password))
         .route(&p("/dashboard"),                  get(dashboard))
-        .route(&p("/inscription/{id}/approve"),   post(approve_inscription))
-        .route(&p("/inscription/{id}/reject"),    post(reject_inscription))
         .route(&p("/quizz/{id}/approve"),         post(approve_quizz))
         .route(&p("/quizz/{id}/reject"),          post(reject_quizz))
         .route(&p("/apropos/publish"),            post(publish_apropos))
