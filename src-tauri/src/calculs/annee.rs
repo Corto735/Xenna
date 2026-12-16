@@ -96,7 +96,7 @@ pub async fn generer_annee(
             us_state: None,
             inde_regime: None,
             emirati_national: None,
-        taux_at: None, taux_vm: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
         };
         let bulletin = generer_bulletin(dummy, &ctx, None);
 

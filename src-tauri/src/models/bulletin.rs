@@ -218,6 +218,13 @@ pub struct Salarie {
     /// absent ou nul : pas de versement mobilité.
     #[serde(default)]
     pub taux_vm: Option<String>,
+    /// Complémentaire santé collective (mutuelle d'entreprise), le cas échéant.
+    #[serde(default)]
+    pub mutuelle: Option<ContratCollectif>,
+    /// Prévoyance complémentaire collective (incapacité, invalidité, décès),
+    /// en plus de la prévoyance cadre minimale de 1,50 %.
+    #[serde(default)]
+    pub prevoyance: Option<ContratCollectif>,
     /// Steuerklasse allemande (1-6). Défaut : 1 (célibataire).
     #[serde(default)]
     pub steuerklasse: Option<u8>,
@@ -876,4 +883,17 @@ pub struct HeuresSupResult {
     #[serde(with = "rust_decimal::serde::str")] pub exo_fiscale: Decimal,
     /// Plafond annuel d'exonération applicable à la date (info).
     #[serde(with = "rust_decimal::serde::str")] pub exo_plafond: Decimal,
+}
+
+/// Contrat collectif de protection sociale complémentaire (santé ou
+/// prévoyance). `assiette` : "forfait" (montants en euros par mois), "pmss",
+/// "brut", "t1" (0 à 1 plafond) ou "t2" (tranche B, 1 à 4 plafonds) ; `sal`
+/// et `pat` : montants (forfait) ou taux en fraction (« 0.0150 »).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ContratCollectif {
+    pub assiette: String,
+    #[serde(default)]
+    pub sal: String,
+    #[serde(default)]
+    pub pat: String,
 }

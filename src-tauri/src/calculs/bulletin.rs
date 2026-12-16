@@ -255,7 +255,12 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     // imposables (60 premiers jours d'arrêt) dans le net imposable (base PAS).
     let ijss_imposable = absence_res.as_ref().map(|r| r.ijss_imposable).unwrap_or(Decimal::ZERO);
 
-    let mut net_imposable = (brut - total_sal + csg_non_ded_et_crds + ijss_imposable).round_dp(2);
+    // Part patronale de la complémentaire santé : imposable (CGI art. 83, 1° quater).
+    let sante_pat: Decimal = cotisations.iter()
+        .filter(|c| c.code == "MUTUELLE")
+        .map(|c| c.montant_pat)
+        .sum();
+    let mut net_imposable = (brut - total_sal + csg_non_ded_et_crds + ijss_imposable + sante_pat).round_dp(2);
     // Frais professionnels conventionnels (IDCC 0016) : versés en net, hors
     // brut, hors cotisations, hors net imposable.
     let frais_professionnels = super::frais_ccn::lignes_frais(&salarie, ctx);
@@ -330,12 +335,18 @@ fn lignes_france(
     }
     // Retraite complémentaire avant la CSG : la prévoyance cadre qu'elle porte
     // entre dans l'assiette de la CSG/CRDS (CSS art. L136-1-1).
-    let retraite = retraite_complementaire(assiette, &salarie.statut, salarie.etp, ctx);
+    let (plafond, _) = pmss_proratise(ctx, salarie.etp);
+    let mut retraite = retraite_complementaire(assiette, &salarie.statut, salarie.etp, ctx);
+    // Mutuelle et prévoyance collectives saisies (ESAT exclus : pas de contrat).
+    if !salarie.esat {
+        retraite.extend(super::protection_sociale::lignes(assiette, salarie, plafond, ctx));
+    }
+    // Contributions patronales de prévoyance ET de santé : assiette CSG et
+    // forfait social.
     let prevoyance_pat: Decimal = retraite.iter()
-        .filter(|c| c.code.starts_with("PREVOYANCE"))
+        .filter(|c| c.code.starts_with("PREVOYANCE") || c.code == "MUTUELLE")
         .map(|c| c.montant_pat)
         .sum();
-    let (plafond, _) = pmss_proratise(ctx, salarie.etp);
     cotisations.extend(csg_contributions(assiette, hs_exoneree(hs, ctx), prevoyance_pat, plafond, ctx));
     cotisations.extend(retraite);
     // FNAL, CSA, dialogue social, formation, apprentissage, PEEC, forfait

@@ -79,6 +79,14 @@ pub const JOURNAL: &[MiseAJour] = &[
         date: "2026-12-16",
         pays: Pays::France,
         specificite: None,
+        objet: "Complémentaire santé et prévoyance collectives saisissables (forfait, % PMSS, % brut, tranches) : parts patronales dans l'assiette CSG/CRDS et le forfait social, part patronale santé réintégrée au net imposable, parts salariales déduites. Limites d'exonération non modélisées",
+        taux: false,
+        sources: &["https://boss.gouv.fr/"],
+    },
+    MiseAJour {
+        date: "2026-12-16",
+        pays: Pays::France,
+        specificite: None,
         objet: "Contributions patronales ajoutées au bulletin du privé : FNAL (0,10 % plafonné ou 0,50 % sur la totalité selon l'effectif), contribution solidarité autonomie 0,30 %, dialogue social 0,016 %, formation professionnelle 0,55 % ou 1 %, taxe d'apprentissage (0,59 % + solde 0,09 % ; 0,44 % en Alsace-Moselle), PEEC 0,45 % à partir de 50 salariés, forfait social 8 % sur la prévoyance à partir de 11 salariés. Taux AT/MP et versement mobilité désormais saisissables. Valeurs relevées sur les textes (CCH, CSS, code du travail, CGI), stables depuis 2015 ; non modélisés : contribution supplémentaire à l'apprentissage, CPF-CDD",
         taux: false,
         sources: &[

@@ -4,6 +4,7 @@ pub mod bulletin;
 pub mod conges_payes;
 pub mod cotisations;
 pub mod contributions;
+pub mod protection_sociale;
 pub mod pas;
 pub mod droits;
 pub mod alertes;

@@ -51,7 +51,8 @@ const GROUPES_ADAPTE = [
   { titre: 'Santé', postes: [
     { lbl: 'Sécurité Sociale - Mal. Mat. Inval. Décès',
       codes: ['SS_MALADIE', 'ALSACE_MOSELLE_MALADIE'], fusion: true },
-    { lbl: 'Complémentaire - Incap. Inval. Décès', codes: ['PREVOYANCE_CADRE_MIN'] },
+    { lbl: 'Complémentaire - Incap. Inval. Décès', codes: ['PREVOYANCE_CADRE_MIN', 'PREVOYANCE_CONV'] },
+    { lbl: 'Complémentaire santé', codes: ['MUTUELLE'] },
   ] },
   { titre: 'Accidents du travail & mal. professionnelles', seul: true, postes: [
     { codes: ['AT_MP'] },
@@ -92,7 +93,7 @@ const GROUPES_ADAPTE = [
 // 17 novembre 2017) va en « Cotisations statutaires ou prévues par la convention
 // collective », choix de l'utilisateur : la section « facultatives » du modèle
 // ne lui convient pas. Lignes du modèle sans équivalent dans le moteur, donc
-// absentes : complémentaire frais de santé, cotisations facultatives,
+// absentes : cotisations facultatives,
 // remboursements et déductions. La CSG/CRDS des heures supp./compl. exonérées
 // d'impôt va en « CSG/CRDS sur les revenus non imposables ».
 const GROUPES_RENOVE = [
@@ -100,6 +101,8 @@ const GROUPES_RENOVE = [
     { lbl: 'Sécurité Sociale Maladie Maternité Invalidité Décès',
       codes: ['SS_MALADIE', 'ALSACE_MOSELLE_MALADIE'], fusion: true },
     { lbl: 'Accidents du travail & maladies professionnelles', codes: ['AT_MP'] },
+    { lbl: 'Complémentaire incapacité invalidité décès', codes: ['PREVOYANCE_CONV'] },
+    { lbl: 'Complémentaire frais de santé', codes: ['MUTUELLE'] },
   ] },
   { titre: 'Retraite', postes: [
     { lbl: 'Sécurité Sociale Vieillesse plafonnée',   codes: ['SS_VIEILLESSE_PLAF'] },
@@ -518,7 +521,7 @@ export function composerBulletinPdf(b, opt = {}) {
               + 'obligatoire y figure en cotisations prévues par la convention collective.'
             : 'modèle adapté (arrêté du 25 février 2016, complété du montant net social), utilisable '
               + 'jusqu’au 31 décembre 2026 (arrêté du 11 août 2025).')
-        + ' Ne sont pas modélisés : complémentaire santé, prévoyance conventionnelle, contribution '
+        + ' Ne sont pas modélisés : limites d’exonération de la mutuelle et de la prévoyance, contribution '
         + 'supplémentaire à l’apprentissage, CPF-CDD, régimes facultatifs. Le versement mobilité '
         + 'n’apparaît que si son taux est saisi dans les paramètres ; le taux AT/MP est celui saisi, '
         + 'à défaut un taux moyen.',

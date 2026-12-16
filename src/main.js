@@ -71,7 +71,7 @@ window.openExternal = async function(url) {
 // ── État global ──────────────────────────────────────────────────────────────
 let lastBulletin = null;
 // Paramètres figés au dernier CALCULER — voir « Paramètres appliqués ».
-const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: '10', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, tauxAt: null, tauxVm: null, pasZone: 'metropole', contratCourt: false, hsStruct: null };
+const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: '10', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, tauxAt: null, tauxVm: null, mutuelle: null, prevoyance: null, pasZone: 'metropole', contratCourt: false, hsStruct: null };
 let _params = { ...PARAMS_DEFAUT };
 let _etpPrev = 100; // ETP de référence pour le recalcul brut proportionnel
 
@@ -1585,6 +1585,8 @@ const BASE_FORMULES = {
   CSG_DEDUCTIBLE:       'Salaire brut × 98,25 % (abattement pour frais professionnels, limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées (CSS art. L136-1-1)',
   CSG_NON_DEDUCTIBLE:   'Salaire brut × 98,25 % (abattement limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées',
   CRDS:                 'Salaire brut × 98,25 % (abattement limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées',
+  MUTUELLE:             'Forfait en euros, ou taux × PMSS ou brut, selon le contrat',
+  PREVOYANCE_CONV:      'Taux × brut, tranche 1 ou tranche B (1 à 4 PMSS), ou forfait, selon le contrat',
   CSG_CRDS_HS:          'Heures supp./compl. exonérées d\'impôt × 98,25 %  — CSG et CRDS non déductibles (CGI art. 154 quinquies)',
   AGIRC_ARRCO_T1:       'min(Salaire brut, PMSS)  — Tranche 1 (entre 0 et 1 PMSS)',
   AGIRC_ARRCO_CEG_T1:   'min(Salaire brut, PMSS)  — Tranche 1',
@@ -4107,6 +4109,8 @@ async function calculate(source) {
         taux_pas: paysEtranger ? null : _params.tauxPas,
         taux_at: paysEtranger ? null : _params.tauxAt,
         taux_vm: paysEtranger ? null : _params.tauxVm,
+        mutuelle: paysEtranger ? null : _params.mutuelle,
+        prevoyance: paysEtranger ? null : _params.prevoyance,
         pas_zone: paysEtranger ? null : _params.pasZone,
         contrat_court: !paysEtranger && _params.contratCourt,
         indemnites_repas: (!paysEtranger && !isFPT) ? getIndemnitesRepas() : null,
@@ -4193,7 +4197,7 @@ async function calculate(source) {
 const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'ccn', 'ccn-classe', 'be-region',
   'ca-province', 'us-state', 'emirati-national', 'inde-regime', 'steuerklasse',
   'kinderlos', 'kirchenmitglied', 'land', 'assujetti-is', 'canton', 'tarif-is',
-  'effectif', 'taux-at', 'taux-vm', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court'];
+  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court'];
 // Le bureau ne sert pas de lien partageable : on renvoie vers le site public.
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
@@ -5178,6 +5182,8 @@ function _paramsSaisis() {
     // Taux de l'entreprise, saisis en % ; vide = défaut (AT) ou absent (VM).
     tauxAt:     _tauxEntrepriseSaisi(val('taux-at'), 30),
     tauxVm:     _tauxEntrepriseSaisi(val('taux-vm'), 5),
+    mutuelle:   _contratSaisi(val('mut-assiette'), val('mut-sal'), val('mut-pat')),
+    prevoyance: _contratSaisi(val('prev-assiette'), val('prev-sal'), val('prev-pat')),
     pasZone:    ['grm', 'gm'].includes(val('pas-zone')) ? val('pas-zone') : 'metropole',
     contratCourt: !!document.getElementById('d-contrat-court')?.checked,
     hsStruct,
@@ -5197,6 +5203,16 @@ const EFFECTIF_TRANCHES = { moins20: '10', '20_249': '20', '250p': '250' };
 
 // « 7,4 » ou « 7.4 » → "0.0740" (fraction, chaîne : le back la lit en Decimal).
 // Arrondi au millième de point : un float brut enverrait 0.07400000000000001.
+// Contrat collectif (mutuelle, prévoyance) : forfait en euros, sinon taux saisi
+// en % et envoyé en fraction. Rien de saisi : null.
+function _contratSaisi(assiette, sal, pat) {
+  if (!assiette) return null;
+  const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) && x >= 0 ? x : 0; };
+  const conv = x => assiette === 'forfait' ? x.toFixed(2) : (Math.round(x * 1000) / 100000).toFixed(5);
+  const s = n(sal), p = n(pat);
+  return s + p > 0 ? { assiette, sal: conv(s), pat: conv(p) } : null;
+}
+
 function _tauxEntrepriseSaisi(v, max) {
   const pct = parseFloat(String(v ?? '').replace(',', '.'));
   if (!Number.isFinite(pct) || pct < 0 || pct > max) return null;

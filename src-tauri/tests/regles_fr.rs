@@ -71,7 +71,7 @@ fn salarie(brut: &str, statut: Statut, effectif: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
     }
 }
 
@@ -438,5 +438,33 @@ async fn contributions_patronales_seuils() {
     assert!(b.cotisations.iter().any(|l| l.code == "PEEC"));
     assert!(b.cotisations.iter().any(|l| l.code == "FNAL_DEPLAFONNE"));
     assert_eq!(ligne(&b, "FORMATION_PROF").taux_pat, d("0.0100"));
+    nettoyer(&path);
+}
+
+/// Lot A — non-cadre à 2 500 €, 03/2026, 20 salariés. Mutuelle au forfait
+/// (30 € salarié, 45 € employeur), prévoyance 0,40 % / 0,60 % du brut.
+/// Assiette CSG : 2 500 × 98,25 % + 45 + 15 = 2 516,25. Net imposable :
+/// part patronale santé (45 €) réintégrée. Forfait social : 8 % × 60 = 4,80.
+#[tokio::test]
+async fn mutuelle_et_prevoyance() {
+    use xenna_paie_lib::models::ContratCollectif;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let sans = generer_bulletin(salarie("2500", Statut::NonCadre, "20"), &ctx, None);
+    let mut s = salarie("2500", Statut::NonCadre, "20");
+    s.mutuelle = Some(ContratCollectif { assiette: "forfait".into(), sal: "30".into(), pat: "45".into() });
+    s.prevoyance = Some(ContratCollectif { assiette: "brut".into(), sal: "0.0040".into(), pat: "0.0060".into() });
+    let b = generer_bulletin(s, &ctx, None);
+    let m = ligne(&b, "MUTUELLE");
+    assert_eq!((m.montant_sal, m.montant_pat), (d("30"), d("45")));
+    let p = ligne(&b, "PREVOYANCE_CONV");
+    assert_eq!((p.base, p.montant_sal, p.montant_pat), (d("2500"), d("10.00"), d("15.00")));
+    assert_eq!(ligne(&b, "CSG_DEDUCTIBLE").base, d("2516.25"));
+    let f = ligne(&b, "FORFAIT_SOCIAL_PREV");
+    assert_eq!((f.base, f.montant_pat), (d("60.00"), d("4.80")));
+    // Net imposable : − 40 € de parts salariales, − 5,82 € de CSG/CRDS sur les
+    // 60 € ajoutés à l'assiette, + 1,74 € de CSG non déductible et CRDS
+    // réintégrées, + 45 € de part patronale santé = + 0,92 €.
+    assert_eq!(b.net_imposable - sans.net_imposable, d("0.92"));
     nettoyer(&path);
 }
