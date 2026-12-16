@@ -352,8 +352,16 @@ la paie et les cotisations françaises ; consigne utilisateur explicite : la
 catégorie « histoire » reste **strictement** paie/cotisations, jamais de
 politique générale), `carnet` (carnet de bord), `apropos`, `mecenat`,
 `gaabrielle` (« Gaabrielle RH » — tableau de bord RH de démonstration sur
-effectif fictif), `hercule` (« Hercuule Compta »), `meliinda` (prototype
-d'enregistrement/replay de frappe clavier, crate séparée).
+effectif fictif), `hercule` (« Hercuule Compta »).
+
+**Menu des prototypes** (burger → Prototypes, depuis le 10/12/2026) : `ccn`
+(Le Chakrram), `quizz` (Cyyrène), `amphipoolis` (discussion sous pseudonyme,
+modérée message par message, crate séparée), `meliinda` (enregistrement/replay
+de frappe clavier, crate séparée) et `potiidee` (**Potiidée** — jetons de
+gratitude entre collègues de l'effectif de Gaabrielle, motivés par écrit,
+changés en prime exceptionnelle ; le coût employeur est mesuré par différence
+de deux bulletins calculés par le moteur, `src-tauri/src/potiidee.rs`). Un
+nouveau prototype va dans ce sous-menu, pas à la racine du burger.
 
 **Panneaux f(x)** : chaque total et chaque ligne peuvent déplier la formule et
 ses valeurs intermédiaires. C'est pour cela que les DTO du back exposent
