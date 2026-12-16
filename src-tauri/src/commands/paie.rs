@@ -138,6 +138,26 @@ pub fn journal_baremes() -> Vec<MiseAJour> {
     journal().to_vec()
 }
 
+/// Documents de fin de contrat (Gaabrielle, bouton « −1 ») : solde de tout
+/// compte, certificat de travail, notice de portabilité (voir `crate::fin_contrat`).
+#[tauri::command]
+pub async fn generer_fin_contrat_pdf(
+    state: tauri::State<'_, AppState>,
+    salarie: crate::fin_contrat::SalarieGaab,
+    motif: crate::fin_contrat::Motif,
+    date_sortie: String,
+    employeur: crate::fin_contrat::Employeur,
+) -> Result<crate::contrat::ReponsePdf, String> {
+    let date = NaiveDate::parse_from_str(&date_sortie, "%Y-%m-%d")
+        .map_err(|_| format!("Date invalide : '{date_sortie}' (format attendu : YYYY-MM-DD)"))?;
+    let ctx = ContextPaie::charger(&state.db, date)
+        .await
+        .map_err(|e| e.to_string())?;
+    let req = crate::fin_contrat::FinContratReq { salarie, motif, date_sortie, employeur };
+    let (pdf_base64, pages) = crate::fin_contrat::generer_base64(&req, &ctx)?;
+    Ok(crate::contrat::ReponsePdf { pdf_base64, pages })
+}
+
 /// Potiidée (prototype) : valide les jetons de gratitude donnés et chiffre leur
 /// coût réel, bulletin avec prime moins bulletin sans (voir `crate::potiidee`).
 #[tauri::command]

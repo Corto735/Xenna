@@ -3,22 +3,62 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Xenna Paye</title>
+  <title>Simulateur de bulletin de paie expliqué ligne à ligne | Paye ton bulletin</title>
+  <meta name="description" content="Calculez un bulletin de paie complet, du brut au net ou du net au brut : chaque cotisation expliquée et rattachée à son texte, coût employeur, taux datés. Gratuit, sans inscription." />
+  <link rel="canonical" href="https://www.payetonbulletin.fr/" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="alternate" type="application/atom+xml" title="Veille des barèmes de paie" href="/veille.xml" />
   <!-- Aperçu des liens partagés (réseaux sociaux, messageries). Sans ces
        balises, les robots prenaient la première image venue (drapeau Moselle).
        L'image doit être en URL absolue, sinon la plupart des robots l'ignorent. -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Paye ton bulletin" />
-  <meta property="og:title" content="Xenna Paye" />
+  <meta property="og:title" content="Simulateur de bulletin de paie expliqué ligne à ligne" />
+  <meta property="og:description" content="Du brut au net, chaque cotisation expliquée et rattachée à son texte. Coût employeur, taux datés, 44 régimes comparés." />
+  <meta property="og:locale" content="fr_FR" />
   <meta property="og:url" content="https://www.payetonbulletin.fr/" />
   <meta property="og:image" content="https://www.payetonbulletin.fr/cakr.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="668" />
   <meta property="og:image:height" content="690" />
-  <meta property="og:image:alt" content="Emblème circulaire bleu lumineux" />
+  <meta property="og:image:alt" content="Emblème du simulateur Paye ton bulletin" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:image" content="https://www.payetonbulletin.fr/cakr.jpg" />
+  <!-- Données structurées : ce qu'est le site, pour les moteurs et les IA. Un
+       seul nom public, « Paye ton bulletin » (le domaine) ; Xenna est le moteur. -->
+  <script type="application/ld+json">
+  [{
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Paye ton bulletin",
+    "alternateName": ["payetonbulletin.fr", "Xenna Paie"],
+    "url": "https://www.payetonbulletin.fr/",
+    "inLanguage": "fr"
+  }, {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Paye ton bulletin — simulateur de bulletin de paie",
+    "url": "https://www.payetonbulletin.fr/",
+    "description": "Simulateur pédagogique de bulletin de paie : du brut au net ou du net au brut, chaque cotisation expliquée, datée et rattachée à son texte de référence.",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Navigateur web",
+    "inLanguage": ["fr", "en", "de", "nl", "it", "es"],
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "sameAs": ["https://github.com/Corto735/Xenna"],
+    "featureList": [
+      "Bulletin de paie complet, du brut au net ou du net au brut",
+      "Chaque cotisation expliquée, avec son texte de référence",
+      "Coût employeur et réduction générale des cotisations patronales",
+      "Simulation sur douze mois",
+      "Absences, heures supplémentaires, avantages en nature",
+      "Extrait de DSN annoté",
+      "Bulletin de paie en PDF",
+      "44 régimes : France, fonction publique territoriale et 42 pays"
+    ]
+  }]
+  </script>
   <!-- Détection mobile synchrone — avant tout rendu, évite le flash vue bureau -->
   <script>
     document.documentElement.classList.add(
@@ -235,6 +275,7 @@
       gap: 1rem;
     }
     .banner-title {
+      margin: 0;
       font-size: 1.55rem;
       font-weight: bold;
       color: var(--titre-flash, var(--blue));
@@ -245,6 +286,8 @@
       transition: color 0.6s ease, text-shadow 0.6s ease;
     }
     @media (prefers-reduced-motion: reduce) { .banner-title { transition: none; } }
+    /* Cliquable sur grand écran seulement (titreAccueil) : retour au bulletin. */
+    @media (min-width: 681px) { .banner-title { cursor: pointer; } }
     html.titre-jackpot .banner-title { transition-duration: 0.12s; }
     .banner-sub {
       color: var(--muted-txt);
@@ -1126,6 +1169,11 @@
        de vue, mais ne doivent pas en hériter la hauteur plein écran : sinon chacune
        ajoute un écran de vide sous le bulletin. */
     .view-desktop.view-foot { min-height: 0; }
+    /* Liens vers les pages publiques (taux, veille, méthode) : discrets, mais de
+       vrais liens <a href>, que les robots d'indexation suivent. */
+    .pied-liens { flex-wrap: wrap; gap: 0.5em; }
+    .pied-liens a { color: var(--muted-txt); text-decoration: none; }
+    .pied-liens a:hover, .pied-liens a:focus-visible { color: var(--blue); text-decoration: underline; }
     body.is-mobile .view-desktop { display: none; }
     body.is-mobile .view-mobile  { display: block; }
 
@@ -3041,6 +3089,74 @@
     body.is-potiidee .view-annuel  { display: none !important; }
     body.is-potiidee .view-bar     { display: none !important; }
     body.is-potiidee .view-potiidee { display: block; }
+
+    /* ── Vérifhash (prototype) et code de conformité ── */
+    .view-verifhash { display: none; padding: 1.5rem; max-width: 68.75rem; margin: 0 auto 3rem; }
+    body.is-verifhash .view-desktop,
+    body.is-verifhash .view-mobile,
+    body.is-verifhash .view-annuel  { display: none !important; }
+    body.is-verifhash .view-bar     { display: none !important; }
+    body.is-verifhash .view-verifhash { display: block; }
+    .vh-kicker { font-size: 0.7rem; color: var(--muted-txt); letter-spacing: 0.08em; margin-bottom: 0.8rem; }
+    .vh-intro { font-size: 0.8rem; line-height: 1.6; max-width: 50rem; margin: 0 0 1rem; }
+    .cf-zone { padding: 0.6rem 0.9rem 0.8rem; border-top: 1px dashed var(--border); font-size: 0.72rem; }
+    .cf-titre { color: var(--blue); font-weight: bold; letter-spacing: 0.06em; margin-bottom: 0.4rem; }
+    .cf-code { width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, monospace; font-size: 0.72rem;
+               background: var(--bg2); color: var(--white); border: 1px solid var(--border); padding: 0.5rem; resize: vertical; word-break: break-all; }
+    .cf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
+    .cf-etat { color: var(--green); }
+    .cf-note { color: var(--muted-txt); font-size: 0.68rem; line-height: 1.5; margin-top: 0.4rem; }
+    .vh-resultat { margin-top: 1rem; font-size: 0.78rem; }
+    .vh-ok { color: var(--green); font-weight: bold; margin-bottom: 0.8rem; }
+    .vh-err { color: var(--red, #e05555); font-weight: bold; }
+    .vh-h { font-size: 0.8rem; color: var(--yellow); margin: 1.2rem 0 0.4rem; letter-spacing: 0.06em; }
+    .vh-scroll { overflow-x: auto; }
+    .vh-tbl { border-collapse: collapse; width: 100%; max-width: 60rem; }
+    .vh-tbl td, .vh-tbl th { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .vh-tbl th { color: var(--muted-txt); font-weight: normal; }
+    .vh-tbl .r { text-align: right; white-space: nowrap; }
+    .vh-code-cot { font-size: 0.62rem; color: var(--muted-txt); }
+
+    /* ── Aargo (prototype) — coffre-fort amnésique ── */
+    .view-aargo { display: none; padding: 1.5rem; max-width: 68.75rem; margin: 0 auto 3rem; }
+    body.is-aargo .view-desktop,
+    body.is-aargo .view-mobile,
+    body.is-aargo .view-annuel  { display: none !important; }
+    body.is-aargo .view-bar     { display: none !important; }
+    body.is-aargo .view-aargo   { display: block; }
+    .ag-kicker { font-size: 0.7rem; color: var(--muted-txt); letter-spacing: 0.08em; margin-bottom: 0.8rem; }
+    .ag-intro { font-size: 0.8rem; line-height: 1.6; max-width: 52rem; margin: 0 0 0.8rem; }
+    .ag-tech { color: var(--dim-txt, var(--muted-txt)); font-size: 0.74rem; }
+    .ag-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .ag-panneau { border: 1px solid var(--border); background: var(--bg2); border-radius: 0.3rem; padding: 1rem 1.1rem 1.2rem; }
+    .ag-titre { margin: 0 0 0.7rem; font-size: 0.85rem; color: var(--yellow); letter-spacing: 0.08em; }
+    .ag-lbl { display: block; font-size: 0.68rem; color: var(--muted-txt); margin: 0.6rem 0 0.25rem; }
+    .ag-champ { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 0.78rem; background: var(--bg);
+                color: var(--white); border: 1px solid var(--border); border-radius: 0.25rem; padding: 0.45rem 0.55rem; }
+    textarea.ag-champ { resize: vertical; }
+    .ag-mono { font-family: ui-monospace, Menlo, monospace; }
+    .ag-compteur { font-size: 0.65rem; color: var(--muted-txt); text-align: right; margin-top: 0.2rem; }
+    .ag-compteur.err { color: var(--red); }
+    .ag-btn { margin-top: 0.9rem; background: none; border: 1px solid var(--green); color: var(--green); font-family: inherit;
+              font-size: 0.72rem; letter-spacing: 0.06em; padding: 0.4rem 0.9rem; border-radius: 0.3rem; cursor: pointer; }
+    .ag-btn:hover:not(:disabled) { background: var(--green); color: var(--bg); }
+    .ag-btn:disabled { opacity: 0.5; cursor: wait; }
+    .ag-btn-ouvrir { border-color: var(--blue); color: var(--blue); }
+    .ag-btn-ouvrir:hover:not(:disabled) { background: var(--blue); }
+    .ag-btn-petit { margin-top: 0.5rem; font-size: 0.66rem; padding: 0.25rem 0.6rem; }
+    .ag-etat { font-size: 0.7rem; color: var(--muted-txt); margin-top: 0.6rem; min-height: 1em; }
+    .ag-etat.ok { color: var(--green); }
+    .ag-etat.err { color: var(--red); }
+    .ag-resultat { margin-top: 0.8rem; border-top: 1px dashed var(--border); padding-top: 0.7rem; }
+    .ag-res-titre { font-size: 0.7rem; color: var(--yellow); font-weight: bold; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+    .ag-cle { font-size: 0.78rem; word-break: break-all; background: var(--bg); border: 1px solid var(--yellow);
+              padding: 0.5rem; border-radius: 0.25rem; user-select: all; }
+    .ag-texte-ouvert { white-space: pre-wrap; word-break: break-word; font-size: 0.82rem; background: var(--bg);
+                       border: 1px solid var(--border); padding: 0.6rem; border-radius: 0.25rem; }
+    .ag-note { font-size: 0.66rem; color: var(--muted-txt); line-height: 1.5; margin-top: 0.5rem; }
+    .ag-details { margin-top: 1.2rem; font-size: 0.72rem; line-height: 1.6; max-width: 52rem; }
+    .ag-details summary { cursor: pointer; color: var(--blue); }
+    .ag-details li { margin: 0.35rem 0; }
     .poti-kicker    { font-size: 0.58rem; color: var(--dim-txt); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 0.6rem; }
     .poti-intro     { font-size: 0.72rem; line-height: 1.6; color: var(--muted-txt); margin-bottom: 1.2rem; max-width: 46rem; }
     .poti-intro strong { color: var(--text); font-weight: normal; }
@@ -3540,6 +3656,19 @@
       border-radius: 0.3rem;
     }
     .gaab-add-btn:hover { background: var(--green); color: var(--bg); }
+    /* Fin de contrat — bouton −1, motif, date, état */
+    .gaab-edit-bar { flex-wrap: wrap; }
+    .gaab-fin-btn { border-color: var(--red, #e05555); color: var(--red, #e05555); }
+    .gaab-fin-btn:hover { background: var(--red, #e05555); color: var(--bg); }
+    .gaab-fin-champ { font-family: inherit; font-size: 0.7rem; background: var(--bg2); color: var(--white);
+                      border: 1px solid var(--border); border-radius: 0.3rem; padding: 0.15rem 0.35rem; }
+    .gaab-fin-etat { font-size: 0.68rem; color: var(--muted-txt); margin: -0.4rem 0 0.8rem; min-height: 1em; }
+    .gaab-fin-etat.ok  { color: var(--green); }
+    .gaab-fin-etat.err { color: var(--red, #e05555); }
+    .gaab-table tbody tr { cursor: pointer; }
+    .gaab-table tbody tr.gaab-row-sel td { background: rgba(224, 85, 85, 0.14); }
+    .gaab-init { cursor: pointer; }
+    .gaab-init.gaab-init-sel { color: var(--red, #e05555); text-decoration: underline; }
     .gaab-add-btn svg {
       width: 0.85rem; height: 0.85rem; flex-shrink: 0;
       fill: none; stroke: currentColor; stroke-width: 1.5;
@@ -3549,6 +3678,7 @@
     /* Saisie en cours : le formulaire est seul à l'écran. */
     .gaab-wrap.gaab-form-open > .gaab-initiales,
     .gaab-wrap.gaab-form-open > .gaab-edit-bar,
+    .gaab-wrap.gaab-form-open > .gaab-fin-etat,
     .gaab-wrap.gaab-form-open > .gaab-table-outer,
     .gaab-wrap.gaab-form-open > .gaab-rqth-section,
     .gaab-wrap.gaab-form-open > .gaab-box-section,
@@ -3960,6 +4090,8 @@
     body.is-contrat    .page-exit,
     body.is-annuel     .page-exit,
     body.is-potiidee   .page-exit,
+    body.is-verifhash  .page-exit,
+    body.is-aargo      .page-exit,
     body.is-amphipoolis .page-exit { display: flex; }
 
     @media (max-width: 680px) {
@@ -3976,6 +4108,8 @@
       body.is-contrat    .page-exit,
       body.is-annuel     .page-exit,
       body.is-potiidee   .page-exit,
+      body.is-verifhash  .page-exit,
+      body.is-aargo      .page-exit,
       body.is-amphipoolis .page-exit {
         position: fixed;
         bottom: 1.5rem;
@@ -4174,11 +4308,12 @@
   <script src="/altcha.min.js" async defer type="module"></script>
 </head>
 <body>
+  <noscript><p style="padding:1rem;color:#d8dde6">Paye ton bulletin est un simulateur de bulletin de paie : il a besoin de JavaScript. Sans lui, vous pouvez consulter les <a href="/taux">taux de cotisations et le SMIC</a>, la <a href="/veille">veille des barèmes</a> et la <a href="/methode">méthode</a>.</p></noscript>
 
   <!-- ══ HEADER ══ -->
   <div class="ascii-header">
     <div>
-      <div class="banner-title">paye ton bulletin</div>
+      <h1 class="banner-title" onclick="titreAccueil()">paye ton bulletin</h1>
       <div class="banner-sub">// simulateur pédagogique de bulletin de paie français et international · v0.2.0</div>
     </div>
 
@@ -4216,6 +4351,14 @@
           <button class="burger-item" onclick="setView('potiidee'); closeBurger()">
             <span class="burger-item-icon">⚘</span>
             Potiidée <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">Gratitude</span>
+          </button>
+          <button class="burger-item" onclick="setView('verifhash'); closeBurger()">
+            <span class="burger-item-icon">⎔</span>
+            Vérifhash <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">Conformité</span>
+          </button>
+          <button class="burger-item" onclick="setView('aargo'); closeBurger()">
+            <span class="burger-item-icon">⛨</span>
+            Aargo <span style="color:var(--muted-txt);font-size:0.65em;margin-left:0.3em">Coffre-fort</span>
           </button>
         </div>
         <div class="burger-page burger-page--main">
@@ -4262,7 +4405,7 @@
     </div>
 
     <!-- Bouton × retour — visible uniquement dans les vues secondaires -->
-    <button class="page-exit" onclick="setView('desktop')" title="Retour au simulateur">×</button>
+    <button class="page-exit" onclick="retourBulletin()" title="Retour au bulletin" aria-label="Retour au bulletin">×</button>
 
   </div>
 
@@ -4856,6 +4999,7 @@
 
   </div><!-- /view-desktop -->
   <div class="view-desktop view-foot" style="justify-content:center;padding:0.5rem 1rem 0.35rem;font-size:0.7rem;color:var(--dim);letter-spacing:0.08em">jnfavari@proton.me</div>
+  <nav class="view-desktop view-foot pied-liens" aria-label="Pages publiques" style="justify-content:center;padding:0 1rem 0.35rem;font-size:0.7rem;letter-spacing:0.04em"><a href="/taux">Taux de cotisations et SMIC</a> · <a href="/veille">Veille des barèmes</a> · <a href="/methode">Méthode et sources</a> · <a href="/mentions-legales">Mentions légales</a></nav>
   <div class="view-desktop view-foot" style="justify-content:center;padding:0 1rem 2rem;font-size:0.62rem;color:var(--dim);letter-spacing:0.06em;text-align:center">// ce site ne collecte aucune donnée.</div>
 
   <!-- ════════════════════════════════
@@ -5388,6 +5532,7 @@
     </div>
   </div><!-- /view-mobile -->
   <div class="view-mobile" style="text-align:center;padding:0.5rem 1rem 0.35rem;font-size:0.7rem;color:var(--dim);letter-spacing:0.08em">jnfavari@proton.me</div>
+  <nav class="view-mobile pied-liens" aria-label="Pages publiques" style="text-align:center;padding:0 1rem 0.35rem;font-size:0.7rem;line-height:1.8"><a href="/taux">Taux de cotisations et SMIC</a> · <a href="/veille">Veille des barèmes</a> · <a href="/methode">Méthode et sources</a> · <a href="/mentions-legales">Mentions légales</a></nav>
   <div class="view-mobile" style="text-align:center;padding:0 1rem 2rem;font-size:0.62rem;color:var(--dim);letter-spacing:0.06em">// ce site ne collecte aucune donnée.</div>
 
   <!-- ════════════════════════════════
@@ -5695,10 +5840,22 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.4" cy="4.6" r="2.9"/><path d="M1.1 14.4c0-2.9 2.4-5.2 5.3-5.2s5.3 2.3 5.3 5.2"/></svg>
           +1
         </button>
+        <button class="gaab-add-btn gaab-fin-btn" id="gaab-fin-btn" onclick="gaabFinContrat()" title="Documents de fin de contrat du salarié sélectionné : solde de tout compte, certificat de travail, portabilité santé et prévoyance (aperçu PDF)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.4" cy="4.6" r="2.9"/><path d="M1.1 14.4c0-2.9 2.4-5.2 5.3-5.2s5.3 2.3 5.3 5.2"/></svg>
+          −1
+        </button>
+        <select id="gaab-fin-motif" class="gaab-fin-champ" title="Motif de la rupture" aria-label="Motif de la rupture">
+          <option value="licenciement">licenciement</option>
+          <option value="rupture_conventionnelle">rupture conventionnelle</option>
+          <option value="demission">démission</option>
+        </select>
+        <input type="date" id="gaab-fin-date" class="gaab-fin-champ" title="Dernier jour du contrat" aria-label="Date de sortie">
         <button class="gaab-add-btn" id="gaab-contrat-btn" onclick="ctDepuisGaabrielle()" title="Rédiger un contrat de travail" style="border-color:var(--blue);color:var(--blue)">
           <span style="font-size:0.95em">§</span> Contrat
         </button>
       </div>
+
+      <div class="gaab-fin-etat" id="gaab-fin-etat" aria-live="polite"></div>
 
       <!-- ── Formulaire d'embauche ──────────────────────────────────────────
            Reprend exactement le modèle GAAB_EMPLOYES : les huit colonnes du
@@ -6142,6 +6299,22 @@
   <!-- ════════════════════════════════
        VUE POTIIDÉE (prototype) — src/potiidee.js, règles dans src-tauri/src/potiidee.rs
   ════════════════════════════════ -->
+  <!-- VUE AARGO (prototype) — src/aargo.js, chiffrement dans aargo/ (WASM), règles dans src-tauri/src/aargo.rs -->
+  <div class="view-aargo"><div id="ag-racine"></div></div>
+
+  <div class="view-verifhash">
+    <div class="vh-kicker">// Vérifhash · prototype · vérifier un code de conformité</div>
+    <p class="vh-intro">Un bulletin calculé par Xenna Paie peut recevoir un <strong>code de conformité</strong>
+      (bouton ⎔ sous le bulletin, et en annexe du PDF). Collez-le ici : s'il est authentique, vous retrouvez
+      tout ce qu'il contient — date et heure de production, version de Xenna Paie, paramètres de la saisie,
+      lignes et totaux du bulletin. Les espaces et retours à la ligne d'un copier-coller depuis le PDF sont
+      ignorés. Le code atteste l'origine du bulletin, pas son exactitude ; rien n'est conservé sur le serveur.</p>
+    <textarea id="vh-code" class="cf-code" rows="6" spellcheck="false" placeholder="XP1.…"
+      aria-label="Code de conformité à vérifier"></textarea>
+    <div class="cf-actions"><button type="button" class="dsn-btn" onclick="verifhashOuvrir()">VÉRIFIER</button></div>
+    <div id="vh-resultat" class="vh-resultat" aria-live="polite"></div>
+  </div>
+
   <div class="view-potiidee">
     <div class="poti-kicker">// Potiidée · prototype · se remercier entre collègues</div>
     <div class="poti-intro">

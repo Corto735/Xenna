@@ -16,7 +16,7 @@
 const CLE = 'poti.dons';
 // Statut fictif déduit de l'intitulé du poste : l'effectif de Gaabrielle ne le
 // porte pas, et une prime ne coûte pas pareil pour un cadre.
-const POSTE_CADRE = /^(Directeur|Directrice|Président|Conseiller Exécutif)/;
+export const POSTE_CADRE = /^(Directeur|Directrice|Président|Conseiller Exécutif)/;
 
 let _api, _esc, _effectif = [], _dons = [], _bilan = null, _ouvert = null, _erreur = '';
 

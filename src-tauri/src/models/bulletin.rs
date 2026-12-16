@@ -164,6 +164,58 @@ impl Pays {
         Pays::Bulgarie, Pays::EtatsUnis, Pays::Mexique,
         Pays::Bresil, Pays::Emirats, Pays::Inde,
     ];
+
+    /// Nom français du régime, celui des pages publiques (veille, sitemap). Le
+    /// front garde le sien dans la table `PAYS` de `src/main.js`, drapeau compris.
+    /// `match` exhaustif : un régime ajouté sans nom ne compile pas.
+    pub fn nom_fr(&self) -> &'static str {
+        match self {
+            Pays::France => "France",
+            Pays::Suisse => "Suisse",
+            Pays::Luxembourg => "Luxembourg",
+            Pays::FonctionPublique => "Fonction publique territoriale",
+            Pays::Italia => "Italie",
+            Pays::Canada => "Canada (Ontario)",
+            Pays::Quebec => "Québec",
+            Pays::Allemagne => "Allemagne",
+            Pays::Espagne => "Espagne",
+            Pays::Portugal => "Portugal",
+            Pays::Belgique => "Belgique",
+            Pays::Angleterre => "Angleterre",
+            Pays::Japon => "Japon",
+            Pays::Chine => "Chine",
+            Pays::PaysBas => "Pays-Bas",
+            Pays::Australie => "Australie",
+            Pays::NouvelleZelande => "Nouvelle-Zélande",
+            Pays::Pologne => "Pologne",
+            Pays::CoreeDuSud => "Corée du Sud",
+            Pays::Andorre => "Andorre",
+            Pays::Monaco => "Monaco",
+            Pays::Danemark => "Danemark",
+            Pays::Finlande => "Finlande",
+            Pays::Suede => "Suède",
+            Pays::Estonie => "Estonie",
+            Pays::Lettonie => "Lettonie",
+            Pays::Lituanie => "Lituanie",
+            Pays::Autriche => "Autriche",
+            Pays::Tchequie => "Tchéquie",
+            Pays::Slovaquie => "Slovaquie",
+            Pays::Hongrie => "Hongrie",
+            Pays::Slovenie => "Slovénie",
+            Pays::Grece => "Grèce",
+            Pays::Chypre => "Chypre",
+            Pays::Malte => "Malte",
+            Pays::Croatie => "Croatie",
+            Pays::Irlande => "Irlande",
+            Pays::Roumanie => "Roumanie",
+            Pays::Bulgarie => "Bulgarie",
+            Pays::EtatsUnis => "États-Unis",
+            Pays::Mexique => "Mexique",
+            Pays::Bresil => "Brésil",
+            Pays::Emirats => "Émirats arabes unis",
+            Pays::Inde => "Inde",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -496,6 +496,16 @@ export function composerBulletinPdf(b, opt = {}) {
   const annexe = {
     titre: 'ANNEXE — DÉTAIL DES COTISATIONS ET CONTRIBUTIONS',
     chapeau: [
+      // Code de conformité (main.js, src-tauri/src/conformite.rs) : en tête de
+      // l'annexe, déjà découpé en groupes séparés d'espaces pour que la mise en
+      // page puisse le couper en lignes ; le vérificateur ignore les blancs.
+      ...(opt.conformite ? [
+        'Code de conformité — atteste que ce document a été produit par Xenna Paie '
+        + opt.conformite.version + ' le ' + new Date(opt.conformite.produitLe).toLocaleString('fr-FR')
+        + ' ; à vérifier sur www.payetonbulletin.fr (prototype Vérifhash). Il atteste l’origine, pas '
+        + 'l’exactitude du calcul. Pour le vérifier, copier en entier le bloc qui suit :',
+        opt.conformite.code,
+      ] : []),
       'Le bulletin regroupe les cotisations par risque couvert. Cette annexe les redonne ligne à '
       + 'ligne, telles que le moteur de calcul les produit, avec leur code interne et la référence '
       + 'du texte qui les fonde. Elle ne fait pas partie du bulletin.',

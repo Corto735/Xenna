@@ -1,3 +1,6 @@
+# Tout est ouvert à l'exploration, sauf l'API (appels POST du simulateur).
 User-agent: *
 Disallow: /api/
 Allow: /
+
+Sitemap: https://www.payetonbulletin.fr/sitemap.xml

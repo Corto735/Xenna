@@ -16,7 +16,7 @@ use rust_decimal::Decimal;
 use rust_decimal_macros::dec;
 use serde::Deserialize;
 use sqlx::SqlitePool;
-use tower_http::{cors::CorsLayer, services::ServeDir};
+use tower_http::{compression::CompressionLayer, cors::CorsLayer, services::ServeDir};
 
 use xenna_paie_lib::{
     admin::admin_router,
@@ -28,6 +28,7 @@ use xenna_paie_lib::{
     db::{init_db, ContextPaie},
     forge::forge_router,
     membre::membre_router,
+    pages::pages_router,
     quizz::quizz_router,
     models::{AbsenceInput, Salarie, Statut},
 };
@@ -36,7 +37,7 @@ use amphipoolis::{amphipoolis_router, Captcha, IpClient};
 
 type Db = Arc<SqlitePool>;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 struct BulletinReq {
     salarie: Salarie,
     #[serde(rename = "datePaie")]
@@ -176,6 +177,8 @@ fn quota_pour(chemin: &str) -> Option<(u32, Duration)> {
         || chemin == "/api/amphipoolis/plus1"
         || chemin == "/quizz/score"
         || chemin == "/quizz/suggestion"
+        || chemin == "/api/aargo/deposer"
+        || chemin == "/api/aargo/ouvrir"
         || chemin.starts_with("/quizz/vote/")
     {
         return Some((30, Duration::from_secs(60)));
@@ -184,6 +187,8 @@ fn quota_pour(chemin: &str) -> Option<(u32, Duration)> {
     if chemin.starts_with("/api/calculer_bulletin") || chemin.starts_with("/api/simuler_annee")
         || chemin == "/api/esat_minimum" || chemin == "/api/plafond_ss"
         || chemin == "/api/taux_change" || chemin == "/api/potiidee_bilan"
+        || chemin == "/api/conformite_sceller" || chemin == "/api/conformite_verifier"
+        || chemin == "/api/generer_fin_contrat_pdf"
     {
         return Some((120, Duration::from_secs(60)));
     }
@@ -251,17 +256,65 @@ async fn security_headers(req: Request, next: Next) -> Response {
     h.insert(
         "content-security-policy",
         // worker-src 'self' blob: — requis par le widget Altcha (Web Worker)
+        // 'wasm-unsafe-eval' — compiler le module WebAssembly d'Aargo (chiffrement
+        // dans le navigateur) ; n'autorise PAS eval() sur du JavaScript.
+        // frame-src 'self' blob: — l'aperçu des PDF (bulletin, contrat) : un
+        // onglet about:blank hérite de cette politique et y encadre le PDF par
+        // une adresse blob:, que seul un script de la même origine peut créer.
         HeaderValue::from_static(
             "default-src 'self'; \
              style-src 'self' 'unsafe-inline'; \
              font-src 'self'; \
-             script-src 'self' 'unsafe-inline'; \
+             script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; \
              worker-src 'self' blob:; \
+             frame-src 'self' blob:; \
              connect-src 'self' https://api.mymemory.translated.net; \
              img-src 'self' data:; \
              frame-ancestors 'none'"
         ),
     );
+    res
+}
+
+// ── Middleware : cache des fichiers statiques et indexation ──────────────────
+// ServeDir ne pose aucun Cache-Control : chaque visite retéléchargeait les
+// 600 Ko du bundle. Les fichiers de /assets/ portent une empreinte dans leur nom
+// (Vite) : immuables. Les autres fichiers statiques gardent leur nom d'une
+// version à l'autre : une semaine. La page d'accueil change à chaque
+// déploiement : revalidée à chaque visite (ETag / Last-Modified de ServeDir).
+// Une réponse qui a déjà son Cache-Control (pages publiques, API) est laissée.
+//
+// L'adresse *.cleverapps.io sert le même site que www : sans consigne, Google
+// pourrait l'indexer en double. Elle n'est PAS redirigée — elle sert à vérifier
+// un déploiement indépendamment du DNS (voir CLAUDE.md) — mais exclue de l'index.
+async fn cache_et_indexation(req: Request, next: Next) -> Response {
+    let chemin = req.uri().path().to_string();
+    let alias = req.headers().get("host").and_then(|v| v.to_str().ok())
+        .map(|h| h.split(':').next().unwrap_or(h).ends_with(".cleverapps.io"))
+        .unwrap_or(false);
+    let get = req.method() == Method::GET || req.method() == Method::HEAD;
+    let mut res = next.run(req).await;
+
+    if alias {
+        res.headers_mut().insert("x-robots-tag", HeaderValue::from_static("noindex"));
+    }
+    let ok = res.status().is_success() || res.status() == StatusCode::NOT_MODIFIED;
+    if get && ok && !res.headers().contains_key(header::CACHE_CONTROL) {
+        let statique = [".woff2", ".jpg", ".jpeg", ".png", ".webp", ".svg", ".ico", ".js", ".txt"]
+            .iter().any(|ext| chemin.ends_with(ext));
+        let valeur = if chemin.starts_with("/assets/") {
+            Some("public, max-age=31536000, immutable")
+        } else if chemin == "/" || chemin.ends_with(".html") {
+            Some("no-cache")
+        } else if statique && !chemin.starts_with("/api/") {
+            Some("public, max-age=604800")
+        } else {
+            None
+        };
+        if let Some(v) = valeur {
+            res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(v));
+        }
+    }
     res
 }
 
@@ -395,6 +448,50 @@ struct PotiideeReq {
 }
 
 /// Potiidée (prototype) : jetons de gratitude validés et chiffrés par le moteur.
+/// Documents de fin de contrat (voir `fin_contrat`) : sans état, rien n'est stocké.
+async fn handle_fin_contrat(
+    State(pool): State<Db>,
+    Json(req): Json<xenna_paie_lib::fin_contrat::FinContratReq>,
+) -> Result<impl IntoResponse, ApiError> {
+    let date = NaiveDate::parse_from_str(&req.date_sortie, "%Y-%m-%d")
+        .map_err(|_| ApiError(format!("Date invalide : '{}'", req.date_sortie)))?;
+    let ctx = ContextPaie::charger(&pool, date).await.map_err(|e| {
+        tracing::error!("ContextPaie::charger error: {:?}", e);
+        ApiError("Erreur interne du serveur".into())
+    })?;
+    let (pdf_base64, pages) = xenna_paie_lib::fin_contrat::generer_base64(&req, &ctx).map_err(ApiError)?;
+    Ok(Json(ReponsePdf { pdf_base64, pages }))
+}
+
+// ── Aargo : coffre-fort amnésique (voir src/aargo.rs) ─────────────────────────
+fn refus_aargo(r: xenna_paie_lib::aargo::Refus) -> ApiError {
+    use xenna_paie_lib::aargo::Refus;
+    ApiError(match r {
+        Refus::Invalide(m) => format!("Dépôt refusé : {m}."),
+        Refus::Plein => "Le coffre est plein pour l'instant ; réessayez plus tard.".into(),
+        Refus::Introuvable => "Aucun coffre ici : clé du coffre fausse, ou coffre déjà ouvert, détruit ou expiré.".into(),
+        Refus::Faux(1) => "Phrase secrète fausse. Il reste 1 essai avant l'autodestruction.".into(),
+        Refus::Faux(n) => format!("Phrase secrète fausse. Il reste {n} essais avant l'autodestruction."),
+        Refus::Detruit => "Cinquième essai raté : le coffre s'est autodétruit.".into(),
+        Refus::Interne => "Erreur interne du serveur".into(),
+    })
+}
+
+async fn handle_aargo_deposer(
+    State(pool): State<Db>,
+    Json(d): Json<xenna_paie_lib::aargo::Depot>,
+) -> Result<impl IntoResponse, ApiError> {
+    let expire_le = xenna_paie_lib::aargo::deposer(&pool, &d).await.map_err(refus_aargo)?;
+    Ok(Json(serde_json::json!({ "expire_le": expire_le })))
+}
+
+async fn handle_aargo_ouvrir(
+    State(pool): State<Db>,
+    Json(o): Json<xenna_paie_lib::aargo::Ouverture>,
+) -> Result<impl IntoResponse, ApiError> {
+    xenna_paie_lib::aargo::ouvrir(&pool, &o).await.map(Json).map_err(refus_aargo)
+}
+
 async fn handle_potiidee(
     State(pool): State<Db>,
     Json(req): Json<PotiideeReq>,
@@ -414,18 +511,30 @@ async fn handle_bulletin(
     State(pool): State<Db>,
     Json(req): Json<BulletinReq>,
 ) -> Result<impl IntoResponse, ApiError> {
+    Ok(Json(calculer(&pool, &req, None).await?))
+}
+
+/// Le calcul d'un bulletin, commun à /api/calculer_bulletin et au scellement
+/// du code de conformité (qui recalcule lui-même, en français : `lang`).
+async fn calculer(
+    pool: &SqlitePool,
+    req: &BulletinReq,
+    lang: Option<&str>,
+) -> Result<xenna_paie_lib::models::Bulletin, ApiError> {
     let date = NaiveDate::parse_from_str(&req.date_paie, "%Y-%m-%d")
         .map_err(|_| ApiError(format!("Date invalide : '{}'", req.date_paie)))?;
 
-    let mut ctx = ContextPaie::charger(&pool, date)
+    let mut ctx = ContextPaie::charger(pool, date)
         .await
         .map_err(|e| {
             tracing::error!("ContextPaie::charger error: {:?}", e);
             ApiError("Erreur interne du serveur".into())
         })?;
-    ctx.lang = req.lang.unwrap_or_else(|| "fr".into());
+    ctx.lang = lang.map(str::to_string)
+        .or_else(|| req.lang.clone())
+        .unwrap_or_else(|| "fr".into());
 
-    match req.net_cible {
+    match &req.net_cible {
         Some(n) => {
             let net: rust_decimal::Decimal = n
                 .parse()
@@ -433,12 +542,51 @@ async fn handle_bulletin(
             if net <= rust_decimal::Decimal::ZERO {
                 return Err(ApiError("Net cible invalide — saisir un montant positif.".into()));
             }
-            Ok(Json(xenna_paie_lib::calculs::paye_inverse::resoudre_brut_pour_net(
+            Ok(xenna_paie_lib::calculs::paye_inverse::resoudre_brut_pour_net(
                 net, &req.salarie, &ctx, req.absence.as_ref(),
-            )))
+            ))
         }
-        None => Ok(Json(generer_bulletin(req.salarie, &ctx, req.absence.as_ref()))),
+        None => Ok(generer_bulletin(req.salarie.clone(), &ctx, req.absence.as_ref())),
     }
+}
+
+// ── Code de conformité (voir src/conformite.rs) ──────────────────────────────
+// Le serveur recalcule le bulletin à partir de la saisie et scelle SON résultat :
+// un bulletin envoyé tout fait par le navigateur pourrait être falsifié avant
+// d'être scellé. Libellés en français, ceux du PDF.
+async fn handle_conformite_sceller(
+    State(pool): State<Db>,
+    Json(req): Json<BulletinReq>,
+) -> Result<impl IntoResponse, ApiError> {
+    use xenna_paie_lib::{conformite, crypto, models::Pays};
+    if !matches!(req.salarie.pays, Pays::France | Pays::FonctionPublique) {
+        return Err(ApiError("Le code de conformité n'existe que pour les bulletins France et fonction publique.".into()));
+    }
+    let b = calculer(&pool, &req, Some("fr")).await?;
+    let mut saisie = serde_json::to_value(&req).unwrap_or_default();
+    if let Some(o) = saisie.as_object_mut() { o.remove("lang"); }
+    let scelle = conformite::Scelle::depuis(&b, saisie, env!("CARGO_PKG_VERSION"));
+    let code = conformite::sceller(&scelle, &crypto::parse_encryption_key()).map_err(|e| {
+        tracing::error!("conformite::sceller : {e}");
+        ApiError("Erreur interne du serveur".into())
+    })?;
+    Ok(Json(serde_json::json!({
+        "code": code,
+        "produit_le": scelle.produit_le,
+        "version": scelle.version,
+    })))
+}
+
+#[derive(Deserialize)]
+struct VerifierReq {
+    code: String,
+}
+
+async fn handle_conformite_verifier(Json(req): Json<VerifierReq>) -> Result<impl IntoResponse, ApiError> {
+    use xenna_paie_lib::{conformite, crypto};
+    conformite::ouvrir(&req.code, &crypto::parse_encryption_key())
+        .map(Json)
+        .map_err(ApiError)
 }
 
 async fn handle_annee(
@@ -488,6 +636,21 @@ async fn main() {
             .expect("Impossible d'initialiser la base de données"),
     );
 
+    // Aargo : table créée au démarrage, coffres expirés purgés toutes les 10 min.
+    xenna_paie_lib::aargo::init(&pool).await.expect("Impossible d'initialiser Aargo");
+    {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut tic = tokio::time::interval(std::time::Duration::from_secs(600));
+            loop {
+                tic.tick().await;
+                if let Err(e) = xenna_paie_lib::aargo::purger(&pool).await {
+                    tracing::error!("aargo::purger : {e}");
+                }
+            }
+        });
+    }
+
     let dist = std::env::var("DIST_DIR").unwrap_or_else(|_| "../dist".to_string());
 
     // CORS : autorise seulement l'origine configurée (même serveur en prod)
@@ -519,8 +682,13 @@ async fn main() {
         .route("/api/veille_baremes_tous", post(handle_veille_tous))
         .route("/api/journal_baremes", post(handle_journal))
         .route("/api/potiidee_bilan", post(handle_potiidee))
+        .route("/api/generer_fin_contrat_pdf", post(handle_fin_contrat))
+        .route("/api/aargo/deposer", post(handle_aargo_deposer))
+        .route("/api/aargo/ouvrir", post(handle_aargo_ouvrir))
         .route("/api/generer_contrat_pdf", post(handle_contrat_pdf))
         .route("/api/generer_bulletin_pdf", post(handle_bulletin_pdf))
+        .route("/api/conformite_sceller", post(handle_conformite_sceller))
+        .route("/api/conformite_verifier", post(handle_conformite_verifier))
         .route("/altcha/challenge", get(altcha_challenge))
         .merge(forge_router())
         .merge(quizz_router())
@@ -529,9 +697,14 @@ async fn main() {
         .merge(membre_router())
         .merge(meliinda)
         .merge(amphipoolis)
+        // Pages publiques lisibles sans JavaScript : taux, veille, méthode,
+        // mentions légales, plan du site, flux Atom (src/pages/).
+        .merge(pages_router())
         .fallback_service(ServeDir::new(&dist))
         .layer(middleware::from_fn(security_headers))
+        .layer(middleware::from_fn(cache_et_indexation))
         .layer(cors)
+        .layer(CompressionLayer::new())
         // Ordre : le quota est évalué avant tout le reste (couche la plus
         // externe après la redirection HTTPS), pour que les requêtes refusées
         // ne touchent jamais un handler ni la base.

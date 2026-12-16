@@ -17,6 +17,10 @@ pub mod models;
 pub mod veille;
 pub mod anecdotes;
 pub mod potiidee;
+pub mod pages;
+pub mod conformite;
+pub mod fin_contrat;
+pub mod aargo;
 
 #[cfg(feature = "desktop")]
 pub mod commands;
@@ -24,7 +28,7 @@ pub mod commands;
 #[cfg(feature = "desktop")]
 use commands::{
     calculer_bulletin, classifications_ccn, taux_change, conventions_ccn, esat_minimum, plafond_ss, dossier_ccn, generer_bulletin_pdf, generer_contrat_pdf,
-    journal_baremes, potiidee_bilan, simuler_annee, veille_baremes, veille_baremes_tous,
+    journal_baremes, potiidee_bilan, generer_fin_contrat_pdf, simuler_annee, veille_baremes, veille_baremes_tous,
 };
 #[cfg(feature = "desktop")]
 use sqlx::SqlitePool;
@@ -85,6 +89,7 @@ pub fn run() {
             veille_baremes_tous,
             journal_baremes,
             potiidee_bilan,
+            generer_fin_contrat_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("Tauri error");

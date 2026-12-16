@@ -9,6 +9,7 @@
     "dev:full": "npm run tauri dev",
     "dev:web": "npm run dev",
     "build": "vite build",
+    "build:aargo": "cargo build --release --target wasm32-unknown-unknown --manifest-path aargo/Cargo.toml && cp aargo/target/wasm32-unknown-unknown/release/aargo.wasm src/aargo/aargo.wasm",
     "preview": "vite preview",
     "tauri": "GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1 GTK_MODULES= tauri"
   },

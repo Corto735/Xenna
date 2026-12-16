@@ -245,6 +245,45 @@ les six fichiers** : le test `memes_codes_dans_toutes_les_langues` exige les mê
 partout. Une langue inconnue ne reçoit RIEN (pas de repli français au milieu d'un
 bulletin traduit). Le bloc front porte `trad-skip` : pas de MyMemory par-dessus.
 
+## Pages publiques — référencement (`src-tauri/src/pages/`)
+
+Le simulateur est une application d'une seule page : un moteur de recherche n'y
+voit qu'un formulaire, et la plupart des robots d'IA n'exécutent pas le
+JavaScript. Le serveur web (seul ; pas le bureau) sert donc des pages HTML
+complètes, lisibles sans script, tirées des MÊMES sources que le moteur :
+
+- `/taux/{annee}` (`taux.rs`) : SMIC, plafonds, seuils d'effectif, taux du privé
+  et de la FPT, réduction générale, lus dans `plafond_reference`, `cotisation_taux`,
+  `allegement_param`. Années servies : `PREMIERE_ANNEE` à `integre_jusqu_a` (France)
+  + 1 ; `/taux` redirige vers la dernière année intégrée. **Une année non intégrée
+  ne publie que ce qui COMMENCE en base dans l'année** ; le reste est montré daté
+  du 31 décembre précédent, jamais comme valeur de l'année demandée.
+- `/veille` et le flux Atom `/veille.xml` (`journal.rs`) : `veille::JOURNAL` et
+  `veille_tous()`. L'ancre d'une entrée est sa date + son régime + une empreinte
+  FNV de son texte : stable quand le journal s'allonge par le haut.
+- `/methode`, `/mentions-legales`, `/sitemap.xml` (`statiques.rs`). La page
+  méthode décrit les règles de ce fichier (valeurs datées, golden, veille) : qui
+  en change une la relit.
+
+Règles :
+1. **Rien n'y est retapé.** Montrer une cotisation de plus = une ligne dans
+   `PRIVE` ou `FPT` (libellé, assiette et taux viennent de la base) ; un seuil cité
+   dans une condition s'écrit `{CODE}` et vient de `plafond_reference`.
+2. Un taux propre à l'entreprise (AT/MP, versement mobilité) est `variable` : la
+   valeur par défaut du simulateur n'est jamais publiée comme un taux officiel.
+3. Les notes de la base sont débarrassées des renvois internes (« voir TX_… »,
+   « migration NNNN ») par `note_publique`, testée.
+4. Nom public unique : « Paye ton bulletin » (`NOM_SITE`) ; adresse canonique
+   `https://www.payetonbulletin.fr` (`SITE`). Xenna est le nom du moteur.
+
+Côté serveur : compression Brotli/gzip (`CompressionLayer`) ; `Cache-Control` posé
+par `cache_et_indexation` (`/assets/` immuables, autres statiques 7 jours, accueil
+revalidé, pages publiques 1 h) ; `X-Robots-Tag: noindex` sur `*.cleverapps.io`,
+qui n'est PAS redirigée (elle sert à vérifier un déploiement, voir plus haut).
+L'accueil (`index.html`) porte titre, description, URL canonique, JSON-LD
+`WebSite` + `WebApplication`, un `<h1>` et des liens de pied vers ces pages.
+Tests : `cargo test --lib pages`.
+
 ## Module DSN — extrait de déclaration annoté
 
 `src/dsn.js` traduit un bulletin **France privé** déjà calculé en extrait de DSN
@@ -287,6 +326,13 @@ Le bouton **⇩ BULLETIN DE PAIE PDF** siège à droite du bouton DSN, dans la b
 possède le bouton). Il produit le bulletin **dans la présentation d'un bulletin
 réel de logiciel de paie** (Silae, relevé sur un bulletin de septembre 2026),
 plus une annexe détaillant ligne à ligne ce que la grille regroupe.
+
+**Rien ne se télécharge sans un geste explicite de l'utilisateur** (bulletin comme
+contrat) : le PDF s'ouvre dans un onglet d'aperçu (`afficherApercuPdf`, `src/main.js`)
+surmonté d'un bouton « Télécharger ». L'onglet est ouvert au clic, AVANT tout
+`await` (sinon bloqué comme popup) ; s'il ne s'ouvre pas, un lien cliquable
+s'ajoute au message d'état (`lienPdfSecours`), jamais un téléchargement forcé. La
+CSP du serveur web porte `frame-src 'self' blob:` pour cet aperçu.
 
 Quatre règles à respecter en y touchant :
 
@@ -384,6 +430,58 @@ itération sert à éprouver la mise en page, pas à produire un contrat opposab
 Le fond des valeurs tirées au sort emprunte à la fantasy européenne, dans le
 registre de l'effectif de Gaabrielle.
 
+## Fin de contrat — bouton « −1 » de Gaabrielle (`src-tauri/src/fin_contrat/`)
+
+Un clic sur une ligne du tableau (ou sur des initiales) sélectionne un salarié ;
+**−1** produit, à la date de sortie et pour le motif choisis à côté
+(licenciement, rupture conventionnelle, démission), un seul PDF ouvert en aperçu :
+reçu pour solde de tout compte, certificat de travail, notice de portabilité santé
+et prévoyance. Chaque page porte un filigrane « SPÉCIMEN » gris clair EN FOND
+(tracé en premier : ces documents n'ont pas d'aplat qui le mangerait). Employeur
+fictif = `bpIdentite()`, le même que le bulletin PDF. Commande
+`generer_fin_contrat_pdf` (Tauri) / `POST /api/generer_fin_contrat_pdf` (web).
+Tests : `cargo test --lib fin_contrat`.
+
+1. **Tout vit côté Rust** (`calcul.rs`, `document.rs`, `mise_en_page.rs`), à
+   l'inverse du contrat : ce sont des calculs de droit, et le net vient de
+   `generer_bulletin` (salaire du mois + indemnité de congés + indemnité soumise).
+2. **Ce qui ne se déduit pas de l'effectif est une hypothèse imprimée** sur le
+   reçu (salaire constant, congés N-1 soldés, rien pris sur N, préavis effectué,
+   pas de convention collective, PAS au taux par défaut).
+3. **Les cas que ces hypothèses couvrent mal sont refusés**, pas chiffrés :
+   rupture conventionnelle avant 8 mois d'ancienneté ou entre 62 et 64 ans (âge
+   légal selon la génération), indemnité exonérée au-delà de 2 PASS.
+4. **Textes vérifiés** : code.travail.gouv.fr (L1234-1, L1234-9, R1234-1/2/4,
+   L1234-19/20, D1234-6/7, L3141-24/28) et service-public F20744 (portabilité,
+   loi Évin). L'article L911-8 lui-même n'a pas été relu (Légifrance refuse les
+   robots) : rien n'est imprimé qui ne figure pas dans F20744 (ni gratuité, ni
+   arrondi de la durée, ni plafond des indemnités de prévoyance).
+
+## Code de conformité et prototype « Vérifhash »
+
+Bouton **⎔ CODE DE CONFORMITÉ** à côté du bouton PDF (France et FPT, web seulement) ;
+le même code est imprimé en tête de l'annexe du PDF. Il atteste qu'un bulletin a
+été produit par Xenna Paie, dans telle version (`CARGO_PKG_VERSION`), à tel instant,
+avec telle saisie — **pas qu'il soit juste**. Le prototype « Vérifhash » (menu des
+prototypes, vue `.view-verifhash`) l'ouvre et restitue tout en clair.
+
+Ce n'est pas un hash : c'est un scellé autoportant (`src-tauri/src/conformite.rs`) —
+JSON du bulletin compressé (deflate), chiffré et authentifié AES-256-GCM sous une clé
+dérivée (HMAC) d'`ENCRYPTION_KEY`, préfixe `XP1.` (aussi donnée associée), base64url.
+Routes `POST /api/conformite_sceller` et `/api/conformite_verifier` (quota des calculs).
+
+1. **Rien n'est stocké** : le code contient tout. Changer `ENCRYPTION_KEY` rend
+   invalides tous les codes déjà émis.
+2. **Le serveur scelle son propre calcul**, refait à partir de la saisie
+   (`_lastCalcReq`), jamais un bulletin envoyé par le navigateur.
+3. **Le vérificateur tolère le copier-coller** : il cherche `XP1.` dans le texte
+   collé, lit les groupes de 16 caractères et essaie les longueurs candidates ;
+   seule la bonne passe l'authentification GCM. Testé avec le texte réel d'un PDF.
+4. Pas sur le bureau Tauri : la clé est celle du serveur, un code produit hors
+   ligne ne serait vérifiable nulle part.
+
+Tests : `cargo test --lib conformite`.
+
 ## Module « Amphipoolis » — discussion sous pseudonyme, modérée (prototype)
 
 Crate à part `amphipoolis/` (même montage que `meliinda/` : `path = "../amphipoolis"`
@@ -436,6 +534,38 @@ les POST de sujets/messages sont bornés (les GET servent le rafraîchissement :
 15 s même hors de la vue et onglet caché (`amphVeille`, lancé au chargement du
 site) : file d'attente dans le titre de l'onglet, « (3) Xenna Paye », et deux
 notes brèves à l'arrivée de nouveaux textes (désactivables, « son : oui/non »).
+
+## Module « Aargo » — coffre-fort amnésique, chiffrement post-quantique (prototype)
+
+Un texte de 300 caractères au plus, sous deux clés : une phrase secrète choisie
+par l'utilisateur et une **clé du coffre** (`AARGO1-` + 32 octets en base64url)
+remise une seule fois. Entrée « Aargo » du menu des prototypes ; vue
+`.view-aargo` (préfixe CSS `ag-`), front `src/aargo.js` + `src/aargo/noyau.js`.
+Web seulement.
+
+1. **Le chiffrement se fait dans le navigateur.** Crate à part `aargo/`
+   (libcrux-ml-kem en ML-KEM-1024, Argon2id 64 Mio, XChaCha20-Poly1305,
+   HKDF-SHA-512), compilé en WebAssembly SANS wasm-bindgen : le module n'importe
+   rien, le hasard vient de `crypto.getRandomValues`. Le `.wasm` est COMMITÉ
+   dans `src/aargo/aargo.wasm` (le Dockerfile ne compile que le front et le
+   serveur) : qui modifie `aargo/` relance `npm run build:aargo` puis
+   `npm run build`. La CSP porte `'wasm-unsafe-eval'` pour lui.
+2. **Le serveur ne voit que des octets opaques** (`src-tauri/src/aargo.rs`,
+   table `aargo_coffres` créée au démarrage) : identifiant dérivé de la clé du
+   coffre, SHA-256 de la clé d'accès, capsule ML-KEM, nonce, chiffré. Il fait
+   respecter 48 h (purge toutes les 10 min), la lecture unique
+   (`DELETE … RETURNING`) et l'autodestruction au 5e essai raté.
+3. **Amnésie** : aucune IP, aucun journal du contenu, `secure_delete` sur la
+   base (`db/mod.rs`, toutes tables), point de contrôle du journal après chaque
+   destruction. « Introuvable » ne distingue pas clé fausse, ouvert, détruit,
+   expiré.
+4. **Honnêteté affichée** : ML-KEM n'ajoute pas de secret au-delà de la clé du
+   coffre ; il en fait une vraie clé privée post-quantique. Une ouverture
+   réussie détruit le coffre avant le déchiffrement (connexion perdue = texte
+   perdu).
+
+Tests : `cargo test --release` dans `aargo/` (cryptographie), `cargo test --lib aargo`
+dans `src-tauri/` (règles du serveur).
 
 ## Module « Potiidée » — jetons de gratitude entre collègues (prototype)
 

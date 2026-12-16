@@ -29,7 +29,9 @@ amphipoolis    = { path = "../amphipoolis" }
 
 axum           = { version = "0.8", features = ["macros"] }
 tokio          = { version = "1",   features = ["full"] }
-tower-http     = { version = "0.6", features = ["cors", "trace", "fs"] }
+# compression-br / -gzip : le HTML (330 Ko) et le bundle (600 Ko) partaient
+# sans compression ; Brotli au niveau 4 (défaut de tower-http) est rapide.
+tower-http     = { version = "0.6", features = ["cors", "trace", "fs", "compression-br", "compression-gzip"] }
 
 sqlx = { version = "0.8", features = [
   "runtime-tokio-rustls",
@@ -74,6 +76,8 @@ digest       = "0.10"
 rand         = "0.8"
 rand_core    = { version = "0.6", features = ["getrandom"] }
 base64       = "0.22"
+# Code de conformité : le bulletin scellé est compressé avant chiffrement.
+flate2       = "1"
 hex          = "0.4"
 # Cours de change BCE (src/change.rs) : rustls sur ring, comme sqlx et lettre —
 # pas d'OpenSSL ni d'aws-lc à compiler dans l'image Docker.

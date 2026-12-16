@@ -1,5 +1,6 @@
 # ── Build artifacts ──────────────────────────────────────────────────────────
 src-tauri/target/
+aargo/target/
 node_modules/
 
 # ── Base de données locale (données personnelles) ────────────────────────────

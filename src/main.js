@@ -6,7 +6,8 @@ import { composerBulletinPdf, modeleApplicable, nomFichierBulletin, montantNetSo
 import { demarrerLiens, delierDans, suspendreLiens } from './liens_loi.js';
 import pkg from '../package.json';
 import { amphInit, amphQuitter, amphVeille } from './amphipoolis.js';
-import { potiInit } from './potiidee.js';
+import { potiInit, POSTE_CADRE } from './potiidee.js';
+import { aargoInit } from './aargo.js';
 
 // ── Couche API : Tauri invoke en desktop, HTTP POST en web ───────────────────
 //
@@ -67,6 +68,81 @@ window.openExternal = async function(url) {
     window.open(url, '_blank', 'noopener');
   }
 };
+
+// ── Aperçu d'un PDF dans un nouvel onglet ────────────────────────────────────
+// Règle : RIEN ne se télécharge sans un geste explicite de l'utilisateur. Un PDF
+// engendré (bulletin, contrat) s'ouvre dans un onglet d'aperçu, surmonté d'un
+// bouton « Télécharger » qui porte le bon nom de fichier ; c'est l'utilisateur
+// qui décide de l'enregistrer.
+//
+// L'onglet s'ouvre AU CLIC, avant le moindre await : ouvert après la réponse du
+// serveur, le navigateur le prendrait pour un popup et le bloquerait. Il n'est
+// pas ouvert en noopener, puisqu'on doit y écrire ; le lien est coupé ensuite.
+function ouvrirOngletApercu() {
+  const fen = window.open('', '_blank');
+  if (fen) {
+    fen.document.title = 'Composition du PDF…';
+    fen.document.body.textContent = 'Composition du PDF en cours…';
+  }
+  return fen;
+}
+
+function pdfOctets(base64) {
+  const bin = atob(base64);
+  const u8  = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+
+function afficherApercuPdf(fen, u8, nom) {
+  // Le blob naît DANS l'onglet d'aperçu : son adresse vit aussi longtemps que
+  // lui, et « Télécharger » marche encore si l'onglet d'origine a été fermé.
+  const url = fen.URL.createObjectURL(new fen.Blob([u8], { type: 'application/pdf' }));
+  const d = fen.document;
+  d.title = nom;
+  const style = d.createElement('style');
+  style.textContent = `
+    html, body { margin: 0; height: 100%; background: #1d1d1d; }
+    body { display: flex; flex-direction: column; font: 14px system-ui, sans-serif; color: #eee; }
+    .barre { display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: #2a2a2a; border-bottom: 1px solid #000; }
+    .nom { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dl { padding: 7px 16px; background: #eee; color: #111; text-decoration: none; font-weight: 600; border-radius: 3px; }
+    .dl:hover { background: #fff; }
+    iframe { flex: 1; width: 100%; border: 0; background: #525659; }`;
+  const barre = d.createElement('div');
+  barre.className = 'barre';
+  const libelle = d.createElement('span');
+  libelle.className = 'nom';
+  libelle.textContent = 'Aperçu — ' + nom;
+  const dl = d.createElement('a');
+  dl.className = 'dl';
+  dl.href = url;
+  dl.download = nom;
+  dl.textContent = '⇩ Télécharger';
+  barre.append(libelle, dl);
+  const cadre = d.createElement('iframe');
+  cadre.src = url;
+  cadre.title = nom;
+  d.head.replaceChildren(style);
+  d.body.replaceChildren(barre, cadre);
+  fen.opener = null;
+}
+
+// Onglet bloqué (bloqueur de popups, ou appli de bureau qui n'ouvre pas de
+// fenêtre) : on ne télécharge pas pour autant. Un lien s'ajoute au message
+// d'état, et c'est encore à l'utilisateur de cliquer. L'adresse précédente est
+// libérée à la génération suivante : un seul PDF de secours en mémoire.
+let _pdfUrlSecours = null;
+function lienPdfSecours(el, u8, nom) {
+  if (!el) return;
+  if (_pdfUrlSecours) URL.revokeObjectURL(_pdfUrlSecours);
+  _pdfUrlSecours = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = _pdfUrlSecours;
+  a.download = nom;
+  a.textContent = 'télécharger le PDF';
+  el.append(a);
+}
 
 // ── État global ──────────────────────────────────────────────────────────────
 let lastBulletin = null;
@@ -928,7 +1004,7 @@ function esc(str) {
 
 // ── Vue active ───────────────────────────────────────────────────────────────
 window.setView = function (v) {
-  ['mobile', 'desktop', 'annuel', 'apropos', 'carnet', 'ccn', 'contact', 'contrat', 'gaabrielle', 'hercule', 'quizz', 'mecenat', 'meliinda', 'amphipoolis', 'potiidee'].forEach(name =>
+  ['mobile', 'desktop', 'annuel', 'apropos', 'carnet', 'ccn', 'contact', 'contrat', 'gaabrielle', 'hercule', 'quizz', 'mecenat', 'meliinda', 'amphipoolis', 'potiidee', 'verifhash', 'aargo'].forEach(name =>
     document.body.classList.toggle('is-' + name, v === name)
   );
   // La bascule ne reflète que le couple bureau/mobile : dans la vue annuelle
@@ -953,9 +1029,28 @@ window.setView = function (v) {
   if (v === 'ccn')        { _chakrramVeille(); ccnInit(); }
   if (v === 'meliinda')   meliindaInit();
   if (v === 'potiidee')   potiInit(GAAB_EMPLOYES, api, esc);
+  if (v === 'aargo')      aargoInit(api, esc);
   // Amphipoolis relit le serveur toutes les quelques secondes : seulement
   // tant que la vue est affichée.
   if (v === 'amphipoolis') amphInit(); else amphQuitter();
+};
+
+// Le titre « paye ton bulletin » ramène au bulletin en vue bureau, sur grand
+// écran seulement. Sur mobile il ne fait rien : le retour passe par la croix
+// rouge fixée en bas à droite (.page-exit → retourBulletin).
+window.titreAccueil = function () {
+  if (window.matchMedia('(max-width: 680px)').matches) return;
+  setView('desktop');
+};
+
+// Croix rouge des vues secondaires : retour à la vue du bulletin. Sur un écran
+// étroit, ou si l'utilisateur avait choisi la vue mobile, c'est la vue mobile ;
+// sinon la vue bureau. (Avant : toujours 'desktop', ce qui ne marchait sur
+// mobile que grâce à la règle CSS qui y ré-affiche la vue mobile.)
+window.retourBulletin = function () {
+  const mobile = window.matchMedia('(max-width: 680px)').matches
+    || document.getElementById('btn-view-toggle')?.classList.contains('is-mob');
+  setView(mobile ? 'mobile' : 'desktop');
 };
 
 // Bascule bureau ⇄ mobile — s'appuie sur l'état porté par le toggle lui-même,
@@ -3092,13 +3187,13 @@ function buildDroits(b) {
 function buildDsnSection(b, id, pas) {
   const pays = b.salarie?.pays;
   const pdfBtn = (pays === 'france' || pays === 'fonction_publique')
-    ? boutonBulletinPdf(id)
+    ? boutonBulletinPdf(id) + boutonConformite(id)
     : '';
 
   if (pays !== 'france') {
     return pdfBtn
       ? `<div class="dsn-wrap trad-skip"><div class="dsn-actions dsn-actions-seule">${pdfBtn}</div>
-         <div class="bp-etat" id="bp-etat-${id}"></div></div>`
+         <div class="bp-etat" id="bp-etat-${id}"></div>${zoneConformite(id)}</div>`
       : '';
   }
 
@@ -3112,8 +3207,160 @@ function buildDsnSection(b, id, pas) {
     pasAssiette:     pas?.assiette,
     versionLogiciel: pkg.version,
     actions:         pdfBtn,
-  }) + `<div class="bp-etat" id="bp-etat-${id}"></div>`;
+  }) + `<div class="bp-etat" id="bp-etat-${id}"></div>${zoneConformite(id)}`;
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// CODE DE CONFORMITÉ
+// ═════════════════════════════════════════════════════════════════════════════
+//
+// Preuve qu'un bulletin a été produit par Xenna Paie, dans une version et à un
+// instant donnés — pas qu'il soit juste. Le serveur RECALCULE le bulletin à
+// partir de la dernière saisie (_lastCalcReq) et scelle son propre résultat :
+// code chiffré et authentifié, autoportant, rien n'est stocké
+// (src-tauri/src/conformite.rs). Le prototype Vérifhash l'ouvre.
+//
+// Web seulement : la clé de scellement est celle du serveur ; un code fait par
+// l'application de bureau ne serait vérifiable nulle part.
+const _CF_WEB = !window.__TAURI_INTERNALS__;
+let _cfDernier = null;   // { code, produit_le, version, req } — dernier code, réutilisé par le PDF
+
+function boutonConformite(id) {
+  if (!_CF_WEB) return '';
+  return `<button class="dsn-btn cf-btn" id="cf-btn-${id}" onclick="cfGenerer('${id}')"
+    title="Code qui atteste que ce bulletin a été produit par Xenna Paie ${esc(pkg.version)}">⎔ CODE DE CONFORMITÉ</button>`;
+}
+
+function zoneConformite(id) {
+  return _CF_WEB ? `<div class="cf-zone" id="cf-zone-${id}" hidden></div>` : '';
+}
+
+/** Code découpé en groupes de 16 : lisible, et coupable en lignes dans le PDF. */
+function cfGroupes(code) {
+  return (code.match(/.{1,16}/g) || []).join(' ');
+}
+
+/** Scelle la dernière saisie. Réutilise le code tant que la saisie n'a pas changé. */
+async function cfSceller() {
+  if (!_lastCalcReq) throw new Error('aucun bulletin calculé');
+  const cle = JSON.stringify(_lastCalcReq);
+  if (_cfDernier && _cfDernier.req === cle) return _cfDernier;
+  const r = await api('conformite_sceller', _lastCalcReq);
+  _cfDernier = { ...r, req: cle };
+  return _cfDernier;
+}
+
+window.cfGenerer = async function (id) {
+  const zone = document.getElementById('cf-zone-' + id);
+  const btn  = document.getElementById('cf-btn-' + id);
+  if (!zone) return;
+  if (btn) btn.disabled = true;
+  zone.hidden = false;
+  zone.textContent = 'scellement en cours…';
+  try {
+    const r = await cfSceller();
+    const quand = new Date(r.produit_le).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'medium' });
+    zone.innerHTML = `
+      <div class="cf-titre">CODE DE CONFORMITÉ — Xenna Paie ${esc(r.version)} · produit le ${esc(quand)}</div>
+      <textarea class="cf-code" readonly rows="4" aria-label="Code de conformité">${esc(cfGroupes(r.code))}</textarea>
+      <div class="cf-actions">
+        <button type="button" class="dsn-btn" onclick="cfCopier('${id}')">COPIER</button>
+        <button type="button" class="dsn-btn" onclick="setView('verifhash')">VÉRIFIER DANS VÉRIFHASH</button>
+        <span class="cf-etat" id="cf-etat-${id}"></span>
+      </div>
+      <div class="cf-note">Ce code atteste que ce bulletin a été calculé par Xenna Paie ${esc(r.version)}, avec ces paramètres, à cet instant. Il n'atteste pas que le bulletin soit juste. Il contient le bulletin, chiffré : rien n'est conservé sur le serveur. Le même code figure en annexe du PDF.</div>`;
+  } catch (e) {
+    zone.textContent = 'échec du scellement : ' + errToStr(e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.cfCopier = async function (id) {
+  const zone = document.getElementById('cf-zone-' + id);
+  const etat = document.getElementById('cf-etat-' + id);
+  const code = zone?.querySelector('.cf-code')?.value || '';
+  try {
+    await navigator.clipboard.writeText(code);
+    if (etat) etat.textContent = '✓ copié';
+  } catch {
+    zone?.querySelector('.cf-code')?.select();
+    if (etat) etat.textContent = 'sélectionné — Ctrl+C pour copier';
+  }
+};
+
+// ── Prototype Vérifhash : ouvrir un code ──────────────────────────────────────
+function _cfMontant(v, devise) {
+  const n = parseFloat(v);
+  return Number.isFinite(n)
+    ? n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (devise === 'EUR' ? '€' : esc(devise || ''))
+    : esc(String(v ?? ''));
+}
+function _cfTaux(v) {
+  const n = parseFloat(v);
+  if (!Number.isFinite(n) || n === 0) return '—';
+  return (n * 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' %';
+}
+
+window.verifhashOuvrir = async function () {
+  const champ = document.getElementById('vh-code');
+  const sortie = document.getElementById('vh-resultat');
+  if (!champ || !sortie) return;
+  const code = champ.value.trim();
+  if (!code) { sortie.innerHTML = '<div class="vh-err">Collez un code de conformité.</div>'; return; }
+  sortie.textContent = 'vérification…';
+  try {
+    const s = await api('conformite_verifier', { code });
+    const quand = new Date(s.produit_le).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'long' });
+    const sal = s.saisie?.salarie || {};
+    const d = s.devise;
+    const ligneSaisie = (l, v) => (v === undefined || v === null || v === '') ? ''
+      : `<tr><td>${esc(l)}</td><td>${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</td></tr>`;
+    const saisie = [
+      ligneSaisie('Date de paie', s.saisie?.datePaie),
+      ligneSaisie('Régime', sal.pays),
+      ligneSaisie('Statut', sal.statut),
+      ligneSaisie('Salaire brut saisi', sal.salaire_brut),
+      ligneSaisie('Net visé (paye inversée)', s.saisie?.netCible),
+      ...Object.entries(sal)
+        .filter(([k]) => !['pays', 'statut', 'salaire_brut', 'nom', 'prenom'].includes(k))
+        .map(([k, v]) => ligneSaisie(k, v)),
+      ligneSaisie('Absence', s.saisie?.absence),
+    ].join('');
+    const lignes = (s.lignes || []).map(l => `<tr>
+        <td>${esc(l.libelle)}<div class="vh-code-cot">${esc(l.code)}</div></td>
+        <td class="r">${_cfMontant(l.base, d)}</td>
+        <td class="r">${_cfTaux(l.taux_sal)}</td><td class="r">${parseFloat(l.montant_sal) ? _cfMontant(l.montant_sal, d) : '—'}</td>
+        <td class="r">${_cfTaux(l.taux_pat)}</td><td class="r">${parseFloat(l.montant_pat) ? _cfMontant(l.montant_pat, d) : '—'}</td>
+      </tr>`).join('');
+    const pas = s.pas ? `<tr><td>Prélèvement à la source (taux ${_cfTaux(s.pas.taux)})</td><td class="r">${_cfMontant(s.pas.montant, d)}</td></tr>` : '';
+    sortie.innerHTML = `
+      <div class="vh-ok">✓ Code authentique : ce bulletin a été produit par ${esc(s.logiciel)} ${esc(s.version)}.</div>
+      <table class="vh-tbl"><tbody>
+        <tr><td>Produit le</td><td>${esc(quand)}</td></tr>
+        <tr><td>Logiciel</td><td>${esc(s.logiciel)} ${esc(s.version)}</td></tr>
+        <tr><td>Format du code</td><td>${esc(String(s.format))}</td></tr>
+      </tbody></table>
+      <h3 class="vh-h">Totaux</h3>
+      <table class="vh-tbl"><tbody>
+        <tr><td>Salaire brut</td><td class="r">${_cfMontant(s.brut, d)}</td></tr>
+        <tr><td>Net imposable</td><td class="r">${_cfMontant(s.net_imposable, d)}</td></tr>
+        <tr><td>Net à payer avant impôt</td><td class="r">${_cfMontant(s.net_a_payer, d)}</td></tr>
+        ${pas}
+        <tr><td>Coût total employeur</td><td class="r">${_cfMontant(s.cout_total_employeur, d)}</td></tr>
+      </tbody></table>
+      <h3 class="vh-h">Cotisations et contributions</h3>
+      <div class="vh-scroll"><table class="vh-tbl vh-cot">
+        <thead><tr><th>Ligne</th><th class="r">Base</th><th class="r">Taux sal.</th><th class="r">Part salarié</th><th class="r">Taux pat.</th><th class="r">Part employeur</th></tr></thead>
+        <tbody>${lignes}</tbody>
+      </table></div>
+      <h3 class="vh-h">Paramètres de la saisie</h3>
+      <table class="vh-tbl"><tbody>${saisie}</tbody></table>
+      <div class="cf-note">Le code atteste l'origine du bulletin (Xenna Paie, version et instant indiqués), pas son exactitude : c'est un simulateur.</div>`;
+  } catch (e) {
+    sortie.innerHTML = `<div class="vh-err">✗ ${esc(errToStr(e))}</div>`;
+  }
+};
 
 // ═════════════════════════════════════════════════════════════════════════════
 // BULLETIN DE PAIE PDF
@@ -3123,7 +3370,8 @@ function buildDsnSection(b, id, pas) {
 // src/bulletin_pdf.js, à côté de la DSN et pour la même raison : ce n'est pas un
 // calcul, c'est une traduction. Ici on ne fait que trois choses — tirer au sort
 // l'employeur que le simulateur ne connaît pas, rassembler le contexte de la
-// page, et poser le fichier dans le navigateur.
+// page, et ouvrir le PDF en aperçu dans un nouvel onglet (jamais de
+// téléchargement direct : voir afficherApercuPdf).
 
 // L'identité fictive est tirée UNE FOIS par session et conservée : deux PDF
 // engendrés à la suite doivent sortir du même employeur, sinon le document
@@ -3193,12 +3441,16 @@ window.bpGenererPdf = async function (id) {
   const libelle = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '… COMPOSITION'; }
   _bpEtat(id, 'composition en cours…', '');
+  // Avant tout await, sinon le navigateur bloque l'onglet : voir ouvrirOngletApercu().
+  const fen = ouvrirOngletApercu();
 
   try {
     const datePaie = getDatePaie();
     // Plafond de la Sécurité sociale du mois, pour le pied du bulletin. Son
     // absence n'empêche pas l'impression : la case reste vide.
     const pmss = await api('plafond_ss', { datePaie }).catch(() => null);
+    // Code de conformité en annexe (web). Son échec n'empêche pas le PDF.
+    const conformite = _CF_WEB ? await cfSceller().catch(() => null) : null;
     const doc = composerBulletinPdf(b, {
       datePaie,
       pas:             _pas(b),
@@ -3214,23 +3466,24 @@ window.bpGenererPdf = async function (id) {
       anciennete:      _params.anciennete,
       ccn:             _idcc16Active() ? 'Transports routiers et activités auxiliaires du transport (IDCC 0016)' : '',
       versionLogiciel: pkg.version,
+      conformite:      conformite && { code: cfGroupes(conformite.code), produitLe: conformite.produit_le, version: conformite.version },
     });
 
-    const r = await api('generer_bulletin_pdf', { bulletin: doc });
-    const bin = atob(r.pdf_base64);
-    const u8  = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-
-    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    const r   = await api('generer_bulletin_pdf', { bulletin: doc });
+    const u8  = pdfOctets(r.pdf_base64);
     const nom = nomFichierBulletin(b, datePaie);
-    const a = document.createElement('a');
-    a.href = url; a.download = nom;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const taille = `${r.pages} page${r.pages > 1 ? 's' : ''}, `
+      + `${Math.max(1, Math.round(u8.length / 1024))} Ko — SPÉCIMEN, employeur fictif`;
 
-    _bpEtat(id, `✓ ${nom} — ${r.pages} page${r.pages > 1 ? 's' : ''}, `
-      + `${Math.max(1, Math.round(u8.length / 1024))} Ko — SPÉCIMEN, employeur fictif`, 'ok');
+    if (fen && !fen.closed) {
+      afficherApercuPdf(fen, u8, nom);
+      _bpEtat(id, `✓ aperçu ouvert dans un nouvel onglet — ${nom}, ${taille}`, 'ok');
+    } else {
+      _bpEtat(id, `✓ ${nom}, ${taille} — l'onglet d'aperçu n'a pas pu s'ouvrir : `, 'ok');
+      lienPdfSecours(document.getElementById('bp-etat-' + id), u8, nom);
+    }
   } catch (e) {
+    fen?.close();
     _bpEtat(id, 'échec de la génération : ' + errToStr(e), 'err');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = libelle; }
@@ -3820,6 +4073,7 @@ function renderAll(b) {
   extractAidePosteDetail(b);
   renderDesktop(b);
   renderMobile(b);
+  _jaugeSurveiller();
   _glossaireBulletin();
   _afficherVeille(b);
   if (_dactyloMode) {
@@ -5500,7 +5754,7 @@ function _jaugeRepartition(cliquable = false) {
   ].map(([cle, x, v, c]) => {
     const lbl = esc(tx(cle, _currentLang));
     return `<span class="jauge-tick${x >= 100 ? ' jauge-tick-fin' : ''}" style="left:${x.toFixed(2)}%;background:${c}" title="${lbl} : ${fmt(v)}"></span>`
-      + `<span class="jauge-lbl jauge-lbl-${cle.slice(3)} trad-skip" style="right:calc(${(100 - x).toFixed(2)}% + 3px);color:${c}" aria-hidden="true">${lbl}</span>`;
+      + `<span class="jauge-lbl jauge-lbl-${cle.slice(3)} trad-skip" data-x="${x.toFixed(2)}" style="right:calc(${(100 - x).toFixed(2)}% + 3px);color:${c}" aria-hidden="true">${lbl}</span>`;
   }).join('');
   const resume = parts.map(([, lbl, v]) => `${lbl} ${pct(v)} %`).join(', ');
   const barre = `<span class="jauge-barre">${segs}</span>${reperes}`;
@@ -5516,6 +5770,71 @@ function _jaugeLegende() {
   const lignes = parts.map(([, lbl, v, c]) =>
     `<div class="jauge-leg-l"><span class="jauge-leg-c" style="background:${c}"></span><span class="jauge-leg-lbl">${lbl}</span><span class="jauge-leg-v">${fmt(v)} <span class="jauge-leg-p">${pct(v)} %</span></span></div>`).join('');
   return `<div class="jauge-leg"${_jaugeOuverte ? '' : ' hidden'}>${lignes}</div>`;
+}
+
+// ── Libellés de la jauge : jamais l'un sur l'autre ──────────────────────────
+// Chaque nom (Net, Brut, Super brut) est calé à gauche de son trait. Quand deux
+// traits se rapprochent — net ≈ brut faute de retenues, brut ≈ super brut faute
+// de charges patronales, ou les trois confondus — les noms se recouvraient et
+// devenaient illisibles. On les mesure, puis, de droite à gauche et ligne par
+// ligne (sur mobile « Brut » passe sous la barre), on repousse chacun à gauche
+// de son voisin. Si la barre est trop étroite pour tous, le nom qui ne tient
+// plus est masqué : son trait garde son infobulle avec le montant.
+//
+// La largeur dépend de la fenêtre, de la vue (une vue masquée mesure 0) et de
+// la police (dyslexie, Minitel, traduction) : un ResizeObserver sur la barre ET
+// sur chaque libellé refait le placement à chaque changement, premier affichage
+// compris.
+const _JAUGE_ECART = 4;   // px entre deux libellés voisins
+const _JAUGE_RETRAIT = 3; // px entre un libellé et son trait (cf. calc(… + 3px))
+
+function _jaugePlacer(rep) {
+  const W = rep.clientWidth;
+  if (!W) return;
+  const lbls = [...rep.querySelectorAll('.jauge-lbl')];
+  // Position naturelle d'abord : c'est elle qui dit sur quelle ligne est chacun.
+  lbls.forEach(l => { l.hidden = false; l.style.right = `calc(${(100 - parseFloat(l.dataset.x)).toFixed(2)}% + ${_JAUGE_RETRAIT}px)`; });
+  const lignes = new Map();
+  lbls.forEach(l => {
+    const y = Math.round(l.offsetTop);
+    if (!lignes.has(y)) lignes.set(y, []);
+    lignes.get(y).push(l);
+  });
+  lignes.forEach(ligne => {
+    // Ordre des traits, de gauche à droite (net ≤ brut ≤ super brut).
+    ligne.sort((a, b) => parseFloat(a.dataset.x) - parseFloat(b.dataset.x));
+    let bordGauche = Infinity;          // bord gauche du voisin de droite déjà placé
+    for (let i = ligne.length - 1; i >= 0; i--) {
+      const l = ligne[i];
+      const w = l.offsetWidth;
+      let droite = Math.min(W * parseFloat(l.dataset.x) / 100 - _JAUGE_RETRAIT, W, bordGauche - _JAUGE_ECART);
+      if (droite - w < 0) {
+        // Plus de place à gauche du trait : on cale le nom au bord gauche de la
+        // barre s'il y tient sans toucher son voisin, sinon on le masque.
+        if (w > bordGauche - _JAUGE_ECART) { l.hidden = true; continue; }
+        droite = w;
+      }
+      l.style.right = `${(W - droite).toFixed(1)}px`;
+      bordGauche = droite - w;
+    }
+  });
+}
+
+let _jaugeRO = null;
+function _jaugeSurveiller() {
+  const reps = document.querySelectorAll('.jauge-rep');
+  if (!('ResizeObserver' in window)) { reps.forEach(_jaugePlacer); return; }
+  if (!_jaugeRO) {
+    _jaugeRO = new ResizeObserver(entrees => {
+      new Set(entrees.map(e => e.target.closest('.jauge-rep')).filter(Boolean)).forEach(_jaugePlacer);
+    });
+  }
+  // Les anciennes jauges ont quitté le DOM à chaque rendu : on repart de zéro.
+  _jaugeRO.disconnect();
+  reps.forEach(rep => {
+    _jaugeRO.observe(rep);
+    rep.querySelectorAll('.jauge-lbl').forEach(l => _jaugeRO.observe(l));
+  });
 }
 
 function buildRemSection() {
@@ -5750,6 +6069,7 @@ function _reRenderRemInPlace() {
   if (dBlock) dBlock.innerHTML = buildRemSection();
   const mBlock = document.getElementById('rem-result-m');
   if (mBlock) mBlock.innerHTML = buildRemSectionMobile();
+  _jaugeSurveiller();
 }
 
 let _recalcTimer = null;
@@ -6697,7 +7017,8 @@ function gaabRenderEffectif(matNouveau) {
     initDiv.innerHTML = GAAB_EMPLOYES.map((e, i) => {
       const init = e.prenom[0] + '.' + e.nom[0];
       const sep  = i > 0 ? '<span class="gaab-sep"> ; </span>' : '';
-      return sep + `<span class="gaab-init" data-name="${esc(e.prenom)} ${esc(e.nom)}">${esc(init)}</span>`;
+      const sel  = e.mat === _gaabSelMat ? ' gaab-init-sel' : '';
+      return sep + `<span class="gaab-init${sel}" data-name="${esc(e.prenom)} ${esc(e.nom)}" onclick="gaabSelect('${esc(e.mat)}')">${esc(init)}</span>`;
     }).join('');
   }
 
@@ -6706,8 +7027,9 @@ function gaabRenderEffectif(matNouveau) {
   if (tbody) {
     tbody.innerHTML = GAAB_EMPLOYES.map(e => {
       const etpCls = e.etp < 100 ? 'style="color:var(--yellow)"' : 'style="color:var(--dim-txt)"';
-      const trCls  = e.mat === matNouveau ? ' class="gaab-row-new"' : '';
-      return `<tr${trCls}>
+      const cls    = [e.mat === matNouveau && 'gaab-row-new', e.mat === _gaabSelMat && 'gaab-row-sel'].filter(Boolean).join(' ');
+      const trCls  = cls ? ` class="${cls}"` : '';
+      return `<tr${trCls} data-mat="${esc(e.mat)}" onclick="gaabSelect('${esc(e.mat)}')" title="Sélectionner ${esc(e.prenom)} ${esc(e.nom)}">
         <td class="gaab-mat">${esc(e.mat)}</td>
         <td>${esc(e.nom)}</td>
         <td>${esc(e.prenom)}</td>
@@ -6723,7 +7045,98 @@ function gaabRenderEffectif(matNouveau) {
   gaabRenderRqth();
   gaabRenderPyramide();
   _gaabRestaureVueTableau();
+  _gaabMajFin();
 }
+
+// ── Fin de contrat : bouton « −1 » ─────────────────────────────────────────────
+// Un salarié se sélectionne d'un clic sur sa ligne du tableau (ou sur ses
+// initiales) ; « −1 » produit alors ses documents de fin de contrat — reçu pour
+// solde de tout compte, certificat de travail, notice de portabilité santé et
+// prévoyance — à la suite dans un seul PDF, ouvert en aperçu (jamais téléchargé
+// d'office). Calculs et textes : src-tauri/src/fin_contrat/. L'employeur est le
+// même employeur fictif que celui du bulletin PDF (bpIdentite).
+let _gaabSelMat = null;
+
+window.gaabSelect = function (mat) {
+  _gaabSelMat = (_gaabSelMat === mat && !_gaabEditMode) ? null : mat;
+  document.querySelectorAll('#gaab-tbody tr').forEach(tr =>
+    tr.classList.toggle('gaab-row-sel', tr.dataset.mat === _gaabSelMat));
+  gaabRenderEffectifInitiales();
+  _gaabMajFin();
+};
+
+function gaabRenderEffectifInitiales() {
+  document.querySelectorAll('#gaab-initiales .gaab-init').forEach((el, i) =>
+    el.classList.toggle('gaab-init-sel', GAAB_EMPLOYES[i]?.mat === _gaabSelMat));
+}
+
+function _gaabMajFin(msg, cls) {
+  const etat = document.getElementById('gaab-fin-etat');
+  const date = document.getElementById('gaab-fin-date');
+  if (date && !date.value) date.value = DATE_TODAY;
+  if (!etat) return;
+  const e = GAAB_EMPLOYES.find(x => x.mat === _gaabSelMat);
+  if (msg !== undefined) {
+    etat.className = 'gaab-fin-etat' + (cls ? ' ' + cls : '');
+    etat.textContent = msg;
+    return;
+  }
+  etat.className = 'gaab-fin-etat';
+  etat.textContent = e
+    ? `−1 : documents de fin de contrat de ${e.prenom} ${e.nom} (${e.mat})`
+    : '−1 : cliquez d’abord une ligne du tableau pour choisir le salarié';
+}
+
+/** Ville de l'établissement : ce qui suit le code postal de l'adresse tirée au sort. */
+function _gaabVille(adresse) {
+  const m = /\b\d{5}\s+(.+)$/.exec(adresse || '');
+  return m ? m[1].trim() : '';
+}
+
+window.gaabFinContrat = async function () {
+  const e = GAAB_EMPLOYES.find(x => x.mat === _gaabSelMat);
+  if (!e) {
+    _gaabMajFin('Choisissez d’abord un salarié : cliquez sa ligne dans le tableau.', 'err');
+    return;
+  }
+  const motif = document.getElementById('gaab-fin-motif')?.value || 'licenciement';
+  const dateSortie = document.getElementById('gaab-fin-date')?.value || DATE_TODAY;
+  const id = bpIdentite();
+  _gaabMajFin('composition en cours…');
+  // Avant tout await, sinon le navigateur bloque l'onglet : voir ouvrirOngletApercu().
+  const fen = ouvrirOngletApercu();
+  try {
+    const r = await api('generer_fin_contrat_pdf', {
+      salarie: {
+        mat: e.mat, nom: e.nom, prenom: e.prenom, sexe: e.sexe,
+        naissance: e.naissance, embauche: e.embauche, poste: e.poste,
+        bh: String(e.bh), etp: e.etp, cadre: POSTE_CADRE.test(e.poste),
+      },
+      motif,
+      dateSortie,
+      employeur: {
+        raison_sociale: id.emp_raison_sociale, forme: id.emp_forme,
+        adresse: id.emp_adresse_etab, ville: _gaabVille(id.emp_adresse_etab),
+        siret: id.emp_siret, ape: id.emp_ape,
+        signataire: id.emp_rep_nom, qualite: id.emp_rep_qualite,
+        mutuelle: id.emp_mutuelle, prevoyance: id.emp_prevoyance,
+      },
+    });
+    const u8  = pdfOctets(r.pdf_base64);
+    const nom = `fin-de-contrat-${e.mat}-${dateSortie}.pdf`;
+    const taille = r.pages + ' page' + (r.pages > 1 ? 's' : '') + ', ' + Math.max(1, Math.round(u8.length / 1024)) + ' Ko';
+    if (fen && !fen.closed) {
+      afficherApercuPdf(fen, u8, nom);
+      _gaabMajFin('✓ aperçu ouvert dans un nouvel onglet — ' + nom + ', ' + taille, 'ok');
+    } else {
+      _gaabMajFin('✓ ' + nom + ', ' + taille + " — l'onglet d'aperçu n'a pas pu s'ouvrir : ", 'ok');
+      lienPdfSecours(document.getElementById('gaab-fin-etat'), u8, nom);
+    }
+  } catch (err) {
+    fen?.close();
+    _gaabMajFin('échec : ' + errToStr(err), 'err');
+  }
+};
 
 // Le tableau est reconstruit à neuf : il faut lui rendre l'état d'affichage
 // courant (mode édition, colonne de rémunération révélée), sinon un ajout
@@ -8558,22 +8971,24 @@ window.ctGenererPdf = async function () {
     return;
   }
   _ctEtat('composition en cours…', '');
+  // Avant tout await, sinon le navigateur bloque l'onglet : voir ouvrirOngletApercu().
+  const fen = ouvrirOngletApercu();
   try {
-    const r = await api('generer_contrat_pdf', { contrat: doc });
-    const bin = atob(r.pdf_base64);
-    const u8  = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-
-    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    const r   = await api('generer_contrat_pdf', { contrat: doc });
+    const u8  = pdfOctets(r.pdf_base64);
     const nom = _ctNomFichier();
-    const a = document.createElement('a');
-    a.href = url; a.download = nom;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const taille = r.pages + ' page' + (r.pages > 1 ? 's' : '')
+                 + ', ' + Math.max(1, Math.round(u8.length / 1024)) + ' Ko';
 
-    _ctEtat('✓ ' + nom + ' — ' + r.pages + ' page' + (r.pages > 1 ? 's' : '')
-            + ', ' + Math.max(1, Math.round(u8.length / 1024)) + ' Ko', 'ok');
+    if (fen && !fen.closed) {
+      afficherApercuPdf(fen, u8, nom);
+      _ctEtat('✓ aperçu ouvert dans un nouvel onglet — ' + nom + ', ' + taille, 'ok');
+    } else {
+      _ctEtat('✓ ' + nom + ', ' + taille + " — l'onglet d'aperçu n'a pas pu s'ouvrir : ", 'ok');
+      lienPdfSecours(document.getElementById('ct-pdf-etat'), u8, nom);
+    }
   } catch (e) {
+    fen?.close();
     const msg = (e && e.message) ? e.message : String(e);
     _ctEtat('échec de la génération : ' + msg + ' — le moteur tourne-t-il ? (cargo run --bin web)', 'err');
   }
