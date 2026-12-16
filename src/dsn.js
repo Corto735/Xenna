@@ -1059,11 +1059,17 @@ export function buildDsn(b, opt = {}) {
   const brut       = num(b.brut);
   const basePlaf   = cot('SS_VIEILLESSE_PLAF')?.base ? num(cot('SS_VIEILLESSE_PLAF').base)
                    : cot('AGIRC_ARRCO_T1')?.base ? num(cot('AGIRC_ARRCO_T1').base) : brut;
-  const baseCsg    = cot('CSG_DEDUCTIBLE') ? num(cot('CSG_DEDUCTIBLE').base) : 0;
+  // Assiette CSG/CRDS : celle des lignes ordinaires plus celle des heures
+  // supp./compl. exonérées, portée par une ligne à part au bulletin (CSG_CRDS_HS).
+  const baseCsg    = (cot('CSG_DEDUCTIBLE') ? num(cot('CSG_DEDUCTIBLE').base) : 0)
+                   + (cot('CSG_CRDS_HS') ? num(cot('CSG_CRDS_HS').base) : 0);
   const baseCho    = cot('CHOMAGE') ? num(cot('CHOMAGE').base) : 0;
   const netImpo    = num(b.net_imposable);
   const csgNd      = cot('CSG_NON_DEDUCTIBLE') ? num(cot('CSG_NON_DEDUCTIBLE').montant_sal) : 0;
   const crds       = cot('CRDS') ? num(cot('CRDS').montant_sal) : 0;
+  const csgCrdsHs  = cot('CSG_CRDS_HS') ? num(cot('CSG_CRDS_HS').montant_sal) : 0;
+  // Heures exonérées : sorties du net fiscal, mais bien versées.
+  const exoHs      = num(b.heures_sup?.exo_fiscale);
   const pasTotal   = num(opt.pasTotal);
   const pasTaux    = num(opt.pasTaux);
   const pasPerso   = !!opt.pasPerso;
@@ -1071,9 +1077,10 @@ export function buildDsn(b, opt = {}) {
   // Guyane-Mayotte) et assiette réellement taxée (après abattement contrat court).
   const pasZone    = opt.pasZone || 'METROPOLE';
   const pasAssiette = opt.pasAssiette != null ? num(opt.pasAssiette) : null;
-  // Montant net versé = RNF − CSG non déductible − CRDS. Le PAS ne s'en déduit
-  // PAS (S21.G00.50.004) : c'est un piège classique de la rubrique.
-  const netVerse   = +(netImpo - csgNd - crds).toFixed(2);
+  // Montant net versé = RNF − CSG non déductible − CRDS (heures supp. comprises,
+  // dont la rémunération exonérée revient). Le PAS ne s'en déduit PAS
+  // (S21.G00.50.004) : c'est un piège classique de la rubrique.
+  const netVerse   = +(netImpo + exoHs - csgNd - crds - csgCrdsHs).toFixed(2);
 
   const blocs = [];
   const lacunes = [];
@@ -1173,8 +1180,15 @@ export function buildDsn(b, opt = {}) {
   const cDfpHs     = cot('DFP_HS');
   const cotsAA     = cots.filter(c => c.categorie === 'Retraite complémentaire');
 
-  const mtCsg      = tot(cCsgD) + tot(cCsgNd);
   const txCsg      = totTaux(cCsgD) + totTaux(cCsgNd);
+  // CSG/CRDS des heures supp./compl. : une seule ligne au bulletin (taux cumulé,
+  // non déductible), ventilée ici aux taux du mois. La norme ne connaît pas la
+  // déductibilité : elle est fiscale, pas déclarative.
+  const cCsgHs     = cot('CSG_CRDS_HS');
+  const csgHs      = cCsgHs ? +(num(cCsgHs.base) * txCsg).toFixed(2) : 0;
+  const crdsHs     = cCsgHs ? +(tot(cCsgHs) - csgHs).toFixed(2) : 0;
+  const mtCsg      = tot(cCsgD) + tot(cCsgNd) + csgHs;
+  const mtCrds     = tot(cCrds) + crdsHs;
   const mtAA       = cotsAA.reduce((s, c) => s + tot(c), 0);
   // Une réduction se déclare en NÉGATIF : sans le signe, l'organisme la lit
   // comme la régularisation d'un « trop allégé » précédemment déclaré.
@@ -1187,7 +1201,7 @@ export function buildDsn(b, opt = {}) {
   // reste à 0 dans la table CTP 100).
   const mtCtp100Dep = tot(cMaladie) + tot(cVieilDep) + tot(cFamille);
   const txCtp100Dep = totTaux(cMaladie) + totTaux(cVieilDep) + totTaux(cFamille);
-  const totalUrssaf = +(mtCtp100Dep + tot(cVieilPlaf) + tot(cAtmp) + mtCsg + tot(cCrds)
+  const totalUrssaf = +(mtCtp100Dep + tot(cVieilPlaf) + tot(cAtmp) + mtCsg + mtCrds
                       + tot(cChomage) + tot(cAm) + mtFillon + mtRedSalHs + mtDfpHs).toFixed(2);
 
   bloc('S21.G00.20', '', [
@@ -1213,8 +1227,8 @@ export function buildDsn(b, opt = {}) {
       sens: "Cas général, part déplafonnée : maladie, vieillesse déplafonnée et allocations familiales." },
     cAtmp && { ctp: '100', q: '920', assiette: num(cAtmp.base), montant: tot(cAtmp), taux: totTaux(cAtmp),
       sens: "Accidents du travail. Le taux n'est pas dans la table CTP : il est notifié à l'établissement par la Carsat, en fonction de sa sinistralité." },
-    mtCsg + tot(cCrds) ? { ctp: '260', q: '920', assiette: baseCsg, montant: mtCsg + tot(cCrds), taux: txCsg + totTaux(cCrds),
-      sens: "CSG et CRDS regroupées sur l'assiette abattue de 1,75 %." } : null,
+    mtCsg + mtCrds ? { ctp: '260', q: '920', assiette: baseCsg, montant: mtCsg + mtCrds, taux: txCsg + totTaux(cCrds),
+      sens: "CSG et CRDS regroupées sur l'assiette abattue de 1,75 % (heures supp./compl. comprises)." } : null,
     cChomage && tot(cChomage) ? { ctp: '772', q: '920', assiette: baseCho, montant: tot(cChomage), taux: totTaux(cChomage),
       sens: "Contribution d'assurance chômage, sur l'assiette limitée à 4 plafonds." } : null,
     cAm && tot(cAm) ? { ctp: '381', q: '920', assiette: num(cAm.base), montant: tot(cAm), taux: totTaux(cAm),
@@ -1283,7 +1297,7 @@ export function buildDsn(b, opt = {}) {
     ['001', dtDsn(finMois), "Date de versement. C'est elle qui fixe le millésime d'imposition pour la DGFiP, pas la période de paie."],
     ['002', mtDsn(netImpo), "Rémunération nette fiscale : le brut moins les cotisations salariales obligatoires, CSG déductible comprise — mais SANS déduire la CSG non déductible ni la CRDS."],
     ['003', '1', "Numéro de versement dans le mois."],
-    ['004', mtDsn(netVerse), "Montant net versé = RNF − CSG non déductible − CRDS. Piège classique : le prélèvement à la source ne s'en déduit PAS."],
+    ['004', mtDsn(netVerse), "Montant net versé = RNF − CSG non déductible − CRDS (heures supplémentaires exonérées réintégrées). Piège classique : le prélèvement à la source ne s'en déduit PAS."],
     ['006', txDsn(pasTaux), "Taux de prélèvement à la source appliqué."],
     pasPerso
       ? ['007', '01', "Type de taux : taux transmis par la DGFiP (le taux personnalisé saisi). En DSN réelle, il s'accompagne de l'identifiant du taux (S21.G00.50.008) reçu dans le compte rendu métier, que le simulateur ne connaît pas.", true]
@@ -1365,12 +1379,12 @@ export function buildDsn(b, opt = {}) {
           sens: "Réduction de cotisations salariales sur les heures supplémentaires et complémentaires." } : null,
       ].filter(Boolean) },
     baseCsg ? { c: '04', montant: baseCsg,
-      sens: "Assiette de la CSG : 98,25 % du brut, l'abattement de 1,75 % pour frais professionnels.",
+      sens: "Assiette de la CSG : 98,25 % du brut (abattement de 1,75 % pour frais professionnels, dans la limite de 4 plafonds), plus la prévoyance patronale.",
       composants: [],
       cotis: [
         { code: '072', assiette: baseCsg, montant: mtCsg, taux: txCsg,
           sens: "CSG sur salaires partiellement déductibles. Un seul code pour les deux fractions : la norme ne distingue pas la CSG déductible de la CSG non déductible — cette séparation est FISCALE, pas déclarative." },
-        tot(cCrds) ? { code: '079', assiette: baseCsg, montant: tot(cCrds), taux: totTaux(cCrds),
+        mtCrds ? { code: '079', assiette: baseCsg, montant: mtCrds, taux: totTaux(cCrds),
           sens: "CRDS — « Remboursement de la dette sociale » dans le référentiel." } : null,
       ].filter(Boolean) } : null,
     baseCho && tot(cChomage) ? { c: '07', montant: baseCho,

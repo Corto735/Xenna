@@ -1,6 +1,6 @@
 {
   "productName": "Xenna Paye",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "identifier": "fr.xenna.paie",
   "build": {
     "frontendDist": "../dist",

@@ -59,13 +59,16 @@ const GROUPES_ADAPTE = [
   { titre: 'Retraite', postes: [
     { lbl: 'Sécurité Sociale plafonnée',   codes: ['SS_VIEILLESSE_PLAF'] },
     { lbl: 'Sécurité Sociale déplafonnée', codes: ['SS_VIEILLESSE_DEPLAF'] },
-    { lbl: 'Complémentaire Tranche 1', codes: ['AGIRC_ARRCO_T1', 'AGIRC_ARRCO_CEG_T1'], fusion: true },
-    { lbl: 'Complémentaire Tranche 2', codes: ['AGIRC_ARRCO_T2', 'AGIRC_ARRCO_CEG_T2'], fusion: true },
+    { lbl: 'Complémentaire Tranche 1', codes: ['AGIRC_ARRCO_T1', 'AGIRC_ARRCO_CEG_T1', 'AGIRC_ARRCO_CET_T1'], fusion: true },
+    { lbl: 'Complémentaire Tranche 2', codes: ['AGIRC_ARRCO_T2', 'AGIRC_ARRCO_CEG_T2', 'AGIRC_ARRCO_CET_T2'], fusion: true },
     { lbl: 'Retraite (CNRACL)', codes: ['FPT_CNRACL'] },
   ] },
   { titre: 'Famille', seul: true, postes: [{ codes: ['FAMILLE'] }] },
+  // L'Apec (cadres) a sa ligne sous l'assurance chômage, comme sur le modèle
+  // de bulletin ; sans elle, le groupe reste d'une ligne, en gras.
   { titre: 'Assurance chômage', seul: true, postes: [
-    { codes: ['CHOMAGE', 'AGS'], fusion: true },
+    { lbl: 'Chômage', codes: ['CHOMAGE', 'AGS'], fusion: true },
+    { lbl: 'Apec', codes: ['APEC'] },
   ] },
   // Les cotisations que les groupes ci-dessus ne connaissent pas atterrissent
   // ici (cf. `autres`) plutôt que de disparaître du document.
@@ -73,8 +76,11 @@ const GROUPES_ADAPTE = [
   { titre: "CSG déduct. de l'impôt sur le revenu", seul: true, postes: [
     { codes: ['CSG_DEDUCTIBLE'] },
   ] },
+  // CSG/CRDS des heures supp./compl. exonérées : même rubrique, ligne à part
+  // (assiette propre). Sans heures, le groupe reste d'une ligne, en gras.
   { titre: "CSG/CRDS non déduct. de l'impôt sur le revenu", seul: true, postes: [
-    { codes: ['CSG_NON_DEDUCTIBLE', 'CRDS'], fusion: true },
+    { lbl: 'CSG non déductible et CRDS', codes: ['CSG_NON_DEDUCTIBLE', 'CRDS'], fusion: true },
+    { lbl: 'CSG/CRDS sur heures supp./compl.', codes: ['CSG_CRDS_HS'] },
   ] },
 ];
 
@@ -86,8 +92,9 @@ const GROUPES_ADAPTE = [
 // 17 novembre 2017) va en « Cotisations statutaires ou prévues par la convention
 // collective », choix de l'utilisateur : la section « facultatives » du modèle
 // ne lui convient pas. Lignes du modèle sans équivalent dans le moteur, donc
-// absentes : complémentaire frais de santé, Apec, CSG/CRDS sur les revenus non
-// imposables, cotisations facultatives, remboursements et déductions.
+// absentes : complémentaire frais de santé, cotisations facultatives,
+// remboursements et déductions. La CSG/CRDS des heures supp./compl. exonérées
+// d'impôt va en « CSG/CRDS sur les revenus non imposables ».
 const GROUPES_RENOVE = [
   { titre: 'Santé', postes: [
     { lbl: 'Sécurité Sociale Maladie Maternité Invalidité Décès',
@@ -97,12 +104,15 @@ const GROUPES_RENOVE = [
   { titre: 'Retraite', postes: [
     { lbl: 'Sécurité Sociale Vieillesse plafonnée',   codes: ['SS_VIEILLESSE_PLAF'] },
     { lbl: 'Sécurité Sociale Vieillesse déplafonnée', codes: ['SS_VIEILLESSE_DEPLAF'] },
-    { lbl: 'Retraite complémentaire, CEG et CET T1', codes: ['AGIRC_ARRCO_T1', 'AGIRC_ARRCO_CEG_T1'], fusion: true },
-    { lbl: 'Retraite complémentaire, CEG et CET T2', codes: ['AGIRC_ARRCO_T2', 'AGIRC_ARRCO_CEG_T2'], fusion: true },
+    { lbl: 'Retraite complémentaire, CEG et CET T1', codes: ['AGIRC_ARRCO_T1', 'AGIRC_ARRCO_CEG_T1', 'AGIRC_ARRCO_CET_T1'], fusion: true },
+    { lbl: 'Retraite complémentaire, CEG et CET T2', codes: ['AGIRC_ARRCO_T2', 'AGIRC_ARRCO_CEG_T2', 'AGIRC_ARRCO_CET_T2'], fusion: true },
   ] },
   { titre: 'Famille', seul: true, postes: [{ codes: ['FAMILLE'] }] },
+  // L'Apec (cadres) a sa ligne sous l'assurance chômage, comme sur le modèle
+  // de bulletin ; sans elle, le groupe reste d'une ligne, en gras.
   { titre: 'Assurance chômage', seul: true, postes: [
-    { codes: ['CHOMAGE', 'AGS'], fusion: true },
+    { lbl: 'Chômage', codes: ['CHOMAGE', 'AGS'], fusion: true },
+    { lbl: 'Apec', codes: ['APEC'] },
   ] },
   { titre: "Autres charges dues par l'employeur", autres: true, postes: [] },
   { titre: 'Cotisations statutaires ou prévues par la convention collective', seul: true, postes: [
@@ -113,6 +123,9 @@ const GROUPES_RENOVE = [
   ] },
   { titre: "CSG/CRDS non déductible de l'impôt sur le revenu", seul: true, postes: [
     { codes: ['CSG_NON_DEDUCTIBLE', 'CRDS'], fusion: true },
+  ] },
+  { titre: 'CSG/CRDS sur les revenus non imposables', seul: true, postes: [
+    { codes: ['CSG_CRDS_HS'] },
   ] },
 ];
 
@@ -502,12 +515,13 @@ export function composerBulletinPdf(b, opt = {}) {
         : 'Modèle réglementaire applicable à cette date : ' + (modeleApplicable(datePaie) === 'renove'
             ? 'modèle définitif (article 1 de l’arrêté du 25 février 2016, rédaction de l’arrêté du '
               + '31 janvier 2023), seul autorisé à compter du 1er janvier 2027. La prévoyance cadre '
-              + 'obligatoire y figure en cotisations prévues par la convention collective ; l’Apec et '
-              + 'la CSG/CRDS sur les revenus non imposables ne sont pas modélisées.'
+              + 'obligatoire y figure en cotisations prévues par la convention collective.'
             : 'modèle adapté (arrêté du 25 février 2016, complété du montant net social), utilisable '
               + 'jusqu’au 31 décembre 2026 (arrêté du 11 août 2025).')
-        + ' Ne sont pas modélisés : FNAL, versement mobilité, contribution au dialogue social, '
-        + 'formation professionnelle, taxe d’apprentissage, complémentaire santé, régimes facultatifs.',
+        + ' Ne sont pas modélisés : complémentaire santé, prévoyance conventionnelle, contribution '
+        + 'supplémentaire à l’apprentissage, CPF-CDD, régimes facultatifs. Le versement mobilité '
+        + 'n’apparaît que si son taux est saisi dans les paramètres ; le taux AT/MP est celui saisi, '
+        + 'à défaut un taux moyen.',
     ],
     colonnes: ['Cotisation', 'Base', 'Taux', 'Montant', 'Taux', 'Montant'],
     groupes: [

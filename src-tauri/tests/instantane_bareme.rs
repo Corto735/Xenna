@@ -56,6 +56,7 @@ fn salarie(pays: Pays, brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
+        taux_at: None, taux_vm: None,
     }
 }
 

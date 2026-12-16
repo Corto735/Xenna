@@ -76,6 +76,38 @@ pub enum Specificite {
 /// barèmes y ajoute une ligne dans le même commit (voir `CLAUDE.md`).
 pub const JOURNAL: &[MiseAJour] = &[
     MiseAJour {
+        date: "2026-12-16",
+        pays: Pays::France,
+        specificite: None,
+        objet: "Contributions patronales ajoutées au bulletin du privé : FNAL (0,10 % plafonné ou 0,50 % sur la totalité selon l'effectif), contribution solidarité autonomie 0,30 %, dialogue social 0,016 %, formation professionnelle 0,55 % ou 1 %, taxe d'apprentissage (0,59 % + solde 0,09 % ; 0,44 % en Alsace-Moselle), PEEC 0,45 % à partir de 50 salariés, forfait social 8 % sur la prévoyance à partir de 11 salariés. Taux AT/MP et versement mobilité désormais saisissables. Valeurs relevées sur les textes (CCH, CSS, code du travail, CGI), stables depuis 2015 ; non modélisés : contribution supplémentaire à l'apprentissage, CPF-CDD",
+        taux: false,
+        sources: &[
+            "https://www.legisocial.fr/reperes-sociaux/taux-cotisations-sociales-urssaf-2026.html",
+            "https://www.entreprises.cci-paris-idf.fr/fiches-pratiques/les-charges-sociales-au-1er-janvier-2026",
+        ],
+    },
+    MiseAJour {
+        date: "2026-12-16",
+        pays: Pays::France,
+        specificite: None,
+        objet: "Retraite complémentaire complète : CEG tranche 2 (1,08 % / 1,62 %), CET (0,14 % / 0,21 % sur les tranches 1 et 2 au-delà du plafond) et APEC des cadres (0,024 % / 0,036 % jusqu'à 4 plafonds) désormais calculées, valeurs inchangées depuis 2019. Taux patronal de la tranche 2 corrigé à 12,95 % (10,20 % × 127 %) au lieu de 12,96 %. La projection annuelle tient compte de l'effectif",
+        taux: true,
+        sources: &["https://www.agirc-arrco.fr/storage/chiffrAA_2026_VF.pdf"],
+    },
+    MiseAJour {
+        date: "2026-12-16",
+        pays: Pays::France,
+        specificite: None,
+        objet: "Règles corrigées. Réduction générale : SMIC de référence augmenté des heures supplémentaires et complémentaires rémunérées (CSS art. D241-7), coefficient majoré de 0,0040 à partir de 50 salariés (20 avant 2020) au titre du FNAL à 0,50 % ; l'effectif se saisit désormais en nombre de salariés. CSG/CRDS : prévoyance patronale réintégrée dans l'assiette, abattement de 1,75 % limité à 4 plafonds, ligne à part et non déductible pour les heures supplémentaires exonérées (CGI art. 154 quinquies), exonération d'impôt de ces heures nette de leurs cotisations déductibles. En base, non câblés au bulletin : APEC ramenée à 0,024 % / 0,036 % (dix fois trop), taxe d'apprentissage scindée en part principale 0,59 % et solde 0,09 %",
+        taux: true,
+        sources: &[
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054252241",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053280526",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054336634",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046195916",
+        ],
+    },
+    MiseAJour {
         date: "2026-12-03",
         pays: Pays::France,
         specificite: None,

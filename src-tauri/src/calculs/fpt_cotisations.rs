@@ -105,10 +105,9 @@ pub fn fpt_atiacl(brut: Decimal, ctx: &ContextPaie) -> Option<LigneCotisation> {
 }
 
 /// FNAL : 0,10 % dans la limite du plafond de la Sécurité sociale (moins de
-/// 50 agents), 0,50 % sur la totalité au-delà. Effectif « 250p » seul traité
-/// comme 50 agents et plus : la tranche « 20_249 » ne permet pas de trancher.
+/// 50 agents), 0,50 % sur la totalité au-delà.
 pub fn fpt_fnal(brut: Decimal, effectif: Option<&str>, ctx: &ContextPaie) -> Option<LigneCotisation> {
-    let grand = effectif == Some("250p");
+    let grand = super::effectif::au_moins(effectif, 50);
     let code = if grand { "FPT_FNAL_50" } else { "FPT_FNAL" };
     let base = if grand { brut } else { brut.min(ctx.pmss) };
     fpt_patronale(code, "FNAL — aide au logement", base, "Sécurité Sociale",

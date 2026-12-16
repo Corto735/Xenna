@@ -91,6 +91,7 @@ fn salarie(pays: Pays, brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
+        taux_at: None, taux_vm: None,
     }
 }
 
@@ -178,6 +179,14 @@ async fn golden_france_bulletin_reel_2026_09() {
         ("CRDS",                   "2417.22", "0.005",  "12.09",  "0",      "0"),
         ("REDUCTION_FILLON",       "2460.27", "0",      "0",      "-0.0925","-227.57"),
         ("AIDE_POSTE_EA",          "2460.27", "0",      "0",      "0",      "-1215.33"),
+        // Contributions patronales (lot B, décembre 2026) : recalculées sur les
+        // taux légaux pour 10 salariés en Alsace-Moselle, PAS relevées sur le
+        // bulletin réel. Plafond 4 005 × 80 % = 3 204 > brut : FNAL sur le brut.
+        ("FNAL",                   "2460.27", "0",      "0",      "0.0010", "2.46"),
+        ("CSA",                    "2460.27", "0",      "0",      "0.0030", "7.38"),
+        ("DIALOGUE_SOCIAL",        "2460.27", "0",      "0",      "0.00016","0.39"),
+        ("FORMATION_PROF",         "2460.27", "0",      "0",      "0.0055", "13.53"),
+        ("TAXE_APPRENTISSAGE_AM",  "2460.27", "0",      "0",      "0.0044", "10.83"),
     ], "France, bulletin réel 09/2026");
 
     // Net : bulletin 1 876,56. L'écart est exactement prévoyance + mutuelle +

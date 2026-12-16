@@ -61,6 +61,9 @@ struct AnneeReq {
     statut: Statut,
     #[serde(default = "default_etp_100")]
     etp: f64,
+    // Nombre de salariés (réduction générale) ; absent : défaut du moteur.
+    #[serde(default)]
+    effectif: Option<String>,
 }
 
 fn default_etp_100() -> f64 { 100.0 }
@@ -453,7 +456,7 @@ async fn handle_annee(
         ));
     }
 
-    let sim = generer_annee(&pool, brut, req.statut, req.annee, req.etp)
+    let sim = generer_annee(&pool, brut, req.statut, req.annee, req.etp, req.effectif)
         .await
         .map_err(|e| {
             tracing::error!("generer_annee error: {:?}", e);

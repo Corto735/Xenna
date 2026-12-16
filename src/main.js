@@ -71,7 +71,7 @@ window.openExternal = async function(url) {
 // ── État global ──────────────────────────────────────────────────────────────
 let lastBulletin = null;
 // Paramètres figés au dernier CALCULER — voir « Paramètres appliqués ».
-const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: 'moins20', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, pasZone: 'metropole', contratCourt: false, hsStruct: null };
+const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: '10', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, tauxAt: null, tauxVm: null, pasZone: 'metropole', contratCourt: false, hsStruct: null };
 let _params = { ...PARAMS_DEFAUT };
 let _etpPrev = 100; // ETP de référence pour le recalcul brut proportionnel
 
@@ -1582,14 +1582,18 @@ const BASE_FORMULES = {
   SS_VIEILLESSE_PLAF:   'min(Salaire brut, Plafond Mensuel Sécurité Sociale — PMSS)',
   CHOMAGE:              'min(Salaire brut, 4 × PMSS)',
   AGS:                  'min(Salaire brut, 4 × PMSS)',
-  CSG_DEDUCTIBLE:       'Salaire brut × 98,25 %  — abattement forfaitaire frais professionnels (CSS art. L136-2)',
-  CSG_NON_DEDUCTIBLE:   'Salaire brut × 98,25 %  — abattement forfaitaire frais professionnels',
-  CRDS:                 'Salaire brut × 98,25 %  — abattement forfaitaire frais professionnels',
+  CSG_DEDUCTIBLE:       'Salaire brut × 98,25 % (abattement pour frais professionnels, limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées (CSS art. L136-1-1)',
+  CSG_NON_DEDUCTIBLE:   'Salaire brut × 98,25 % (abattement limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées',
+  CRDS:                 'Salaire brut × 98,25 % (abattement limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées',
+  CSG_CRDS_HS:          'Heures supp./compl. exonérées d\'impôt × 98,25 %  — CSG et CRDS non déductibles (CGI art. 154 quinquies)',
   AGIRC_ARRCO_T1:       'min(Salaire brut, PMSS)  — Tranche 1 (entre 0 et 1 PMSS)',
   AGIRC_ARRCO_CEG_T1:   'min(Salaire brut, PMSS)  — Tranche 1',
   PREVOYANCE_CADRE_MIN: 'min(Salaire brut, PMSS)  — Tranche A',
   AGIRC_ARRCO_T2:       'Fraction du salaire entre 1 PMSS et 8 PMSS  — Tranche 2',
   AGIRC_ARRCO_CEG_T2:   'Fraction du salaire entre 1 PMSS et 8 PMSS  — Tranche 2',
+  AGIRC_ARRCO_CET_T1:   'min(Salaire brut, PMSS)  — Tranche 1, due seulement si le salaire dépasse le PMSS',
+  AGIRC_ARRCO_CET_T2:   'Fraction du salaire entre 1 PMSS et 8 PMSS  — Tranche 2',
+  APEC:                 'min(Salaire brut, 4 × PMSS)  — cadres',
 };
 
 function buildFormulaStar(key, interactive = true) {
@@ -1753,7 +1757,7 @@ function buildTotalFormulaContent(which, b) {
   const pasApplies = pas.present;
   const ijssNet    = b.absence ? n(b.absence.ijss_net) : 0;
   const ijssImp    = b.absence ? n(b.absence.ijss_imposable) : 0;
-  const csgCrds    = cots.filter(c => c.code === 'CSG_NON_DEDUCTIBLE' || c.code === 'CRDS')
+  const csgCrds    = cots.filter(c => ['CSG_NON_DEDUCTIBLE', 'CRDS', 'CSG_CRDS_HS'].includes(c.code))
                          .reduce((s, c) => s + n(c.montant_sal), 0);
   const exoHs      = b.heures_sup ? n(b.heures_sup.exo_fiscale) : 0;
   const gainHs     = b.heures_sup ? n(b.heures_sup.gain_total) : 0;
@@ -2586,7 +2590,7 @@ function _ccnBanner(b, cls) {
 // conservé de part et d'autre.
 // Lignes CSG/CRDS : leur part salariale s'affiche en rose, comme leur segment
 // dans la jauge de la tête « Rémunération ».
-const _estCsg = c => c.categorie === 'CSG/CRDS' || ['CSG_DEDUCTIBLE', 'CSG_NON_DEDUCTIBLE', 'CRDS'].includes(c.code);
+const _estCsg = c => c.categorie === 'CSG/CRDS' || ['CSG_DEDUCTIBLE', 'CSG_NON_DEDUCTIBLE', 'CRDS', 'CSG_CRDS_HS'].includes(c.code);
 
 function _csgEnFin(b, lignes) {
   if (!['france', 'fonction_publique'].includes(b.salarie?.pays)) return lignes;
@@ -3579,7 +3583,7 @@ let _persoCote = 'sal';              // côté de la cotisation ajoutée : 'sal'
 let _persoFormOuvert = false;
 const PERSO_DELAI_DOUBLE = 400;      // ms entre le 1er clic et le 2e appui
 const PERSO_DUREE_APPUI  = 1500;     // ms de maintien du 2e appui
-const PERSO_NON_DEDUCTIBLES = ['CSG_NON_DEDUCTIBLE', 'CRDS'];
+const PERSO_NON_DEDUCTIBLES = ['CSG_NON_DEDUCTIBLE', 'CRDS', 'CSG_CRDS_HS'];
 
 function _poserBulletin(b) {
   _bulletinBack = b;
@@ -4101,6 +4105,8 @@ async function calculate(source) {
         })(),
         // Taux PAS personnalisé : France et FPT (le back ignore ailleurs).
         taux_pas: paysEtranger ? null : _params.tauxPas,
+        taux_at: paysEtranger ? null : _params.tauxAt,
+        taux_vm: paysEtranger ? null : _params.tauxVm,
         pas_zone: paysEtranger ? null : _params.pasZone,
         contrat_court: !paysEtranger && _params.contratCourt,
         indemnites_repas: (!paysEtranger && !isFPT) ? getIndemnitesRepas() : null,
@@ -4187,7 +4193,7 @@ async function calculate(source) {
 const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'ccn', 'ccn-classe', 'be-region',
   'ca-province', 'us-state', 'emirati-national', 'inde-regime', 'steuerklasse',
   'kinderlos', 'kirchenmitglied', 'land', 'assujetti-is', 'canton', 'tarif-is',
-  'effectif', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court'];
+  'effectif', 'taux-at', 'taux-vm', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court'];
 // Le bureau ne sert pas de lien partageable : on renvoie vers le site public.
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
@@ -4275,6 +4281,7 @@ window.copierLien = async function(btn) {
 // recopie sur le mobile, et les sous-menus s'ouvrent comme au clic.
 // Une valeur inconnue ou illisible cède la place à la valeur par défaut.
 function _lienPoser(el, valeur) {
+  if (el.id === 'd-effectif' && EFFECTIF_TRANCHES[valeur]) valeur = EFFECTIF_TRANCHES[valeur];
   if (el.type === 'checkbox') {
     el.checked = valeur === '1';
   } else if (el.tagName === 'SELECT') {
@@ -4557,6 +4564,7 @@ async function calculerAnnee() {
       salaireBrut: brut.toString(),
       statut,
       etp: parseFloat(document.getElementById('a-etp')?.value ?? '100') || 100,
+      effectif: _effectifSaisi(document.getElementById('a-effectif')?.value),
     });
     renderAnnuel(sim);
   } catch (e) {
@@ -5160,21 +5168,41 @@ function _paramsSaisis() {
     statut:     val('statut') === 'cadre' ? 'cadre' : 'non_cadre',
     etp:        hsStruct ? 100 : etp,
     hMois:      parseFloat(val('h-mois')) || 151.67,
-    effectif:   val('effectif') || 'moins20',
+    effectif:   _effectifSaisi(val('effectif')),
     ccn:        val('ccn') || '',
     // « branche|categorie|coefficient » (table ccn_minima) ; vide = non classé.
     ccnClasse:  val('ccn') === '0016' ? (val('ccn-classe') || '') : '',
     anciennete: isNaN(anc) ? 1 : Math.min(100, Math.max(0, anc)),
     // Taux PAS personnalisé, saisi en % ; vide = grille par défaut (null).
     tauxPas:    _tauxPasSaisi(val('taux-pas')),
+    // Taux de l'entreprise, saisis en % ; vide = défaut (AT) ou absent (VM).
+    tauxAt:     _tauxEntrepriseSaisi(val('taux-at'), 30),
+    tauxVm:     _tauxEntrepriseSaisi(val('taux-vm'), 5),
     pasZone:    ['grm', 'gm'].includes(val('pas-zone')) ? val('pas-zone') : 'metropole',
     contratCourt: !!document.getElementById('d-contrat-court')?.checked,
     hsStruct,
   };
 }
 
+// Effectif saisi → nombre entier de salariés, en chaîne (le back lit aussi les
+// anciennes tranches, mais on ne lui envoie plus qu'un nombre). Vide ou absurde :
+// la petite entreprise par défaut, sous tous les seuils.
+function _effectifSaisi(v) {
+  const n = Math.floor(parseFloat(String(v ?? '').replace(',', '.')));
+  return Number.isFinite(n) && n >= 1 ? String(Math.min(n, 999999)) : PARAMS_DEFAUT.effectif;
+}
+
+// Liens partagés d'avant décembre 2026 : l'effectif y était une tranche.
+const EFFECTIF_TRANCHES = { moins20: '10', '20_249': '20', '250p': '250' };
+
 // « 7,4 » ou « 7.4 » → "0.0740" (fraction, chaîne : le back la lit en Decimal).
 // Arrondi au millième de point : un float brut enverrait 0.07400000000000001.
+function _tauxEntrepriseSaisi(v, max) {
+  const pct = parseFloat(String(v ?? '').replace(',', '.'));
+  if (!Number.isFinite(pct) || pct < 0 || pct > max) return null;
+  return (Math.round(pct * 1000) / 100000).toFixed(5);
+}
+
 function _tauxPasSaisi(v) {
   const pct = parseFloat(String(v ?? '').replace(',', '.'));
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) return null;
@@ -6360,9 +6388,10 @@ function herculeInit() {
 
   // ── Agrégation par code ───────────────────────────────────────────────────
   const SS   = ['SS_MALADIE','SS_VIEILLESSE_PLAF','SS_VIEILLESSE_DEPLAF','FAMILLE','AT_MP','ALSACE_MOSELLE_MALADIE'];
-  const CSG  = ['CSG_DEDUCTIBLE','CSG_NON_DEDUCTIBLE','CRDS'];
+  const CSG  = ['CSG_DEDUCTIBLE','CSG_NON_DEDUCTIBLE','CRDS','CSG_CRDS_HS'];
   const PREV = ['PREVOYANCE_CADRE_MIN'];
-  const RCC  = ['AGIRC_ARRCO_T1','AGIRC_ARRCO_T2','AGIRC_ARRCO_CEG_T1'];
+  const RCC  = ['AGIRC_ARRCO_T1','AGIRC_ARRCO_T2','AGIRC_ARRCO_CEG_T1','AGIRC_ARRCO_CEG_T2',
+                'AGIRC_ARRCO_CET_T1','AGIRC_ARRCO_CET_T2','APEC'];
 
   const sumSal = codes => cots.filter(c => codes.includes(c.code)).reduce((a,c) => a + Math.abs(parseFloat(c.montant_sal)), 0);
   const sumPat = codes => cots.filter(c => codes.includes(c.code)).reduce((a,c) => a + Math.abs(parseFloat(c.montant_pat)), 0);

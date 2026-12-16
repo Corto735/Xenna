@@ -78,6 +78,7 @@ fn salarie(base: &str, etp: f64) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
+        taux_at: None, taux_vm: None,
     }
 }
 

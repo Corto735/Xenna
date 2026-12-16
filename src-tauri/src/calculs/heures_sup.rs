@@ -46,13 +46,26 @@ pub struct HeuresSup {
     pub gain_total: Decimal,
 }
 
+impl HeuresSup {
+    /// Nombre d'heures supp. et compl. rémunérées (structurelles comprises),
+    /// sans leurs majorations : ce que la réduction générale ajoute à la durée
+    /// légale pour calculer son SMIC (CSS art. D241-7).
+    pub fn heures_total(&self) -> Decimal {
+        let r = &self.result;
+        [r.h_supp_25, r.h_supp_50, r.h_struct_25, r.h_struct_50, r.h_comp_10, r.h_comp_25]
+            .iter()
+            .map(|h| dec_h(*h))
+            .sum()
+    }
+}
+
 /// Tarif de la déduction forfaitaire patronale selon l'effectif et la date.
 /// None si aucun barème applicable (ex. ≥250 salariés avant 2026).
-fn tarif_dfp(effectif: &str, ctx: &ContextPaie) -> Option<Decimal> {
-    let code = match effectif {
-        "20_249" => "DFP_HS_20_249",
-        "250p"   => "DFP_HS_250P",
-        _        => "DFP_HS_MOINS20",
+fn tarif_dfp(effectif: Option<&str>, ctx: &ContextPaie) -> Option<Decimal> {
+    let code = match super::effectif::nombre(effectif) {
+        n if n >= 250 => "DFP_HS_250P",
+        n if n >= 20  => "DFP_HS_20_249",
+        _             => "DFP_HS_MOINS20",
     };
     ctx.plafond(code)
 }
@@ -140,7 +153,7 @@ pub fn calculer(salarie: &Salarie, ctx: &ContextPaie) -> Option<HeuresSup> {
 
         // ── Déduction forfaitaire patronale (heures supplémentaires uniquement) ──
         if heures_supp > 0.0 {
-            if let Some(tarif) = tarif_dfp(salarie.effectif.as_deref().unwrap_or("moins20"), ctx) {
+            if let Some(tarif) = tarif_dfp(salarie.effectif.as_deref(), ctx) {
                 deduction_patronale = (dec_h(heures_supp) * tarif).round_dp(2);
                 if deduction_patronale > Decimal::ZERO {
                     let detail = format!(
@@ -182,12 +195,16 @@ pub fn calculer(salarie: &Salarie, ctx: &ContextPaie) -> Option<HeuresSup> {
     Some(HeuresSup { result, lignes, gain_total })
 }
 
-/// Net imposable exonérable au titre des HS/HC pour le mois, avant plafond annuel.
-/// Approximation documentée : part des gains majorés dans le net imposable, au
-/// prorata `net_imposable / brut`. Le régime n'existe que depuis 2019.
+/// Net imposable exonéré au titre des HS/HC pour le mois, avant plafond annuel
+/// (CGI art. 81 quater) : la rémunération des heures, nette des cotisations
+/// salariales déductibles qu'elle supporte. Ces cotisations sont estimées au
+/// taux salarial déductible moyen du bulletin, moins la réduction salariale
+/// des heures (CSS art. L241-17), qui les efface le plus souvent. La CSG/CRDS
+/// des heures n'est pas déductible (ligne CSG_CRDS_HS) : elle n'en sort pas.
+/// Le régime n'existe que depuis 2019.
 pub fn net_imposable_exo(
     gain_total: Decimal,
-    net_imposable: Decimal,
+    cotisations: &[LigneCotisation],
     brut: Decimal,
     ctx: &ContextPaie,
 ) -> Decimal {
@@ -197,5 +214,16 @@ pub fn net_imposable_exo(
     if ctx.date_paie < NaiveDate::from_ymd_opt(2019, 1, 1).unwrap() {
         return Decimal::ZERO;
     }
-    (gain_total * net_imposable / brut).max(Decimal::ZERO).round_dp(2)
+    let non_deductible = |code: &str| matches!(code,
+        "CSG_DEDUCTIBLE" | "CSG_NON_DEDUCTIBLE" | "CRDS" | "CSG_CRDS_HS" | "REDUC_SAL_HS");
+    let deductibles: Decimal = cotisations.iter()
+        .filter(|c| !non_deductible(&c.code))
+        .map(|c| c.montant_sal)
+        .sum();
+    let reduction: Decimal = cotisations.iter()
+        .filter(|c| c.code == "REDUC_SAL_HS")
+        .map(|c| -c.montant_sal)
+        .sum();
+    let cotisations_heures = (gain_total * deductibles / brut - reduction).max(Decimal::ZERO);
+    (gain_total - cotisations_heures).max(Decimal::ZERO).round_dp(2)
 }

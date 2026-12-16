@@ -7,7 +7,7 @@ use sqlx::SqlitePool;
 use crate::db::ContextPaie;
 use crate::models::{LigneMensuelle, Salarie, SimulationAnnuelle, Statut};
 use super::bulletin::generer_bulletin;
-use super::cotisations::fillon_coeff;
+use super::cotisations::{fillon_coeff, fillon_tmax};
 
 const MOIS_FR: [&str; 12] = [
     "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
@@ -28,6 +28,7 @@ pub async fn generer_annee(
     statut: Statut,
     annee: i32,
     etp: f64,
+    effectif: Option<String>,
 ) -> Result<SimulationAnnuelle> {
     let mut lignes        = Vec::with_capacity(12);
     let mut brut_cumule   = Decimal::ZERO;
@@ -84,7 +85,9 @@ pub async fn generer_annee(
             heures_struct_25: 0.0,
             heures_struct_50: 0.0,
             salaire_base: None,
-            effectif: None,
+            // Effectif de l'entreprise : coefficient de la réduction générale
+            // (seuil FNAL), le même pour le mois et pour la régularisation.
+            effectif: effectif.clone(),
             anciennete: None,
             taux_pas: None,
             pas_zone: None,
@@ -93,6 +96,7 @@ pub async fn generer_annee(
             us_state: None,
             inde_regime: None,
             emirati_national: None,
+        taux_at: None, taux_vm: None,
         };
         let bulletin = generer_bulletin(dummy, &ctx, None);
 
@@ -123,7 +127,7 @@ pub async fn generer_annee(
         smic_cumule  += (ctx.smic_mensuel_fillon * etp_ratio).round_dp(2);
 
         let fillon_reg = fillon_regularise_mois(
-            brut_cumule, smic_cumule, fillon_verse, &ctx,
+            brut_cumule, smic_cumule, fillon_verse, effectif.as_deref(), &ctx,
         );
         fillon_verse += fillon_reg;
 
@@ -170,6 +174,7 @@ fn fillon_regularise_mois(
     brut_cumule:  Decimal,
     smic_cumule:  Decimal,
     fillon_verse: Decimal,
+    effectif:     Option<&str>,
     ctx:          &ContextPaie,
 ) -> Decimal {
     if brut_cumule <= Decimal::ZERO {
@@ -178,7 +183,8 @@ fn fillon_regularise_mois(
 
     // Le ratio smic_cumule/brut_cumule représente la moyenne pondérée SMIC/brut
     // sur les mois écoulés → reflète correctement les revalorisations du SMIC en cours d'année.
-    let coeff = fillon_coeff(smic_cumule, brut_cumule, ctx);
+    // Coefficient maximal selon l'effectif (seuil FNAL daté), comme au mois.
+    let coeff = fillon_coeff(smic_cumule, brut_cumule, fillon_tmax(effectif, ctx).0, ctx);
     if coeff == Decimal::ZERO {
         return Decimal::ZERO;
     }

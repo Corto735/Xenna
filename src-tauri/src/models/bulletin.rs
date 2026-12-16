@@ -210,6 +210,14 @@ pub struct Salarie {
     /// Défaut/false : expatrié, aucune cotisation, net = brut.
     #[serde(default)]
     pub emirati_national: Option<bool>,
+    /// Taux AT/MP notifié à l'établissement, en fraction (« 0.0150 ») ; absent :
+    /// le taux par défaut en base.
+    #[serde(default)]
+    pub taux_at: Option<String>,
+    /// Taux de versement mobilité de la commune, en fraction (« 0.0295 ») ;
+    /// absent ou nul : pas de versement mobilité.
+    #[serde(default)]
+    pub taux_vm: Option<String>,
     /// Steuerklasse allemande (1-6). Défaut : 1 (célibataire).
     #[serde(default)]
     pub steuerklasse: Option<u8>,
@@ -282,8 +290,10 @@ pub struct Salarie {
     /// = salaire_base / (151,67 × ETP/100). TEXT pour précision ; fallback salaire_brut si absent.
     #[serde(default)]
     pub salaire_base: Option<String>,
-    /// Effectif de l'entreprise pour la déduction forfaitaire patronale HS :
-    /// "moins20" | "20_249" | "250p". Défaut "moins20".
+    /// Effectif de l'entreprise, en nombre de salariés (« 43 ») : déduction
+    /// forfaitaire patronale HS, coefficient de la réduction générale, FNAL de
+    /// la fonction publique. Les anciennes tranches "moins20" | "20_249" |
+    /// "250p" restent lues (calculs::effectif). Absent : 10 salariés.
     #[serde(default)]
     pub effectif: Option<String>,
     /// Ancienneté dans l'entreprise en années entières (0-100). Conditionne le

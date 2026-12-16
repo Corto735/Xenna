@@ -4172,7 +4172,7 @@
     .bn-conv.err { color: var(--orange); }
   </style>
   <script src="/altcha.min.js" async defer type="module"></script>
-  <script type="module" crossorigin src="/assets/index-CXryKHj2.js"></script>
+  <script type="module" crossorigin src="/assets/index-7Y8sSxG8.js"></script>
 </head>
 <body>
 
@@ -4180,7 +4180,7 @@
   <div class="ascii-header">
     <div>
       <div class="banner-title">paye ton bulletin</div>
-      <div class="banner-sub">// simulateur pédagogique de bulletin de paie français et international · v0.1.9</div>
+      <div class="banner-sub">// simulateur pédagogique de bulletin de paie français et international · v0.2.0</div>
     </div>
 
     <!-- Burger menu -->
@@ -4789,12 +4789,18 @@
           </div>
           <div class="param-group-title">Entreprise</div>
           <div class="duree-row">
-            <label title="Détermine la déduction forfaitaire patronale sur les heures supplémentaires">Effectif</label>
-            <select id="d-effectif" onchange="syncParam('effectif', this.value)" class="etp-sel" style="flex:1">
-              <option value="moins20">&lt; 20 salariés</option>
-              <option value="20_249">20 à 249</option>
-              <option value="250p">≥ 250</option>
-            </select>
+            <label for="d-effectif" title="Nombre de salariés de l'entreprise. Il fixe la déduction forfaitaire patronale sur les heures supplémentaires (seuils 20 et 250) et le coefficient de la réduction générale (FNAL au taux plein à partir de 50 salariés, 20 avant 2020).">Effectif</label>
+            <input type="number" id="d-effectif" value="10" min="1" max="999999" step="1" onchange="syncParam('effectif', this.value)" />
+          </div>
+          <div class="duree-row">
+            <label for="d-taux-at" title="Taux accidents du travail notifié à l'établissement par la Carsat (compte AT/MP sur net-entreprises). Vide : taux moyen par défaut.">Taux AT/MP</label>
+            <input type="number" id="d-taux-at" value="" min="0" max="30" step="0.01" placeholder="défaut" onchange="syncParam('taux-at', this.value)" />
+            <span class="duree-unit">%</span>
+          </div>
+          <div class="duree-row">
+            <label for="d-taux-vm" title="Taux de versement mobilité voté pour la commune du lieu de travail (dû à partir de 11 salariés). Vide : pas de versement mobilité.">Versement mobilité</label>
+            <input type="number" id="d-taux-vm" value="" min="0" max="5" step="0.01" placeholder="aucun" onchange="syncParam('taux-vm', this.value)" />
+            <span class="duree-unit">%</span>
           </div>
           <div class="duree-row" id="d-ccn-row" title="Convention collective appliquée au bulletin (France privé) : grilles, maintien de salaire, indemnités propres">
             <label>Convention</label>
@@ -5303,12 +5309,18 @@
             </div>
             <div class="param-group-title">Entreprise</div>
             <div class="duree-row">
-              <label title="Détermine la déduction forfaitaire patronale sur les heures supplémentaires">Effectif</label>
-              <select id="m-effectif" onchange="syncParam('effectif', this.value)" class="etp-sel" style="flex:1">
-                <option value="moins20">&lt; 20 salariés</option>
-                <option value="20_249">20 à 249</option>
-                <option value="250p">≥ 250</option>
-              </select>
+              <label for="m-effectif" title="Nombre de salariés de l'entreprise. Il fixe la déduction forfaitaire patronale sur les heures supplémentaires (seuils 20 et 250) et le coefficient de la réduction générale (FNAL au taux plein à partir de 50 salariés, 20 avant 2020).">Effectif</label>
+              <input type="number" id="m-effectif" value="10" min="1" max="999999" step="1" onchange="syncParam('effectif', this.value)" />
+            </div>
+            <div class="duree-row">
+              <label for="m-taux-at" title="Taux accidents du travail notifié à l'établissement par la Carsat (compte AT/MP sur net-entreprises). Vide : taux moyen par défaut.">Taux AT/MP</label>
+              <input type="number" id="m-taux-at" value="" min="0" max="30" step="0.01" placeholder="défaut" onchange="syncParam('taux-at', this.value)" />
+              <span class="duree-unit">%</span>
+            </div>
+            <div class="duree-row">
+              <label for="m-taux-vm" title="Taux de versement mobilité voté pour la commune du lieu de travail (dû à partir de 11 salariés). Vide : pas de versement mobilité.">Versement mobilité</label>
+              <input type="number" id="m-taux-vm" value="" min="0" max="5" step="0.01" placeholder="aucun" onchange="syncParam('taux-vm', this.value)" />
+              <span class="duree-unit">%</span>
             </div>
             <div class="duree-row" id="m-ccn-row" title="Convention collective appliquée au bulletin (France privé) : grilles, maintien de salaire, indemnités propres">
               <label>Convention</label>
@@ -5373,6 +5385,9 @@
       <div class="field"><label>ETP (%)</label>
         <input type="number" id="a-etp" value="100" min="1" max="100" step="1" style="width:5rem"
                title="Quotité de travail — proratise le PMSS et le SMIC du Fillon (100 % = temps plein)." /></div>
+      <div class="field"><label for="a-effectif">EFFECTIF</label>
+        <input type="number" id="a-effectif" value="10" min="1" max="999999" step="1" style="width:5.625rem"
+               title="Nombre de salariés de l'entreprise : à partir de 50 (20 avant 2020), le coefficient de la réduction générale est majoré au titre du FNAL." /></div>
       <button class="btn-calc" id="a-calc">[ SIMULER L'ANNÉE ]</button>
     </div>
 
@@ -5408,6 +5423,26 @@
       · <strong>Chaque ligne cite son texte</strong> : loi, décret, accord.<br>
       · <strong>44 régimes</strong> : France, fonction publique territoriale et 42 pays, pour comparer.<br>
       · <strong>Aucune donnée personnelle conservée</strong> : ni NIR, ni donnée de santé.
+    </div>
+
+    <!-- ── Nouveautés ── -->
+    <div class="sect-label">NOUVEAUTÉS v0.2.0 — DÉCEMBRE 2026</div>
+    <div class="principles">
+      Le bulletin France gagne en exactitude :<br>
+      · <strong>Réduction générale</strong> : SMIC de référence augmenté des heures supp./compl. ;
+        coefficient majoré à partir de 50 salariés ; même règle dans la projection annuelle.<br>
+      · <strong>Effectif en nombre de salariés</strong>, avec les seuils réels (11, 20, 50, 250),
+        et <strong>taux AT/MP</strong> et <strong>versement mobilité</strong> saisissables.<br>
+      · <strong>CSG/CRDS</strong> : prévoyance patronale dans l'assiette, abattement limité à
+        4 plafonds, ligne à part non déductible pour les heures supp. exonérées, exonération
+        d'impôt de ces heures recalculée.<br>
+      · <strong>Retraite complémentaire complète</strong> : CEG tranche 2, CET, APEC des cadres ;
+        taux patronal de la tranche 2 corrigé (12,95 %).<br>
+      · <strong>Contributions patronales</strong> : FNAL, solidarité autonomie, dialogue social,
+        formation professionnelle, taxe d'apprentissage (Alsace-Moselle comprise), PEEC,
+        forfait social sur la prévoyance. Le coût employeur devient juste.<br>
+      · <strong>Données corrigées</strong> : APEC (dix fois trop élevée en base), taxe
+        d'apprentissage scindée en part principale et solde.
     </div>
 
     <!-- ── Construction ── -->

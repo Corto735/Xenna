@@ -83,6 +83,14 @@ pub fn t_libelle(code: &str, lang: &str) -> Option<&'static str> {
             "es" => "CSG no deducible",
             _ => return None,
         },
+        "CSG_CRDS_HS" => match lang {
+            "en" => "CSG/CRDS on overtime and additional hours (non-deductible)",
+            "de" => "CSG/CRDS auf Über- und Mehrstunden (nicht abziehbar)",
+            "nl" => "CSG/CRDS op overuren en meeruren (niet aftrekbaar)",
+            "it" => "CSG/CRDS su ore straordinarie e supplementari (non deducibile)",
+            "es" => "CSG/CRDS sobre horas extraordinarias y complementarias (no deducible)",
+            _ => return None,
+        },
         // CRDS : acronyme conservé tel quel dans toutes les langues → pas d'entrée.
         "AGIRC_ARRCO_T1" => match lang {
             "en" => "AGIRC-ARRCO Band 1",
@@ -98,6 +106,126 @@ pub fn t_libelle(code: &str, lang: &str) -> Option<&'static str> {
             "nl" => "AGIRC-ARRCO Schijf 2",
             "it" => "AGIRC-ARRCO Fascia 2",
             "es" => "AGIRC-ARRCO Tramo 2",
+            _ => return None,
+        },
+        "FNAL" => match lang {
+            "en" => "FNAL (housing assistance)",
+            "de" => "FNAL (Wohnbeihilfe)",
+            "nl" => "FNAL (huisvestingssteun)",
+            "it" => "FNAL (aiuto all'alloggio)",
+            "es" => "FNAL (ayuda a la vivienda)",
+            _ => return None,
+        },
+        "FNAL_DEPLAFONNE" => match lang {
+            "en" => "FNAL (housing assistance, whole salary)",
+            "de" => "FNAL (Wohnbeihilfe, gesamtes Gehalt)",
+            "nl" => "FNAL (huisvestingssteun, volledig loon)",
+            "it" => "FNAL (aiuto all'alloggio, intero salario)",
+            "es" => "FNAL (ayuda a la vivienda, salario íntegro)",
+            _ => return None,
+        },
+        "CSA" => match lang {
+            "en" => "Solidarity contribution for autonomy",
+            "de" => "Solidaritätsbeitrag für Pflege und Selbstständigkeit",
+            "nl" => "Solidariteitsbijdrage voor zelfredzaamheid",
+            "it" => "Contributo di solidarietà per l'autonomia",
+            "es" => "Contribución de solidaridad para la autonomía",
+            _ => return None,
+        },
+        "DIALOGUE_SOCIAL" => match lang {
+            "en" => "Social dialogue contribution",
+            "de" => "Beitrag zum sozialen Dialog",
+            "nl" => "Bijdrage voor de sociale dialoog",
+            "it" => "Contributo al dialogo sociale",
+            "es" => "Contribución al diálogo social",
+            _ => return None,
+        },
+        "FORMATION_PROF" => match lang {
+            "en" => "Vocational training contribution",
+            "de" => "Beitrag zur beruflichen Weiterbildung",
+            "nl" => "Bijdrage beroepsopleiding",
+            "it" => "Contributo alla formazione professionale",
+            "es" => "Contribución a la formación profesional",
+            _ => return None,
+        },
+        "TAXE_APPRENTISSAGE" => match lang {
+            "en" => "Apprenticeship tax (main part)",
+            "de" => "Lehrlingsabgabe (Hauptteil)",
+            "nl" => "Leerlingbelasting (hoofddeel)",
+            "it" => "Tassa di apprendistato (quota principale)",
+            "es" => "Impuesto de aprendizaje (parte principal)",
+            _ => return None,
+        },
+        "TAXE_APPRENTISSAGE_SOLDE" => match lang {
+            "en" => "Apprenticeship tax (balance)",
+            "de" => "Lehrlingsabgabe (Restbetrag)",
+            "nl" => "Leerlingbelasting (saldo)",
+            "it" => "Tassa di apprendistato (saldo)",
+            "es" => "Impuesto de aprendizaje (saldo)",
+            _ => return None,
+        },
+        "TAXE_APPRENTISSAGE_AM" => match lang {
+            "en" => "Apprenticeship tax (Alsace-Moselle)",
+            "de" => "Lehrlingsabgabe (Elsass-Mosel)",
+            "nl" => "Leerlingbelasting (Elzas-Moezel)",
+            "it" => "Tassa di apprendistato (Alsazia-Mosella)",
+            "es" => "Impuesto de aprendizaje (Alsacia-Mosela)",
+            _ => return None,
+        },
+        "PEEC" => match lang {
+            "en" => "Employer contribution to housing construction",
+            "de" => "Arbeitgeberbeitrag zum Wohnungsbau",
+            "nl" => "Werkgeversbijdrage aan woningbouw",
+            "it" => "Contributo dei datori all'edilizia abitativa",
+            "es" => "Participación empresarial en la construcción de vivienda",
+            _ => return None,
+        },
+        "FORFAIT_SOCIAL_PREV" => match lang {
+            "en" => "Social flat-rate levy on provident contributions",
+            "de" => "Sozialpauschale auf Vorsorgebeiträge",
+            "nl" => "Sociale forfaitaire heffing op voorzorgsbijdragen",
+            "it" => "Forfait sociale sulla previdenza",
+            "es" => "Forfait social sobre la previsión",
+            _ => return None,
+        },
+        "VERSEMENT_MOBILITE" => match lang {
+            "en" => "Mobility levy",
+            "de" => "Mobilitätsabgabe",
+            "nl" => "Mobiliteitsbijdrage",
+            "it" => "Contributo per la mobilità",
+            "es" => "Contribución de movilidad",
+            _ => return None,
+        },
+        "AGIRC_ARRCO_CEG_T2" => match lang {
+            "en" => "General Equilibrium Contribution (T2)",
+            "de" => "Allgemeiner Ausgleichsbeitrag (T2)",
+            "nl" => "Algemene evenwichtsbijdrage (T2)",
+            "it" => "Contributo di equilibrio generale (T2)",
+            "es" => "Contribución de equilibrio general (T2)",
+            _ => return None,
+        },
+        "AGIRC_ARRCO_CET_T1" => match lang {
+            "en" => "Technical Equilibrium Contribution (T1)",
+            "de" => "Technischer Ausgleichsbeitrag (T1)",
+            "nl" => "Technische evenwichtsbijdrage (T1)",
+            "it" => "Contributo di equilibrio tecnico (T1)",
+            "es" => "Contribución de equilibrio técnico (T1)",
+            _ => return None,
+        },
+        "AGIRC_ARRCO_CET_T2" => match lang {
+            "en" => "Technical Equilibrium Contribution (T2)",
+            "de" => "Technischer Ausgleichsbeitrag (T2)",
+            "nl" => "Technische evenwichtsbijdrage (T2)",
+            "it" => "Contributo di equilibrio tecnico (T2)",
+            "es" => "Contribución de equilibrio técnico (T2)",
+            _ => return None,
+        },
+        "APEC" => match lang {
+            "en" => "APEC contribution (executives)",
+            "de" => "APEC-Beitrag (Führungskräfte)",
+            "nl" => "APEC-bijdrage (kaderleden)",
+            "it" => "Contributo APEC (quadri)",
+            "es" => "Cotización APEC (directivos)",
             _ => return None,
         },
         "AGIRC_ARRCO_CEG_T1" => match lang {
@@ -554,6 +682,144 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
                 Gestionado de forma paritaria (sindicatos y patronal).",
             _ => return None,
         },
+        "FNAL" => match lang {
+            "en" => "Contribution to the National Housing Assistance Fund, which funds personal housing benefits: 0.10% up to the ceiling below 50 employees (20 before 2020), 0.50% on the whole salary above. Covered by the general reduction.",
+            "de" => "Beitrag zum Nationalen Wohnbeihilfefonds, der die persönlichen Wohnbeihilfen finanziert: 0,10 % bis zur Bemessungsgrenze unter 50 Beschäftigten (vor 2020: 20), 0,50 % auf das gesamte Gehalt darüber. Von der allgemeinen Ermäßigung gedeckt.",
+            "nl" => "Bijdrage aan het Nationaal Fonds voor huisvestingssteun, dat de persoonlijke woonuitkeringen financiert: 0,10% tot het plafond onder 50 werknemers (20 vóór 2020), 0,50% op het volledige loon daarboven. Gedekt door de algemene vermindering.",
+            "it" => "Contributo al Fondo nazionale di aiuto all'alloggio, che finanzia gli aiuti personali per l'alloggio: 0,10% entro il massimale sotto i 50 dipendenti (20 prima del 2020), 0,50% sull'intero salario oltre. Coperto dalla riduzione generale.",
+            "es" => "Contribución al Fondo nacional de ayuda a la vivienda, que financia las ayudas personales a la vivienda: 0,10 % hasta el tope por debajo de 50 asalariados (20 antes de 2020), 0,50 % sobre todo el salario por encima. Cubierta por la reducción general.",
+            _ => return None,
+        },
+        "CSA" => match lang {
+            "en" => "Solidarity contribution for autonomy, created in 2004 after the 2003 heatwave in return for the solidarity day: it funds support for elderly and disabled people who have lost autonomy. Covered by the general reduction.",
+            "de" => "Solidaritätsbeitrag für Selbstständigkeit, 2004 nach der Hitzewelle von 2003 als Gegenstück zum Solidaritätstag eingeführt: Er finanziert die Unterstützung pflegebedürftiger älterer und behinderter Menschen. Von der allgemeinen Ermäßigung gedeckt.",
+            "nl" => "Solidariteitsbijdrage voor zelfredzaamheid, ingevoerd in 2004 na de hittegolf van 2003, als tegenhanger van de solidariteitsdag: ze financiert de ondersteuning van ouderen en personen met een handicap die hun zelfredzaamheid verliezen. Gedekt door de algemene vermindering.",
+            "it" => "Contributo di solidarietà per l'autonomia, creato nel 2004 dopo la canicola del 2003, in cambio della giornata di solidarietà: finanzia l'assistenza alle persone anziane e disabili non autosufficienti. Coperto dalla riduzione generale.",
+            "es" => "Contribución de solidaridad para la autonomía, creada en 2004 tras la ola de calor de 2003, como contrapartida de la jornada de solidaridad: financia la atención a la pérdida de autonomía de personas mayores y con discapacidad. Cubierta por la reducción general.",
+            _ => return None,
+        },
+        "DIALOGUE_SOCIAL" => match lang {
+            "en" => "Contribution to the joint fund that finances employee trade unions and employer organisations, created in 2015.",
+            "de" => "Beitrag zum paritätischen Fonds, der Gewerkschaften und Arbeitgeberverbände finanziert, 2015 eingeführt.",
+            "nl" => "Bijdrage aan het paritaire fonds dat vakbonden en werkgeversorganisaties financiert, ingevoerd in 2015.",
+            "it" => "Contributo al fondo paritetico che finanzia i sindacati dei lavoratori e le organizzazioni dei datori di lavoro, creato nel 2015.",
+            "es" => "Contribución al fondo paritario que financia los sindicatos de trabajadores y las organizaciones empresariales, creada en 2015.",
+            _ => return None,
+        },
+        "FORMATION_PROF" => match lang {
+            "en" => "Vocational training contribution: 0.55% below 11 employees (10 before 2020), 1% above. It funds training for employees and jobseekers.",
+            "de" => "Beitrag zur beruflichen Weiterbildung: 0,55 % unter 11 Beschäftigten (vor 2020: 10), 1 % darüber. Er finanziert die Weiterbildung von Beschäftigten und Arbeitsuchenden.",
+            "nl" => "Bijdrage beroepsopleiding: 0,55% onder 11 werknemers (10 vóór 2020), 1% daarboven. Ze financiert de opleiding van werknemers en werkzoekenden.",
+            "it" => "Contributo alla formazione professionale: 0,55% sotto gli 11 dipendenti (10 prima del 2020), 1% oltre. Finanzia la formazione dei dipendenti e dei disoccupati.",
+            "es" => "Contribución a la formación profesional: 0,55 % por debajo de 11 asalariados (10 antes de 2020), 1 % por encima. Financia la formación de asalariados y demandantes de empleo.",
+            _ => return None,
+        },
+        "TAXE_APPRENTISSAGE" => match lang {
+            "en" => "Apprenticeship tax: 0.68% of the payroll, of which a main part (0.59%) funding apprenticeships and a balance (0.09%) the employer allocates to training of its choice. In Alsace-Moselle: 0.44%, with no balance.",
+            "de" => "Lehrlingsabgabe: 0,68 % der Lohnsumme, davon ein Hauptteil (0,59 %) zur Finanzierung der Lehre und ein Restbetrag (0,09 %), den der Arbeitgeber Ausbildungen seiner Wahl zuweist. In Elsass-Mosel: 0,44 %, ohne Restbetrag.",
+            "nl" => "Leerlingbelasting: 0,68% van de loonsom, waarvan een hoofddeel (0,59%) dat het leerlingwezen financiert en een saldo (0,09%) dat de werkgever aan opleidingen naar keuze toewijst. In Elzas-Moezel: 0,44%, zonder saldo.",
+            "it" => "Tassa di apprendistato: 0,68% del monte salari, di cui una quota principale (0,59%) che finanzia l'apprendistato e un saldo (0,09%) che il datore destina a formazioni di sua scelta. In Alsazia-Mosella: 0,44%, senza saldo.",
+            "es" => "Impuesto de aprendizaje: 0,68 % de la masa salarial, con una parte principal (0,59 %) que financia el aprendizaje y un saldo (0,09 %) que el empleador asigna a formaciones de su elección. En Alsacia-Mosela: 0,44 %, sin saldo.",
+            _ => return None,
+        },
+        "PEEC" => match lang {
+            "en" => "Employer contribution to housing construction (the former \"1% housing\", reduced to 0.45%): due from 50 employees (20 before 2020), paid to Action Logement.",
+            "de" => "Arbeitgeberbeitrag zum Wohnungsbau (das frühere „1 % logement“, auf 0,45 % gesenkt): ab 50 Beschäftigten fällig (vor 2020: 20), an Action Logement gezahlt.",
+            "nl" => "Werkgeversbijdrage aan woningbouw (de vroegere \"1% huisvesting\", verlaagd tot 0,45%): verschuldigd vanaf 50 werknemers (20 vóór 2020), betaald aan Action Logement.",
+            "it" => "Contributo dei datori all'edilizia abitativa (l'ex «1% alloggio», ridotto allo 0,45%): dovuto da 50 dipendenti (20 prima del 2020), versato ad Action Logement.",
+            "es" => "Participación empresarial en la construcción de vivienda (el antiguo «1 % vivienda», reducido al 0,45 %): debida a partir de 50 asalariados (20 antes de 2020), pagada a Action Logement.",
+            _ => return None,
+        },
+        "FORFAIT_SOCIAL_PREV" => match lang {
+            "en" => "Social flat-rate levy of 8% on employer contributions to supplementary provident cover, due from 11 employees (10 before 2020). These contributions escape social security contributions: the levy is the counterpart.",
+            "de" => "Sozialpauschale von 8 % auf die Arbeitgeberbeiträge zur Zusatzvorsorge, ab 11 Beschäftigten fällig (vor 2020: 10). Diese Beiträge sind sozialversicherungsfrei: Die Pauschale ist das Gegenstück.",
+            "nl" => "Sociale forfaitaire heffing van 8% op de werkgeversbijdragen voor aanvullende voorzorg, verschuldigd vanaf 11 werknemers (10 vóór 2020). Deze bijdragen ontsnappen aan de socialezekerheidsbijdragen: de heffing is de tegenhanger.",
+            "it" => "Forfait sociale dell'8% sui contributi del datore alla previdenza complementare, dovuto da 11 dipendenti (10 prima del 2020). Questi contributi sfuggono ai contributi di sicurezza sociale: il forfait ne è la contropartita.",
+            "es" => "Forfait social del 8 % sobre las aportaciones empresariales a la previsión complementaria, debido a partir de 11 asalariados (10 antes de 2020). Estas aportaciones escapan a las cotizaciones de Seguridad Social: el forfait es la contrapartida.",
+            _ => return None,
+        },
+        "VERSEMENT_MOBILITE" => match lang {
+            "en" => "Mobility levy, at the rate voted by the transport authority of the workplace (entered in the settings): due from 11 employees, it funds public transport.",
+            "de" => "Mobilitätsabgabe zum vom Verkehrsträger des Arbeitsorts beschlossenen Satz (in den Einstellungen eingegeben): ab 11 Beschäftigten fällig, finanziert sie den öffentlichen Nahverkehr.",
+            "nl" => "Mobiliteitsbijdrage, tegen het tarief dat de vervoersautoriteit van de werkplek heeft vastgesteld (in de instellingen ingevoerd): verschuldigd vanaf 11 werknemers, financiert ze het openbaar vervoer.",
+            "it" => "Contributo per la mobilità, all'aliquota votata dall'autorità dei trasporti del luogo di lavoro (inserita nelle impostazioni): dovuto da 11 dipendenti, finanzia i trasporti pubblici.",
+            "es" => "Contribución de movilidad, al tipo votado por la autoridad de transporte del lugar de trabajo (introducido en los parámetros): debida a partir de 11 asalariados, financia el transporte público.",
+            _ => return None,
+        },
+        "AT_MP_SAISI" => match lang {
+            "en" => " Rate entered in the settings: the one notified to the establishment by the Carsat.",
+            "de" => " In den Einstellungen eingegebener Satz: der von der Carsat dem Betrieb mitgeteilte.",
+            "nl" => " Tarief ingevoerd in de instellingen: het tarief dat de Carsat aan de vestiging heeft meegedeeld.",
+            "it" => " Aliquota inserita nelle impostazioni: quella notificata allo stabilimento dalla Carsat.",
+            "es" => " Tipo introducido en los parámetros: el notificado al establecimiento por la Carsat.",
+            _ => return None,
+        },
+        "AGIRC_ARRCO_CEG_T2" => match lang {
+            "en" => "General equilibrium contribution on tranche 2 (the part of the salary between \
+                1 and 8 PMSS). Like the T1 CEG, it earns no points: since 2019 it replaces the former \
+                AGFF and GMP contributions, and funds retirements before 67 and the rights acquired \
+                under the GMP.",
+            "de" => "Allgemeiner Ausgleichsbeitrag auf Tranche 2 (Gehaltsanteil zwischen 1 und 8 PMSS). \
+                Wie der CEG T1 begründet er keine Punkte: Er ersetzt seit 2019 die früheren Beiträge \
+                AGFF und GMP und finanziert Renteneintritte vor 67 sowie die im Rahmen der GMP \
+                erworbenen Ansprüche.",
+            "nl" => "Algemene evenwichtsbijdrage op schijf 2 (het deel van het loon tussen 1 en 8 \
+                PMSS). Net als de CEG T1 levert ze geen punten op: sinds 2019 vervangt ze de vroegere \
+                AGFF- en GMP-bijdragen en financiert ze pensionering vóór 67 jaar en de onder de GMP \
+                verworven rechten.",
+            "it" => "Contributo di equilibrio generale sulla fascia 2 (quota del salario tra 1 e 8 \
+                PMSS). Come il CEG T1, non genera punti: dal 2019 sostituisce i vecchi contributi AGFF \
+                e GMP e finanzia i pensionamenti prima dei 67 anni e i diritti maturati con la GMP.",
+            "es" => "Contribución de equilibrio general sobre el tramo 2 (parte del salario entre 1 y \
+                8 PMSS). Como la CEG T1, no genera puntos: desde 2019 sustituye a las antiguas \
+                cotizaciones AGFF y GMP, y financia las jubilaciones antes de los 67 años y los \
+                derechos adquiridos con la GMP.",
+            _ => return None,
+        },
+        "AGIRC_ARRCO_CET" => match lang {
+            "en" => "Technical equilibrium contribution, created in 2019: due only when the salary \
+                exceeds the Social Security ceiling, it then applies to tranches 1 and 2 (up to 8 \
+                PMSS). It earns no points. The simulator assesses it on the month's salary; \
+                Agirc-Arrco adjusts it over the year.{etp_info}",
+            "de" => "Technischer Ausgleichsbeitrag, 2019 eingeführt: nur fällig, wenn das Gehalt die \
+                Beitragsbemessungsgrenze der Sozialversicherung übersteigt; dann auf die Tranchen 1 \
+                und 2 (bis 8 PMSS). Er begründet keine Punkte. Der Simulator beurteilt ihn nach dem \
+                Monatsgehalt; Agirc-Arrco gleicht ihn über das Jahr aus.{etp_info}",
+            "nl" => "Technische evenwichtsbijdrage, ingevoerd in 2019: alleen verschuldigd als het loon \
+                het socialezekerheidsplafond overschrijdt, en dan op de schijven 1 en 2 (tot 8 PMSS). \
+                Ze levert geen punten op. De simulator beoordeelt haar op het maandloon; Agirc-Arrco \
+                regulariseert haar over het jaar.{etp_info}",
+            "it" => "Contributo di equilibrio tecnico, creato nel 2019: dovuto solo quando il salario \
+                supera il massimale della previdenza sociale, si applica allora alle fasce 1 e 2 \
+                (fino a 8 PMSS). Non genera punti. Il simulatore lo valuta sul salario del mese; \
+                Agirc-Arrco lo regolarizza sull'anno.{etp_info}",
+            "es" => "Contribución de equilibrio técnico, creada en 2019: solo se debe cuando el salario \
+                supera el tope de la Seguridad Social, y entonces se aplica a los tramos 1 y 2 (hasta \
+                8 PMSS). No genera puntos. El simulador la evalúa sobre el salario del mes; \
+                Agirc-Arrco la regulariza en el año.{etp_info}",
+            _ => return None,
+        },
+        "APEC" => match lang {
+            "en" => "Contribution to the Association for Executive Employment (APEC), due for \
+                executives on the salary up to 4 PMSS. It funds career support for executives and \
+                young graduates. It is collected together with supplementary pension contributions.",
+            "de" => "Beitrag zur Vereinigung für die Beschäftigung von Führungskräften (APEC), fällig \
+                für Führungskräfte auf das Gehalt bis 4 PMSS. Er finanziert die Laufbahnbegleitung \
+                von Führungskräften und jungen Hochschulabsolventen. Er wird zusammen mit der \
+                Zusatzrente erhoben.",
+            "nl" => "Bijdrage aan de Vereniging voor de werkgelegenheid van kaderleden (APEC), \
+                verschuldigd voor kaderleden op het loon tot 4 PMSS. Ze financiert loopbaanbegeleiding \
+                van kaderleden en jonge afgestudeerden. Ze wordt samen met het aanvullend pensioen \
+                geïnd.",
+            "it" => "Contributo all'Associazione per l'impiego dei quadri (APEC), dovuto per i quadri \
+                sul salario entro il limite di 4 PMSS. Finanzia l'accompagnamento professionale dei \
+                quadri e dei giovani laureati. È riscosso insieme alla previdenza complementare.",
+            "es" => "Cotización a la Asociación para el empleo de los directivos (APEC), debida por los \
+                directivos sobre el salario hasta 4 PMSS. Financia el acompañamiento profesional de \
+                los directivos y de los jóvenes titulados. Se recauda junto con la pensión \
+                complementaria.",
+            _ => return None,
+        },
         "AGIRC_ARRCO_CEG_T1" => match lang {
             "en" => "Contribution that does not generate points, intended for the financial \
                 balance of the AGIRC-ARRCO scheme. Created during the 2019 merger.",
@@ -891,6 +1157,86 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
             "es" => "\nRetención aplicada: tabla oficial I del Continente (no casado sin personas a \
                 cargo, Despacho n.º 233-A/2026): {brut} × {taux} % − {parcela} = {ret} €. El \
                 cálculo anualizado anterior es indicativo.",
+            _ => return None,
+        },
+        "REDUCTION_FILLON_HS" => match lang {
+            "en" => "\n⚠ Overtime/additional hours: SMIC increased by {heures} h × {smic_h} € → {smic} € (CSS art. D241-7)",
+            "de" => "\n⚠ Über-/Mehrstunden: SMIC erhöht um {heures} Std. × {smic_h} € → {smic} € (CSS Art. D241-7)",
+            "nl" => "\n⚠ Over-/meeruren: SMIC verhoogd met {heures} u × {smic_h} € → {smic} € (CSS art. D241-7)",
+            "it" => "\n⚠ Ore straordinarie/supplementari: SMIC aumentato di {heures} h × {smic_h} € → {smic} € (CSS art. D241-7)",
+            "es" => "\n⚠ Horas extraordinarias/complementarias: SMIC aumentado en {heures} h × {smic_h} € → {smic} € (CSS art. D241-7)",
+            _ => return None,
+        },
+        "REDUCTION_FILLON_EFFECTIF" => match lang {
+            "en" => "\n⚠ Company with at least {seuil} employees: FNAL at the full rate, maximum coefficient increased by {maj} (CSS art. D241-7; CCH art. L813-5)",
+            "de" => "\n⚠ Unternehmen mit mindestens {seuil} Beschäftigten: FNAL zum vollen Satz, Höchstkoeffizient um {maj} erhöht (CSS Art. D241-7; CCH Art. L813-5)",
+            "nl" => "\n⚠ Onderneming met minstens {seuil} werknemers: FNAL tegen het volle tarief, maximale coëfficiënt verhoogd met {maj} (CSS art. D241-7; CCH art. L813-5)",
+            "it" => "\n⚠ Impresa con almeno {seuil} dipendenti: FNAL ad aliquota piena, coefficiente massimo aumentato di {maj} (CSS art. D241-7; CCH art. L813-5)",
+            "es" => "\n⚠ Empresa con al menos {seuil} asalariados: FNAL al tipo pleno, coeficiente máximo aumentado en {maj} (CSS art. D241-7; CCH art. L813-5)",
+            _ => return None,
+        },
+        // Composition de l'assiette CSG/CRDS — gabarits assemblés par csg_contributions.
+        "CSG_ASSIETTE_BRUT" => match lang {
+            "en" => "{brut} € × 98.25%",
+            "de" => "{brut} € × 98,25 % (Brutto)",
+            "nl" => "{brut} € × 98,25% (bruto)",
+            "it" => "{brut} € × 98,25% (lordo)",
+            "es" => "{brut} € × 98,25 % (bruto)",
+            _ => return None,
+        },
+        "CSG_ASSIETTE_4PASS" => match lang {
+            "en" => "{limite} € × 98.25% + {exces} € above 4 ceilings (no allowance)",
+            "de" => "{limite} € × 98,25 % + {exces} € über 4 Höchstbeträgen (ohne Abschlag)",
+            "nl" => "{limite} € × 98,25% + {exces} € boven 4 plafonds (zonder aftrek)",
+            "it" => "{limite} € × 98,25% + {exces} € oltre 4 massimali (senza abbattimento)",
+            "es" => "{limite} € × 98,25 % + {exces} € por encima de 4 topes (sin reducción)",
+            _ => return None,
+        },
+        "CSG_ASSIETTE_PREV" => match lang {
+            "en" => " + {prev} € of employer provident contributions (no allowance)",
+            "de" => " + {prev} € Arbeitgeberbeiträge zur Vorsorge (ohne Abschlag)",
+            "nl" => " + {prev} € werkgeversbijdragen voorzorg (zonder aftrek)",
+            "it" => " + {prev} € di contributi previdenziali del datore (senza abbattimento)",
+            "es" => " + {prev} € de previsión a cargo del empleador (sin reducción)",
+            _ => return None,
+        },
+        "CSG_ASSIETTE_HS" => match lang {
+            "en" => " − {hs} € × 98.25% of overtime/additional hours (separate line)",
+            "de" => " − {hs} € × 98,25 % Über-/Mehrstunden (eigene Zeile)",
+            "nl" => " − {hs} € × 98,25% over-/meeruren (aparte regel)",
+            "it" => " − {hs} € × 98,25% di ore straordinarie/supplementari (riga a parte)",
+            "es" => " − {hs} € × 98,25 % de horas extraordinarias/complementarias (línea aparte)",
+            _ => return None,
+        },
+        "CSG_ASSIETTE_NOTE" => match lang {
+            "en" => "\n\nBase for the month: {detail} = {assiette} € (CSS art. L136-1-1).",
+            "de" => "\n\nBemessungsgrundlage des Monats: {detail} = {assiette} € (CSS Art. L136-1-1).",
+            "nl" => "\n\nGrondslag van de maand: {detail} = {assiette} € (CSS art. L136-1-1).",
+            "it" => "\n\nBase del mese: {detail} = {assiette} € (CSS art. L136-1-1).",
+            "es" => "\n\nBase del mes: {detail} = {assiette} € (CSS art. L136-1-1).",
+            _ => return None,
+        },
+        "CSG_CRDS_HS" => match lang {
+            "en" => "Pay for overtime and additional hours is exempt from income tax (CGI art. 81 \
+                quater). In return, the CSG and CRDS levied on it are not deductible: {csg} % CSG and \
+                {crds} % CRDS, i.e. {taux} %, on 98.25% of that pay (CGI art. 154 quinquies). They \
+                stay in taxable net pay.",
+            "de" => "Die Vergütung von Über- und Mehrstunden ist von der Einkommensteuer befreit (CGI \
+                Art. 81 quater). Im Gegenzug sind die darauf erhobene CSG und CRDS nicht abziehbar: \
+                {csg} % CSG und {crds} % CRDS, also {taux} %, auf 98,25 % dieser Vergütung (CGI Art. \
+                154 quinquies). Sie bleiben im steuerpflichtigen Netto.",
+            "nl" => "Het loon voor overuren en meeruren is vrijgesteld van inkomstenbelasting (CGI \
+                art. 81 quater). In ruil daarvoor zijn de CSG en CRDS erop niet aftrekbaar: {csg} % \
+                CSG en {crds} % CRDS, samen {taux} %, op 98,25% van dat loon (CGI art. 154 \
+                quinquies). Ze blijven in het belastbaar netto.",
+            "it" => "La retribuzione delle ore straordinarie e supplementari è esente dall'imposta sul \
+                reddito (CGI art. 81 quater). In cambio, la CSG e la CRDS che la colpiscono non sono \
+                deducibili: {csg} % di CSG e {crds} % di CRDS, cioè {taux} %, sul 98,25% di tale \
+                retribuzione (CGI art. 154 quinquies). Restano nel netto imponibile.",
+            "es" => "La remuneración de las horas extraordinarias y complementarias está exenta del \
+                impuesto sobre la renta (CGI art. 81 quater). A cambio, la CSG y la CRDS que la gravan \
+                no son deducibles: {csg} % de CSG y {crds} % de CRDS, es decir {taux} %, sobre el \
+                98,25 % de esa remuneración (CGI art. 154 quinquies). Permanecen en el neto imponible.",
             _ => return None,
         },
         "REDUCTION_FILLON_ABSENCE" => match lang {

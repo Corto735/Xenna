@@ -29,7 +29,7 @@ pub fn ss_maladie(brut: Decimal, ctx: &ContextPaie) -> LigneCotisation {
 /// PMSS proratisé selon la quotité de travail (ETP), + note explicative (vide à temps plein).
 /// PMSS_proraté = PMSS × ETP/100 (CSS art. L242-1 ; durée contractuelle / durée légale).
 /// Même ratio que le SMIC proratisé du Fillon (§670 BOSS).
-fn pmss_proratise(ctx: &ContextPaie, etp_pct: f64) -> (Decimal, String) {
+pub fn pmss_proratise(ctx: &ContextPaie, etp_pct: f64) -> (Decimal, String) {
     let ratio: Decimal = format!("{:.6}", (etp_pct / 100.0).clamp(0.0, 2.0))
         .parse()
         .unwrap_or(dec!(1));
@@ -163,8 +163,13 @@ pub fn famille_prive(brut: Decimal, etp_pct: f64, ctx: &ContextPaie) -> LigneCot
     appliquer_taux_reduit(famille(brut, ctx), "FAMILLE", "CSS art. L241-6-1", etp_pct, ctx)
 }
 
-pub fn accident_travail(brut: Decimal, ctx: &ContextPaie) -> LigneCotisation {
-    let tp = ctx.taux_pat("AT_MP");
+pub fn accident_travail(brut: Decimal, taux_saisi: Option<Decimal>, ctx: &ContextPaie) -> LigneCotisation {
+    let tp = taux_saisi.unwrap_or_else(|| ctx.taux_pat("AT_MP"));
+    let note = if taux_saisi.is_some() {
+        ctx.expl("AT_MP_SAISI", " Taux saisi dans les paramètres : celui que la Carsat a notifié à l'établissement.")
+    } else {
+        String::new()
+    };
     LigneCotisation {
         code:        "AT_MP".into(),
         libelle:     ctx.libelle("AT_MP", "Accidents du travail / Maladies professionnelles"),
@@ -178,20 +183,76 @@ pub fn accident_travail(brut: Decimal, ctx: &ContextPaie) -> LigneCotisation {
             (secteur d'activité, sinistralité passée). Entièrement à la charge de \
             l'employeur : principe de responsabilité patronale instauré par la loi du \
             9 avril 1898, première loi sociale reconnaissant la responsabilité de \
-            l'employeur sans faute prouvée."),
+            l'employeur sans faute prouvée.") + &note,
         loi_ref: Some(ctx.loi_ref("Loi du 9/04/1898 — CSS art. L241-5")),
     }
 }
 
-/// Retourne 3 lignes : CSG déductible, CSG non déductible, CRDS
-pub fn csg_contributions(brut: Decimal, ctx: &ContextPaie) -> Vec<LigneCotisation> {
-    let assiette = (brut * ABATTEMENT_CSG).round_dp(2);
+/// CSG déductible, CSG non déductible, CRDS, et la CSG/CRDS des heures supp.
+///
+/// Assiette (CSS art. L136-1-1) : le brut, abattu de 1,75 % pour frais
+/// professionnels dans la limite de 4 plafonds (au-delà, sans abattement),
+/// plus les contributions patronales de prévoyance complémentaire, sans
+/// abattement. `plafond` est le plafond mensuel du salarié (celui des tranches).
+///
+/// Heures supp./compl. exonérées d'impôt (`hs_exoneree`, depuis 2019) : leur
+/// CSG/CRDS est entièrement non déductible (CGI art. 154 quinquies), d'où une
+/// ligne à part au taux cumulé, sur 98,25 % de leur rémunération ; elles
+/// sortent de l'assiette des trois lignes ordinaires.
+pub fn csg_contributions(
+    brut: Decimal,
+    hs_exoneree: Decimal,
+    prevoyance_pat: Decimal,
+    plafond: Decimal,
+    ctx: &ContextPaie,
+) -> Vec<LigneCotisation> {
+    let num = |d: Decimal| nombre_txt(d, Some(2), &ctx.lang);
+    let limite = (plafond * dec!(4)).round_dp(2);
+    let au_dela = limite > Decimal::ZERO && brut > limite;
+    let assiette_brut = if au_dela {
+        limite * ABATTEMENT_CSG + (brut - limite)
+    } else {
+        brut * ABATTEMENT_CSG
+    };
+    let prevoyance_pat = prevoyance_pat.max(Decimal::ZERO);
+    let hs = hs_exoneree.max(Decimal::ZERO).min(brut.max(Decimal::ZERO));
+    let assiette_hs = (hs * ABATTEMENT_CSG).round_dp(2);
+    let assiette_totale = (assiette_brut + prevoyance_pat).round_dp(2);
+    let assiette = (assiette_totale - assiette_hs).max(Decimal::ZERO);
 
     let ts_ded     = ctx.taux_sal("CSG_DEDUCTIBLE");
     let ts_non_ded = ctx.taux_sal("CSG_NON_DEDUCTIBLE");
     let ts_crds    = ctx.taux_sal("CRDS");
 
-    vec![
+    // Composition de l'assiette, dite seulement quand elle n'est pas le simple
+    // brut × 98,25 %.
+    let note = if au_dela || prevoyance_pat > Decimal::ZERO || hs > Decimal::ZERO {
+        let mut detail = if au_dela {
+            ctx.expl("CSG_ASSIETTE_4PASS",
+                "{limite} € × 98,25 % + {exces} € au-delà de 4 plafonds (sans abattement)")
+                .replace("{limite}", &num(limite))
+                .replace("{exces}", &num(brut - limite))
+        } else {
+            ctx.expl("CSG_ASSIETTE_BRUT", "{brut} € × 98,25 %").replace("{brut}", &num(brut))
+        };
+        if prevoyance_pat > Decimal::ZERO {
+            detail += &ctx.expl("CSG_ASSIETTE_PREV",
+                " + {prev} € de prévoyance patronale (sans abattement)")
+                .replace("{prev}", &num(prevoyance_pat));
+        }
+        if hs > Decimal::ZERO {
+            detail += &ctx.expl("CSG_ASSIETTE_HS",
+                " − {hs} € × 98,25 % d'heures supp./compl. (ligne à part)")
+                .replace("{hs}", &num(hs));
+        }
+        ctx.expl("CSG_ASSIETTE_NOTE", "\n\nAssiette du mois : {detail} = {assiette} € (CSS art. L136-1-1).")
+            .replace("{detail}", &detail)
+            .replace("{assiette}", &num(assiette))
+    } else {
+        String::new()
+    };
+
+    let mut lignes = vec![
         LigneCotisation {
             code:        "CSG_DEDUCTIBLE".into(),
             libelle:     ctx.libelle("CSG_DEDUCTIBLE", "CSG déductible"),
@@ -205,7 +266,7 @@ pub fn csg_contributions(brut: Decimal, ctx: &ContextPaie) -> Vec<LigneCotisatio
                 par Michel Rocard pour diversifier le financement de la Sécurité Sociale \
                 au-delà du travail salarié (revenus du capital inclus). La part déductible \
                 est soustraite du revenu imposable à l'IR. \
-                L'assiette est 98,25% du brut (abattement de 1,75% pour frais professionnels)."),
+                L'assiette est 98,25% du brut (abattement de 1,75% pour frais professionnels).") + &note,
             loi_ref: Some(ctx.loi_ref("Loi n°90-1168 du 29/12/1990 — créée par Michel Rocard")),
         },
         LigneCotisation {
@@ -237,7 +298,33 @@ pub fn csg_contributions(brut: Decimal, ctx: &ContextPaie) -> Vec<LigneCotisatio
                 Non déductible de l'IR."),
             loi_ref: Some(ctx.loi_ref("Ordonnance n°96-50 du 24/01/1996 (plan Juppé)")),
         },
-    ]
+    ];
+
+    if assiette_hs > Decimal::ZERO {
+        let taux = ts_ded + ts_non_ded + ts_crds;
+        let pct = |d: Decimal| nombre_txt((d * dec!(100)).normalize(), None, &ctx.lang);
+        lignes.push(LigneCotisation {
+            code:        "CSG_CRDS_HS".into(),
+            libelle:     ctx.libelle("CSG_CRDS_HS", "CSG/CRDS sur heures supp./compl. (non déductible)"),
+            base:        assiette_hs,
+            taux_sal:    taux,
+            montant_sal: (assiette_hs * taux).round_dp(2),
+            taux_pat:    Decimal::ZERO,
+            montant_pat: Decimal::ZERO,
+            categorie:   "CSG/CRDS".into(),
+            explication: ctx.expl("CSG_CRDS_HS", "La rémunération des heures supplémentaires et \
+                complémentaires est exonérée d'impôt sur le revenu (CGI art. 81 quater). En \
+                contrepartie, la CSG et la CRDS qui la frappent ne sont pas déductibles : {csg} % de \
+                CSG et {crds} % de CRDS, soit {taux} %, sur 98,25 % de cette rémunération (CGI \
+                art. 154 quinquies). Elles restent dans le net imposable.")
+                .replace("{csg}", &pct(ts_ded + ts_non_ded))
+                .replace("{crds}", &pct(ts_crds))
+                .replace("{taux}", &pct(taux)),
+            loi_ref: Some(ctx.loi_ref("CGI art. 81 quater et 154 quinquies — CSS art. L136-1-1")),
+        });
+    }
+
+    lignes
 }
 
 pub fn chomage(brut: Decimal, etp_pct: f64, ctx: &ContextPaie) -> LigneCotisation {
@@ -306,8 +393,8 @@ pub fn ags(brut: Decimal, etp_pct: f64, ctx: &ContextPaie) -> Option<LigneCotisa
 ///     C = (Tmax / 0,6) × (seuil × SMIC / brut − 1)   ∈ [0 ; Tmax]
 ///
 /// Retourne Decimal::ZERO si le brut dépasse le seuil (aucune réduction applicable).
-pub fn fillon_coeff(smic: Decimal, brut: Decimal, ctx: &ContextPaie) -> Decimal {
-    let tmax  = match ctx.fillon_coeff_max  { Some(v) => v, None => return Decimal::ZERO };
+pub fn fillon_coeff(smic: Decimal, brut: Decimal, tmax: Option<Decimal>, ctx: &ContextPaie) -> Decimal {
+    let tmax  = match tmax { Some(v) => v, None => return Decimal::ZERO };
     let seuil = ctx.fillon_seuil_smic.unwrap_or(dec!(1.6));
 
     if brut <= Decimal::ZERO || smic <= Decimal::ZERO {
@@ -352,6 +439,24 @@ pub fn fillon_coeff(smic: Decimal, brut: Decimal, ctx: &ContextPaie) -> Decimal 
     }
 }
 
+/// Coefficient maximal de la réduction générale pour l'effectif de l'entreprise.
+///
+/// Le coefficient est la somme des taux patronaux couverts, FNAL compris
+/// (CSS art. D241-7) : 0,10 % sous le seuil d'effectif, 0,50 % au-delà (CCH
+/// art. L813-5, anciennement CSS art. L834-1). `allegement_param` porte le coefficient sous le seuil ; le
+/// seuil (20 puis 50 salariés depuis 2020) et la majoration sont en base
+/// (migration 0156). Rend aussi le seuil quand la majoration s'applique.
+pub fn fillon_tmax(effectif: Option<&str>, ctx: &ContextPaie) -> (Option<Decimal>, Option<(u32, Decimal)>) {
+    let Some(base) = ctx.fillon_coeff_max else { return (None, None) };
+    let seuil = ctx.plafond("FNAL_SEUIL_EFFECTIF")
+        .and_then(|v| v.trunc().to_string().parse::<u32>().ok());
+    match (seuil, ctx.plafond("FILLON_MAJORATION_FNAL")) {
+        (Some(seuil), Some(maj)) if super::effectif::au_moins(effectif, seuil) =>
+            (Some(base + maj), Some((seuil, maj))),
+        _ => (Some(base), None),
+    }
+}
+
 /// Nombre écrit dans un texte d'explication, à la manière de la langue affichée :
 /// « 1 867,10 » (espace insécable) en français, « 1,867.10 » en anglais, « 1.867,10 » ailleurs.
 /// `dp` : décimales fixes (montants en euros) ; sinon les zéros inutiles sont ôtés.
@@ -386,7 +491,14 @@ fn nombre_txt(d: Decimal, dp: Option<u32>, lang: &str) -> String {
 /// Réduction générale des cotisations patronales (loi Fillon, CSS art. L241-13).
 /// Retourne None si le salaire dépasse le seuil ou si les paramètres Fillon
 /// ne sont pas en base pour cette date.
-pub fn reduction_fillon(brut: Decimal, etp_pct: f64, absence_ratio: Decimal, ctx: &ContextPaie) -> Option<LigneCotisation> {
+pub fn reduction_fillon(
+    brut: Decimal,
+    etp_pct: f64,
+    absence_ratio: Decimal,
+    heures_sup: Decimal,
+    effectif: Option<&str>,
+    ctx: &ContextPaie,
+) -> Option<LigneCotisation> {
     // §670 BOSS (CSS art. L241-13) : le SMIC est proratisé selon la durée contractuelle.
     // SMIC_proraté = SMIC_mensuel × (ETP / 100)
     // On utilise le SMIC de référence Fillon (gelé au 1er janvier), pas le SMIC
@@ -398,14 +510,23 @@ pub fn reduction_fillon(brut: Decimal, etp_pct: f64, absence_ratio: Decimal, ctx
     // des revenus d'activité dus / dus si présent tout le mois. `absence_ratio` (borné
     // [0;1], calculé en amont : (base − retenue + maintien)/base) porte cette correction ;
     // maintien intégral → ratio = 1 (SMIC plein), absence non rémunérée → SMIC réduit.
-    let smic = (ctx.smic_mensuel_fillon * ratio * absence_ratio).round_dp(2);
+    let smic_base = (ctx.smic_mensuel_fillon * ratio * absence_ratio).round_dp(2);
+    // Heures supplémentaires et complémentaires (CSS art. D241-7) : le SMIC est
+    // calculé sur la durée légale AUGMENTÉE des heures supp./compl. rémunérées,
+    // sans leurs majorations. Sinon le brut contient ces heures et le SMIC non :
+    // la réduction serait sous-estimée. SMIC horaire = SMIC mensuel × 12 / 1 820,
+    // celui de la réduction générale (gelé au 1er janvier en 2026).
+    let heures_sup = heures_sup.max(Decimal::ZERO);
+    let smic_horaire = (ctx.smic_mensuel_fillon * dec!(12) / dec!(1820)).round_dp(2);
+    let smic = (smic_base + heures_sup * smic_horaire).round_dp(2);
 
-    let coeff = fillon_coeff(smic, brut, ctx);
+    let (tmax_effectif, majoration) = fillon_tmax(effectif, ctx);
+    let coeff = fillon_coeff(smic, brut, tmax_effectif, ctx);
     if coeff == Decimal::ZERO {
         return None;
     }
 
-    let tmax      = ctx.fillon_coeff_max.unwrap_or(coeff);
+    let tmax      = tmax_effectif.unwrap_or(coeff);
     let seuil     = ctx.fillon_seuil_smic.unwrap_or(dec!(1.6));
     let tmin      = ctx.fillon_tmin.unwrap_or(Decimal::ZERO);
     let tdelta    = tmax - tmin;
@@ -419,7 +540,7 @@ pub fn reduction_fillon(brut: Decimal, etp_pct: f64, absence_ratio: Decimal, ctx
     let etp_info = if (etp_pct - 100.0).abs() > 0.1 {
         ctx.expl("REDUCTION_FILLON_ETP", "\n⚠ Temps partiel {etp} % — SMIC proratisé : {smic} € (§670 BOSS)")
             .replace("{etp}", &format!("{:.0}", etp_pct))
-            .replace("{smic}", &eur(smic))
+            .replace("{smic}", &eur(smic_base))
     } else {
         String::new()
     };
@@ -429,9 +550,28 @@ pub fn reduction_fillon(brut: Decimal, etp_pct: f64, absence_ratio: Decimal, ctx
         ctx.expl("REDUCTION_FILLON_ABSENCE",
             "\n⚠ Absence : SMIC corrigé au prorata de la rémunération (× {ratio}) → {smic} € (CSS art. D241-7 IV)")
             .replace("{ratio}", &num(absence_ratio.round_dp(4)))
-            .replace("{smic}", &eur(smic))
+            .replace("{smic}", &eur(smic_base))
     } else {
         String::new()
+    };
+    // Heures supp./compl. et effectif : notes accolées à la correction d'absence
+    // (même placeholder {abs_info} dans toutes les langues). Pas le mot
+    // « retenu » : dsn.js relit le SMIC de référence sur ce mot.
+    let abs_info = if heures_sup > Decimal::ZERO {
+        abs_info + &ctx.expl("REDUCTION_FILLON_HS",
+            "\n⚠ Heures supp./compl. : SMIC augmenté de {heures} h × {smic_h} € → {smic} € (CSS art. D241-7)")
+            .replace("{heures}", &num(heures_sup.round_dp(2)))
+            .replace("{smic_h}", &eur(smic_horaire))
+            .replace("{smic}", &eur(smic))
+    } else {
+        abs_info
+    };
+    let abs_info = match majoration {
+        Some((seuil, maj)) => abs_info + &ctx.expl("REDUCTION_FILLON_EFFECTIF",
+            "\n⚠ Entreprise d'au moins {seuil} salariés : FNAL au taux plein, coefficient maximal majoré de {maj} (CSS art. D241-7 ; CCH art. L813-5)")
+            .replace("{seuil}", &seuil.to_string())
+            .replace("{maj}", &num(maj)),
+        None => abs_info,
     };
 
     // Précision réglementaire : le SMIC retenu pour la réduction générale est celui
@@ -639,6 +779,86 @@ pub fn retraite_complementaire(brut: Decimal, statut: &Statut, etp_pct: f64, ctx
                 financier du régime AGIRC-ARRCO. Créée lors de la fusion 2019."),
             loi_ref: Some(ctx.loi_ref("ANI 17/11/2017")),
         });
+    }
+
+    // CEG tranche 2 : même contribution que la CEG T1, sur la fraction entre 1
+    // et 8 plafonds. En base depuis 2019 (fusion AGIRC-ARRCO) ; avant, aucune
+    // ligne : AGFF et GMP ne sont pas modélisées.
+    let ceg_t2_ts = ctx.taux_sal("AGIRC_ARRCO_CEG_T2");
+    let ceg_t2_tp = ctx.taux_pat("AGIRC_ARRCO_CEG_T2");
+    if t2_base > Decimal::ZERO && ceg_t2_ts + ceg_t2_tp > Decimal::ZERO {
+        lignes.push(LigneCotisation {
+            code:        "AGIRC_ARRCO_CEG_T2".into(),
+            libelle:     ctx.libelle("AGIRC_ARRCO_CEG_T2", "Contribution d'Équilibre Général T2"),
+            base:        t2_base,
+            taux_sal:    ceg_t2_ts,
+            montant_sal: (t2_base * ceg_t2_ts).round_dp(2),
+            taux_pat:    ceg_t2_tp,
+            montant_pat: (t2_base * ceg_t2_tp).round_dp(2),
+            categorie:   "Retraite complémentaire".into(),
+            explication: ctx.expl("AGIRC_ARRCO_CEG_T2", "Contribution d'équilibre général sur la tranche 2 \
+                (fraction du salaire entre 1 et 8 PMSS). Comme la CEG T1, elle n'ouvre aucun point : elle \
+                remplace depuis 2019 les anciennes cotisations AGFF et GMP, et finance les départs avant \
+                67 ans et les droits acquis au titre de la GMP."),
+            loi_ref: Some(ctx.loi_ref("ANI 17/11/2017")),
+        });
+    }
+
+    // CET : due seulement si le salaire dépasse le plafond, sur les tranches 1
+    // et 2. Une ligne par tranche, comme sur un bulletin réel (« CEG et CET
+    // T1 », « CEG et CET T2 » du modèle de bulletin). Un mois isolé la juge sur
+    // le salaire du mois ; l'Agirc-Arrco la régularise sur l'année.
+    let cet_ts = ctx.taux_sal("AGIRC_ARRCO_CET");
+    let cet_tp = ctx.taux_pat("AGIRC_ARRCO_CET");
+    if brut > pmss && cet_ts + cet_tp > Decimal::ZERO {
+        for (code, fr, base) in [
+            ("AGIRC_ARRCO_CET_T1", "Contribution d'Équilibre Technique T1", t1_base),
+            ("AGIRC_ARRCO_CET_T2", "Contribution d'Équilibre Technique T2", t2_base),
+        ] {
+            if base <= Decimal::ZERO {
+                continue;
+            }
+            lignes.push(LigneCotisation {
+                code:        code.into(),
+                libelle:     ctx.libelle(code, fr),
+                base,
+                taux_sal:    cet_ts,
+                montant_sal: (base * cet_ts).round_dp(2),
+                taux_pat:    cet_tp,
+                montant_pat: (base * cet_tp).round_dp(2),
+                categorie:   "Retraite complémentaire".into(),
+                explication: ctx.expl("AGIRC_ARRCO_CET", "Contribution d'équilibre technique, créée en 2019 : \
+                    due seulement quand le salaire dépasse le plafond de la Sécurité sociale, elle porte alors \
+                    sur les tranches 1 et 2 (jusqu'à 8 PMSS). Elle n'ouvre aucun point. Le simulateur la juge \
+                    sur le salaire du mois ; l'Agirc-Arrco la régularise sur l'année.{etp_info}")
+                    .replace("{etp_info}", &note),
+                loi_ref: Some(ctx.loi_ref("ANI 17/11/2017")),
+            });
+        }
+    }
+
+    // APEC : cadres seulement, sur le salaire dans la limite de 4 plafonds.
+    // Recouvrée par les caisses Agirc-Arrco avec la retraite complémentaire.
+    if matches!(statut, Statut::Cadre) {
+        let (ts, tp) = (ctx.taux_sal("APEC"), ctx.taux_pat("APEC"));
+        let base = brut.min(pmss * dec!(4));
+        if base > Decimal::ZERO && ts + tp > Decimal::ZERO {
+            lignes.push(LigneCotisation {
+                code:        "APEC".into(),
+                libelle:     ctx.libelle("APEC", "Cotisation APEC (cadres)"),
+                base,
+                taux_sal:    ts,
+                montant_sal: (base * ts).round_dp(2),
+                taux_pat:    tp,
+                montant_pat: (base * tp).round_dp(2),
+                categorie:   "Retraite complémentaire".into(),
+                explication: ctx.expl("APEC", "Cotisation à l'Association pour l'emploi des cadres (APEC), \
+                    due pour les cadres sur le salaire dans la limite de 4 PMSS. Elle finance \
+                    l'accompagnement des cadres et des jeunes diplômés dans leur parcours professionnel. \
+                    Elle est recouvrée avec la retraite complémentaire."),
+                loi_ref: Some(ctx.loi_ref("Accord national interprofessionnel du 12/07/2011 (APEC)")),
+            });
+        }
     }
 
     // Prévoyance cadre minimale (art. 7 CCN 1947)

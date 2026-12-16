@@ -1,0 +1,442 @@
+//! Règles France corrigées en décembre 2026 (dossier_regles_france.md, E1 à E6
+//! et E8) — chaque cas est inventé et recalculé à la main sur les textes.
+//!
+//! Taux 2026 : ceux du golden France (bulletin réel 09/2026). SMIC de la
+//! réduction générale 2026 : 1 823,03 € (gelé au 01/01, décret n° 2026-509),
+//! soit 1 823,03 × 12 / 1 820 = 12,02 € de l'heure. PMSS 2026 : 4 005 €.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use chrono::NaiveDate;
+use rust_decimal::Decimal;
+use sqlx::SqlitePool;
+
+use xenna_paie_lib::calculs::{generer_annee, generer_bulletin};
+use xenna_paie_lib::db::{init_db, ContextPaie};
+use xenna_paie_lib::models::{Bulletin, Pays, Salarie, Statut};
+
+static COMPTEUR: AtomicU64 = AtomicU64::new(0);
+
+async fn base_test() -> (SqlitePool, PathBuf) {
+    let n = COMPTEUR.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("xenna_regles_fr_{}_{}.db", std::process::id(), n));
+    nettoyer(&path);
+    let pool = init_db(&path).await.expect("les migrations doivent passer");
+    (pool, path)
+}
+
+fn nettoyer(path: &PathBuf) {
+    for suffixe in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{}", path.display(), suffixe));
+    }
+}
+
+fn date(s: &str) -> NaiveDate {
+    NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+}
+
+fn d(s: &str) -> Decimal {
+    s.parse().unwrap()
+}
+
+fn salarie(brut: &str, statut: Statut, effectif: &str) -> Salarie {
+    Salarie {
+        nom: "Règles".into(),
+        prenom: "France".into(),
+        salaire_brut: d(brut),
+        statut,
+        alsace_moselle: false,
+        pays: Pays::France,
+        canton: None, tarif_is: None, assujetti_is: false, regione: None,
+        contratto_termine: false, province: None, steuerklasse: None,
+        kinderlos: None, land: None, kirchenmitglied: None, region_be: None,
+        etp: 100.0,
+        entreprise_adaptee: false,
+        esat: false,
+        convention_idcc: None,
+        indemnites_repas: None,
+        avantages_nature: Vec::new(),
+        tranche_age_ea: None,
+        heures_supp_25: 0.0, heures_supp_50: 0.0,
+        heures_comp_10: 0.0, heures_comp_25: 0.0,
+        heures_struct_25: 0.0, heures_struct_50: 0.0,
+        salaire_base: None,
+        effectif: Some(effectif.into()),
+        anciennete: None,
+        taux_pas: None,
+        pas_zone: None,
+        contrat_court: false,
+        ccn_branche: None, ccn_categorie: None, ccn_coefficient: None,
+        us_state: None,
+        inde_regime: None,
+        emirati_national: None,
+        taux_at: None, taux_vm: None,
+    }
+}
+
+/// Ligne attendue : (code, base, taux sal., montant sal., taux pat., montant pat.).
+type Attendu = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str);
+
+/// Toutes les lignes, au centime, et le même ensemble de codes des deux côtés.
+fn verifier_lignes(b: &Bulletin, attendues: &[Attendu], contexte: &str) {
+    let mut erreurs = Vec::new();
+    for (code, base, ts, ms, tp, mp) in attendues {
+        let Some(l) = b.cotisations.iter().find(|l| l.code == *code) else {
+            erreurs.push(format!("{code} : attendue, absente du bulletin"));
+            continue;
+        };
+        for (nom, obtenu, attendu, tol) in [
+            ("base", l.base, d(base), d("0.01")),
+            ("taux sal.", l.taux_sal, d(ts), d("0.000001")),
+            ("montant sal.", l.montant_sal, d(ms), d("0.01")),
+            ("taux pat.", l.taux_pat, d(tp), d("0.000001")),
+            ("montant pat.", l.montant_pat, d(mp), d("0.01")),
+        ] {
+            if (obtenu - attendu).abs() > tol {
+                erreurs.push(format!("{code} : {nom} = {obtenu}, attendu {attendu}"));
+            }
+        }
+    }
+    for l in &b.cotisations {
+        if !attendues.iter().any(|(code, ..)| *code == l.code) {
+            erreurs.push(format!(
+                "{} : ligne inattendue (base {}, sal. {} = {}, pat. {} = {})",
+                l.code, l.base, l.taux_sal, l.montant_sal, l.taux_pat, l.montant_pat
+            ));
+        }
+    }
+    assert!(erreurs.is_empty(), "[{contexte}]\n  {}", erreurs.join("\n  "));
+}
+
+fn ligne<'a>(b: &'a Bulletin, code: &str) -> &'a xenna_paie_lib::models::LigneCotisation {
+    b.cotisations.iter().find(|l| l.code == code)
+        .unwrap_or_else(|| panic!("ligne {code} absente"))
+}
+
+/// E1, E2, E8 — non-cadre à 2 100 €, 10 heures supplémentaires à 25 %, 03/2026,
+/// 10 salariés.
+///
+/// Taux horaire 2 100 / 151,67 = 13,8458 ; heures 10 × 13,8458 × 1,25 = 173,07 ;
+/// brut 2 273,07.
+///
+/// Réduction générale (CSS art. D241-7) : SMIC 1 823,03 + 10 h × 12,02 =
+/// 1 943,23 ; (3 × 1 943,23 / 2 273,07 − 1) / 2 = 0,782 454… ; puissance 1,75
+/// = 0,650 943… ; 0,02 + 0,3781 × 0,650 943 = 0,2661 → 2 273,07 × 0,2661 =
+/// 604,86. Sans les heures au SMIC, le coefficient tombait à 0,2241.
+///
+/// CSG/CRDS : assiette totale 2 273,07 × 98,25 % = 2 233,29 ; heures 173,07 ×
+/// 98,25 % = 170,04 → lignes ordinaires sur 2 063,25, ligne des heures à 9,70 %
+/// (6,80 + 2,40 + 0,50) sur 170,04 = 16,49.
+///
+/// Exonération d'impôt (CGI art. 81 quater) : cotisations déductibles du mois
+/// 156,84 + 9,09 + 71,60 + 19,55 = 257,08 ; leur part sur les heures 173,07 ×
+/// 257,08 / 2 273,07 = 19,57, effacée par la réduction salariale de 19,57
+/// (173,07 × 11,31 %) → exonération 173,07.
+#[tokio::test]
+async fn heures_sup_smic_majore_et_csg_non_deductible() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let mut s = salarie("2100", Statut::NonCadre, "10");
+    s.heures_supp_25 = 10.0;
+    let b = generer_bulletin(s, &ctx, None);
+
+    verifier_lignes(&b, &[
+        // code                   base       t. sal    m. sal    t. pat     m. pat
+        ("SS_MALADIE",           "2273.07", "0",      "0",      "0.13",    "295.50"),
+        ("SS_VIEILLESSE_PLAF",   "2273.07", "0.069",  "156.84", "0.0855",  "194.35"),
+        ("SS_VIEILLESSE_DEPLAF", "2273.07", "0.004",  "9.09",   "0.0211",  "47.96"),
+        ("FAMILLE",              "2273.07", "0",      "0",      "0.0525",  "119.34"),
+        ("AT_MP",                "2273.07", "0",      "0",      "0.0235",  "53.42"),
+        ("CHOMAGE",              "2273.07", "0",      "0",      "0.04",    "90.92"),
+        ("AGS",                  "2273.07", "0",      "0",      "0.0025",  "5.68"),
+        ("AGIRC_ARRCO_T1",       "2273.07", "0.0315", "71.60",  "0.0472",  "107.29"),
+        ("AGIRC_ARRCO_CEG_T1",   "2273.07", "0.0086", "19.55",  "0.0129",  "29.32"),
+        ("CSG_DEDUCTIBLE",       "2063.25", "0.068",  "140.30", "0",       "0"),
+        ("CSG_NON_DEDUCTIBLE",   "2063.25", "0.024",  "49.52",  "0",       "0"),
+        ("CRDS",                 "2063.25", "0.005",  "10.32",  "0",       "0"),
+        ("CSG_CRDS_HS",          "170.04",  "0.097",  "16.49",  "0",       "0"),
+        ("REDUCTION_FILLON",     "2273.07", "0",      "0",      "-0.2661", "-604.86"),
+        ("REDUC_SAL_HS",         "173.07",  "0.1131", "-19.57", "0",       "0"),
+        ("DFP_HS",               "173.07",  "0",      "0",      "0",       "-15.00"),
+        // Contributions patronales, 10 salariés hors Alsace-Moselle.
+        ("FNAL",                 "2273.07", "0",      "0",      "0.0010",  "2.27"),
+        ("CSA",                  "2273.07", "0",      "0",      "0.0030",  "6.82"),
+        ("DIALOGUE_SOCIAL",      "2273.07", "0",      "0",      "0.00016", "0.36"),
+        ("FORMATION_PROF",       "2273.07", "0",      "0",      "0.0055",  "12.50"),
+        ("TAXE_APPRENTISSAGE",   "2273.07", "0",      "0",      "0.0059",  "13.41"),
+        ("TAXE_APPRENTISSAGE_SOLDE", "2273.07", "0",  "0",      "0.0009",  "2.05"),
+    ], "heures sup. 03/2026");
+
+    assert_eq!(b.net_a_payer, d("1818.93"));
+    // 2 273,07 − 454,14 + 49,52 + 10,32 + 16,49 = 1 895,26, moins 173,07 exonérés.
+    assert_eq!(b.net_imposable, d("1722.19"));
+    assert_eq!(b.heures_sup.as_ref().unwrap().exo_fiscale, d("173.07"));
+
+    // La DSN relit le SMIC de la réduction générale (heures comprises) sur
+    // « retenu : … € ».
+    let expl = &ligne(&b, "REDUCTION_FILLON").explication;
+    assert!(expl.contains("retenu : 1 943,23 €") || expl.contains("retenu : 1\u{202f}943,23 €")
+        || expl.contains("retenu : 1\u{a0}943,23 €"), "SMIC retenu : {expl}");
+    nettoyer(&path);
+}
+
+/// Avant 2019, pas de régime d'exonération : pas de ligne CSG/CRDS des heures.
+/// Le SMIC de la réduction générale suit quand même les heures (D241-7).
+#[tokio::test]
+async fn heures_sup_avant_2019_sans_ligne_csg_heures() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2018-06-01")).await.unwrap();
+    let mut s = salarie("1800", Statut::NonCadre, "10");
+    s.heures_supp_25 = 8.0;
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    assert!(b.cotisations.iter().all(|l| l.code != "CSG_CRDS_HS"));
+
+    // Même brut sans heures : coefficient plus faible, faute de SMIC augmenté.
+    let mut sans = salarie("1800", Statut::NonCadre, "10");
+    sans.salaire_brut = b.brut;
+    let b_sans = generer_bulletin(sans, &ctx, None);
+    let avec = ligne(&b, "REDUCTION_FILLON").taux_pat.abs();
+    let sans = ligne(&b_sans, "REDUCTION_FILLON").taux_pat.abs();
+    assert!(avec > sans, "SMIC augmenté des heures : {avec} > {sans}");
+    nettoyer(&path);
+}
+
+/// E3 — cadre à 3 500 €, 03/2026. Prévoyance cadre 3 500 × 1,50 % = 52,50,
+/// réintégrée sans abattement : 3 500 × 98,25 % + 52,50 = 3 491,25.
+#[tokio::test]
+async fn csg_cadre_avec_prevoyance() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let b = generer_bulletin(salarie("3500", Statut::Cadre, "10"), &ctx, None);
+    for (code, montant) in [("CSG_DEDUCTIBLE", "237.40"), ("CSG_NON_DEDUCTIBLE", "83.79"), ("CRDS", "17.46")] {
+        let l = ligne(&b, code);
+        assert_eq!(l.base, d("3491.25"), "{code}");
+        assert_eq!(l.montant_sal, d(montant), "{code}");
+    }
+    assert_eq!(ligne(&b, "PREVOYANCE_CADRE_MIN").montant_pat, d("52.50"));
+    nettoyer(&path);
+}
+
+/// E4 — cadre à 18 000 €, 03/2026. Abattement limité à 4 PMSS (16 020) :
+/// 16 020 × 98,25 % + 1 980 + prévoyance (4 005 × 1,50 % = 60,08) = 17 779,73.
+#[tokio::test]
+async fn csg_abattement_limite_a_4_plafonds() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let b = generer_bulletin(salarie("18000", Statut::Cadre, "10"), &ctx, None);
+    for (code, montant) in [("CSG_DEDUCTIBLE", "1209.02"), ("CSG_NON_DEDUCTIBLE", "426.71"), ("CRDS", "88.90")] {
+        let l = ligne(&b, code);
+        assert_eq!(l.base, d("17779.73"), "{code}");
+        assert_eq!(l.montant_sal, d(montant), "{code}");
+    }
+    nettoyer(&path);
+}
+
+/// E5 — non-cadre à 2 500 €, 03/2026. (3 × 1 823,03 / 2 500 − 1) / 2 =
+/// 0,593 818 ; puissance 1,75 = 0,401 … ; à 60 salariés Tdelta 0,3821 →
+/// 0,1735 (433,75 €) ; à 10 salariés Tdelta 0,3781 → 0,1719 (429,75 €).
+/// L'ancienne tranche « 20_249 » reste sous le seuil de 50.
+#[tokio::test]
+async fn reduction_generale_selon_effectif() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    for (effectif, coeff, montant) in [
+        ("60", "-0.1735", "-433.75"),
+        ("50", "-0.1735", "-433.75"),
+        ("49", "-0.1719", "-429.75"),
+        ("10", "-0.1719", "-429.75"),
+        ("20_249", "-0.1719", "-429.75"),
+        ("250p", "-0.1735", "-433.75"),
+    ] {
+        let b = generer_bulletin(salarie("2500", Statut::NonCadre, effectif), &ctx, None);
+        let l = ligne(&b, "REDUCTION_FILLON");
+        assert_eq!(l.taux_pat, d(coeff), "effectif {effectif}");
+        assert_eq!(l.montant_pat, d(montant), "effectif {effectif}");
+    }
+    nettoyer(&path);
+}
+
+/// Seuil daté : 20 salariés jusqu'en 2019, 50 depuis 2020 (loi PACTE).
+#[tokio::test]
+async fn seuil_fnal_date() {
+    let (pool, path) = base_test().await;
+    for (jour, majore) in [("2019-06-01", true), ("2021-06-01", false)] {
+        let ctx = ContextPaie::charger(&pool, date(jour)).await.unwrap();
+        let petit = generer_bulletin(salarie("2000", Statut::NonCadre, "10"), &ctx, None);
+        let trente = generer_bulletin(salarie("2000", Statut::NonCadre, "30"), &ctx, None);
+        let a = ligne(&petit, "REDUCTION_FILLON").taux_pat.abs();
+        let b = ligne(&trente, "REDUCTION_FILLON").taux_pat.abs();
+        assert_eq!(b > a, majore, "{jour} : 30 salariés {b}, 10 salariés {a}");
+    }
+    nettoyer(&path);
+}
+
+/// E6 — APEC et taxe d'apprentissage en base.
+#[tokio::test]
+async fn apec_et_taxe_apprentissage() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    assert_eq!(ctx.taux_sal("APEC"), d("0.00024"));
+    assert_eq!(ctx.taux_pat("APEC"), d("0.00036"));
+    assert_eq!(ctx.taux_pat("TAXE_APPRENTISSAGE"), d("0.0059"));
+    assert_eq!(ctx.taux_pat("TAXE_APPRENTISSAGE_SOLDE"), d("0.0009"));
+
+    let ctx = ContextPaie::charger(&pool, date("2017-03-01")).await.unwrap();
+    assert_eq!(ctx.taux_sal("APEC"), d("0.00024"));
+    nettoyer(&path);
+}
+
+/// FNAL de la fonction publique territoriale : lu sur l'effectif numérique.
+#[tokio::test]
+async fn fnal_fonction_publique_effectif() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    for (effectif, code) in [("60", "FPT_FNAL_50"), ("49", "FPT_FNAL"), ("20_249", "FPT_FNAL"), ("250p", "FPT_FNAL_50")] {
+        let mut s = salarie("2800", Statut::NonCadre, effectif);
+        s.pays = Pays::FonctionPublique;
+        let b = generer_bulletin(s, &ctx, None);
+        assert!(b.cotisations.iter().any(|l| l.code == code), "effectif {effectif} → {code}");
+    }
+    nettoyer(&path);
+}
+
+/// Retraite complémentaire complète — cadre à 5 000 €, 03/2026 (PMSS 4 005).
+/// Chiffr'Agirc-Arrco 2026 : T1 3,15 / 4,72 ; T2 8,64 / 12,95 (17 % × 127 %,
+/// 6,80 / 10,20 hors appel) ; CEG 0,86 / 1,29 (T1) et 1,08 / 1,62 (T2) ; CET
+/// 0,14 / 0,21 sur T1 + T2, le salaire dépassant le plafond. APEC 0,024 /
+/// 0,036 jusqu'à 4 PMSS. T1 = 4 005, T2 = 995.
+#[tokio::test]
+async fn retraite_complementaire_cadre_au_dessus_du_plafond() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let b = generer_bulletin(salarie("5000", Statut::Cadre, "10"), &ctx, None);
+    let attendues: [Attendu; 8] = [
+        // code                   base       t. sal     m. sal    t. pat     m. pat
+        ("AGIRC_ARRCO_T1",       "4005",    "0.0315",  "126.16", "0.0472",  "189.04"),
+        ("AGIRC_ARRCO_T2",       "995",     "0.0864",  "85.97",  "0.1295",  "128.85"),
+        ("AGIRC_ARRCO_CEG_T1",   "4005",    "0.0086",  "34.44",  "0.0129",  "51.66"),
+        ("AGIRC_ARRCO_CEG_T2",   "995",     "0.0108",  "10.75",  "0.0162",  "16.12"),
+        ("AGIRC_ARRCO_CET_T1",   "4005",    "0.0014",  "5.61",   "0.0021",  "8.41"),
+        ("AGIRC_ARRCO_CET_T2",   "995",     "0.0014",  "1.39",   "0.0021",  "2.09"),
+        ("APEC",                 "5000",    "0.00024", "1.20",   "0.00036", "1.80"),
+        ("PREVOYANCE_CADRE_MIN", "4005",    "0",       "0",      "0.015",   "60.08"),
+    ];
+    for (code, base, ts, ms, tp, mp) in attendues {
+        let l = ligne(&b, code);
+        assert_eq!((l.base, l.taux_sal, l.montant_sal, l.taux_pat, l.montant_pat),
+                   (d(base), d(ts), d(ms), d(tp), d(mp)), "{code}");
+    }
+    nettoyer(&path);
+}
+
+/// Non-cadre au-dessus du plafond : CEG T2 et CET, pas d'APEC. Au plafond
+/// exactement : ni tranche 2 ni CET.
+#[tokio::test]
+async fn retraite_complementaire_non_cadre() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let b = generer_bulletin(salarie("4500", Statut::NonCadre, "10"), &ctx, None);
+    // T2 = 495 : CEG 5,35 / 8,02 ; CET T2 0,69 / 1,04.
+    let l = ligne(&b, "AGIRC_ARRCO_CEG_T2");
+    assert_eq!((l.base, l.montant_sal, l.montant_pat), (d("495"), d("5.35"), d("8.02")));
+    let l = ligne(&b, "AGIRC_ARRCO_CET_T2");
+    assert_eq!((l.montant_sal, l.montant_pat), (d("0.69"), d("1.04")));
+    assert!(b.cotisations.iter().any(|l| l.code == "AGIRC_ARRCO_CET_T1"));
+    assert!(b.cotisations.iter().all(|l| l.code != "APEC"));
+
+    let b = generer_bulletin(salarie("4005", Statut::NonCadre, "10"), &ctx, None);
+    for code in ["AGIRC_ARRCO_T2", "AGIRC_ARRCO_CEG_T2", "AGIRC_ARRCO_CET_T1", "AGIRC_ARRCO_CET_T2"] {
+        assert!(b.cotisations.iter().all(|l| l.code != code), "{code} au plafond");
+    }
+    nettoyer(&path);
+}
+
+/// Avant la fusion de 2019 : ni CEG ni CET en base, donc aucune ligne (AGFF,
+/// GMP et ancienne CET AGIRC ne sont pas modélisées). L'APEC existait.
+#[tokio::test]
+async fn retraite_complementaire_avant_2019() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2018-06-01")).await.unwrap();
+    let b = generer_bulletin(salarie("6000", Statut::Cadre, "10"), &ctx, None);
+    for code in ["AGIRC_ARRCO_CEG_T2", "AGIRC_ARRCO_CET_T1", "AGIRC_ARRCO_CET_T2"] {
+        assert!(b.cotisations.iter().all(|l| l.code != code), "{code} en 2018");
+    }
+    assert!(b.cotisations.iter().any(|l| l.code == "APEC"));
+    nettoyer(&path);
+}
+
+/// Projection annuelle : l'effectif pèse sur la réduction générale, au mois
+/// comme dans la régularisation. 2 500 €, 2026, 60 salariés : janvier à
+/// 2 500 × 0,1735 = 433,75 € (voir reduction_generale_selon_effectif).
+#[tokio::test]
+async fn projection_annuelle_selon_effectif() {
+    let (pool, path) = base_test().await;
+    let grand = generer_annee(&pool, d("2500"), Statut::NonCadre, 2026, 100.0, Some("60".into()))
+        .await.unwrap();
+    let petit = generer_annee(&pool, d("2500"), Statut::NonCadre, 2026, 100.0, Some("10".into()))
+        .await.unwrap();
+    assert_eq!(grand.lignes[0].fillon_simple, d("433.75"));
+    assert_eq!(grand.lignes[0].fillon_regularise, d("433.75"));
+    assert_eq!(petit.lignes[0].fillon_regularise, d("429.75"));
+    assert!(grand.total_fillon > petit.total_fillon);
+    nettoyer(&path);
+}
+
+/// Lot B — cadre à 3 500 €, 03/2026, 60 salariés, AT 1,50 % et versement
+/// mobilité 2,95 % saisis. FNAL 0,50 % sur la totalité, formation 1 %, PEEC
+/// 0,45 %, forfait social 8 % sur la prévoyance (3 500 × 1,50 % = 52,50).
+#[tokio::test]
+async fn contributions_patronales_entreprise_de_60() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let mut s = salarie("3500", Statut::Cadre, "60");
+    s.taux_at = Some("0.0150".into());
+    s.taux_vm = Some("0.0295".into());
+    let b = generer_bulletin(s, &ctx, None);
+    for (code, base, taux, montant) in [
+        ("AT_MP",                    "3500",  "0.0150",  "52.50"),
+        ("FNAL_DEPLAFONNE",          "3500",  "0.0050",  "17.50"),
+        ("CSA",                      "3500",  "0.0030",  "10.50"),
+        ("DIALOGUE_SOCIAL",          "3500",  "0.00016", "0.56"),
+        ("FORMATION_PROF",           "3500",  "0.0100",  "35.00"),
+        ("TAXE_APPRENTISSAGE",       "3500",  "0.0059",  "20.65"),
+        ("TAXE_APPRENTISSAGE_SOLDE", "3500",  "0.0009",  "3.15"),
+        ("PEEC",                     "3500",  "0.0045",  "15.75"),
+        ("FORFAIT_SOCIAL_PREV",      "52.50", "0.08",    "4.20"),
+        ("VERSEMENT_MOBILITE",       "3500",  "0.0295",  "103.25"),
+    ] {
+        let l = ligne(&b, code);
+        assert_eq!((l.base, l.taux_pat, l.montant_pat), (d(base), d(taux), d(montant)), "{code}");
+    }
+    assert!(b.cotisations.iter().all(|l| l.code != "FNAL"));
+    nettoyer(&path);
+}
+
+/// Sous les seuils : ni PEEC, ni forfait social, ni versement mobilité même
+/// saisi ; FNAL plafonné. Alsace-Moselle : taxe d'apprentissage à 0,44 % sans
+/// solde. 2018, 30 salariés : seuils de 20 (FNAL et PEEC dus).
+#[tokio::test]
+async fn contributions_patronales_seuils() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let mut s = salarie("5000", Statut::Cadre, "10");
+    s.taux_vm = Some("0.0295".into());
+    s.alsace_moselle = true;
+    let b = generer_bulletin(s, &ctx, None);
+    for code in ["PEEC", "FORFAIT_SOCIAL_PREV", "VERSEMENT_MOBILITE", "FNAL_DEPLAFONNE",
+                 "TAXE_APPRENTISSAGE", "TAXE_APPRENTISSAGE_SOLDE"] {
+        assert!(b.cotisations.iter().all(|l| l.code != code), "{code} sous les seuils");
+    }
+    let l = ligne(&b, "FNAL");
+    // 4 005 × 0,10 % = 4,005 : arrondi au pair, comme tout le moteur.
+    assert_eq!((l.base, l.montant_pat), (d("4005"), d("4.00")));
+    assert_eq!(ligne(&b, "TAXE_APPRENTISSAGE_AM").montant_pat, d("22.00"));
+
+    let ctx = ContextPaie::charger(&pool, date("2018-06-01")).await.unwrap();
+    let b = generer_bulletin(salarie("2500", Statut::NonCadre, "30"), &ctx, None);
+    assert!(b.cotisations.iter().any(|l| l.code == "PEEC"));
+    assert!(b.cotisations.iter().any(|l| l.code == "FNAL_DEPLAFONNE"));
+    assert_eq!(ligne(&b, "FORMATION_PROF").taux_pat, d("0.0100"));
+    nettoyer(&path);
+}

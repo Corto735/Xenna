@@ -246,7 +246,7 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     // Net imposable = brut - cotisations salariales
     // (la CSG non déductible et la CRDS sont dans total_sal mais ne réduisent pas le net imposable)
     let csg_non_ded_et_crds: Decimal = cotisations.iter()
-        .filter(|c| c.code == "CSG_NON_DEDUCTIBLE" || c.code == "CRDS")
+        .filter(|c| matches!(c.code.as_str(), "CSG_NON_DEDUCTIBLE" | "CRDS" | "CSG_CRDS_HS"))
         .map(|c| c.montant_sal)
         .sum();
 
@@ -267,7 +267,7 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     // (base PAS), plafonnée à l'enveloppe annuelle (mois isolé = plafond plein).
     let heures_sup = hs.map(|h| {
         let mut r = h.result;
-        let exo = super::heures_sup::net_imposable_exo(h.gain_total, net_imposable, brut, ctx)
+        let exo = super::heures_sup::net_imposable_exo(h.gain_total, &cotisations, brut, ctx)
             .min(r.exo_plafond);
         net_imposable = (net_imposable - exo).round_dp(2);
         r.exo_fiscale = exo;
@@ -319,7 +319,8 @@ fn lignes_france(
     } else {
         cotisations.push(famille_prive(assiette, salarie.etp, ctx));
     }
-    cotisations.push(accident_travail(assiette, ctx));
+    let taux_at = super::contributions::taux_saisi(salarie.taux_at.as_deref(), dec!(0.30));
+    cotisations.push(accident_travail(assiette, taux_at, ctx));
     // ESAT : pas de contrat de travail, donc ni assurance chômage ni AGS.
     if !salarie.esat {
         cotisations.push(chomage(assiette, salarie.etp, ctx));
@@ -327,8 +328,23 @@ fn lignes_france(
             cotisations.push(l);
         }
     }
-    cotisations.extend(csg_contributions(assiette, ctx));
-    cotisations.extend(retraite_complementaire(assiette, &salarie.statut, salarie.etp, ctx));
+    // Retraite complémentaire avant la CSG : la prévoyance cadre qu'elle porte
+    // entre dans l'assiette de la CSG/CRDS (CSS art. L136-1-1).
+    let retraite = retraite_complementaire(assiette, &salarie.statut, salarie.etp, ctx);
+    let prevoyance_pat: Decimal = retraite.iter()
+        .filter(|c| c.code.starts_with("PREVOYANCE"))
+        .map(|c| c.montant_pat)
+        .sum();
+    let (plafond, _) = pmss_proratise(ctx, salarie.etp);
+    cotisations.extend(csg_contributions(assiette, hs_exoneree(hs, ctx), prevoyance_pat, plafond, ctx));
+    cotisations.extend(retraite);
+    // FNAL, CSA, dialogue social, formation, apprentissage, PEEC, forfait
+    // social, versement mobilité. ESAT : pas de contrat de travail.
+    if !salarie.esat {
+        cotisations.extend(super::contributions::contributions_patronales(
+            assiette, salarie, prevoyance_pat, plafond, ctx,
+        ));
+    }
 
     if salarie.alsace_moselle {
         if let Some(am) = maladie_alsace_moselle(assiette, ctx) {
@@ -350,7 +366,10 @@ fn lignes_france(
     // ESAT : hors du champ de la réduction générale (employeur non soumis à
     // l'assurance chômage pour ces travailleurs, CSS art. L241-13).
     if !salarie.esat {
-        if let Some(fillon) = reduction_fillon(assiette, salarie.etp, absence_ratio, ctx) {
+        let heures = hs.as_ref().map(|h| h.heures_total()).unwrap_or(Decimal::ZERO);
+        if let Some(fillon) = reduction_fillon(
+            assiette, salarie.etp, absence_ratio, heures, salarie.effectif.as_deref(), ctx,
+        ) {
             cotisations.push(fillon);
         }
     }
@@ -387,4 +406,16 @@ fn lignes_france(
 fn net_de(assiette: Decimal, lignes: &[LigneCotisation]) -> Decimal {
     let total_sal: Decimal = lignes.iter().map(|c| c.montant_sal).sum();
     assiette - total_sal
+}
+
+/// Rémunération des heures supp./compl. exonérée d'impôt sur le revenu (régime
+/// en vigueur depuis le 01/01/2019), dans la limite de l'enveloppe annuelle :
+/// c'est l'assiette de la CSG/CRDS non déductible des heures (CGI art. 154
+/// quinquies). Zéro sans heures ou avant 2019.
+fn hs_exoneree(hs: &Option<HeuresSup>, ctx: &ContextPaie) -> Decimal {
+    let Some(h) = hs else { return Decimal::ZERO };
+    if ctx.date_paie < chrono::NaiveDate::from_ymd_opt(2019, 1, 1).unwrap() {
+        return Decimal::ZERO;
+    }
+    h.gain_total.min(h.result.exo_plafond).max(Decimal::ZERO)
 }

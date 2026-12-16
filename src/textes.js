@@ -391,6 +391,38 @@ export const EN_CLAIR = {
     "Contributo di equilibrio generale: finanzia l’equilibrio della pensione complementare Agirc-Arrco, ma non vi dà alcun punto.",
     "Contribución de equilibrio general: financia el equilibrio de la pensión complementaria Agirc-Arrco, pero no le da ningún punto."
   ],
+  "AGIRC_ARRCO_CEG_T2": [
+    "La même contribution d’équilibre, sur la partie du salaire au-dessus du plafond. Elle ne vous donne aucun point.",
+    "The same balancing contribution, on the part of pay above the ceiling. It gives you no points.",
+    "Derselbe Ausgleichsbeitrag auf den Lohnanteil oberhalb der Grenze. Er bringt Ihnen keine Punkte.",
+    "Dezelfde evenwichtsbijdrage, op het deel van het loon boven het plafond. Ze levert u geen punten op.",
+    "Lo stesso contributo di equilibrio, sulla parte di retribuzione oltre il massimale. Non vi dà alcun punto.",
+    "La misma contribución de equilibrio, sobre la parte del salario por encima del tope. No le da ningún punto."
+  ],
+  "AGIRC_ARRCO_CET_T1": [
+    "Contribution d’équilibre technique : due seulement si votre salaire dépasse le plafond, elle porte alors sur tout le salaire. Aucun point en échange.",
+    "Technical balancing contribution: due only if your pay exceeds the ceiling, it then applies to the whole salary. No points in return.",
+    "Technischer Ausgleichsbeitrag: nur fällig, wenn Ihr Lohn die Grenze übersteigt; dann auf den gesamten Lohn. Keine Punkte als Gegenleistung.",
+    "Technische evenwichtsbijdrage: alleen verschuldigd als uw loon het plafond overschrijdt, en dan op het hele loon. Geen punten in ruil.",
+    "Contributo di equilibrio tecnico: dovuto solo se la retribuzione supera il massimale, si applica allora all’intero salario. Nessun punto in cambio.",
+    "Contribución de equilibrio técnico: solo se debe si su salario supera el tope, y entonces se aplica a todo el salario. Ningún punto a cambio."
+  ],
+  "AGIRC_ARRCO_CET_T2": [
+    "La même contribution d’équilibre technique, sur la partie du salaire au-dessus du plafond. Aucun point en échange.",
+    "The same technical balancing contribution, on the part of pay above the ceiling. No points in return.",
+    "Derselbe technische Ausgleichsbeitrag auf den Lohnanteil oberhalb der Grenze. Keine Punkte als Gegenleistung.",
+    "Dezelfde technische evenwichtsbijdrage, op het deel van het loon boven het plafond. Geen punten in ruil.",
+    "Lo stesso contributo di equilibrio tecnico, sulla parte di retribuzione oltre il massimale. Nessun punto in cambio.",
+    "La misma contribución de equilibrio técnico, sobre la parte del salario por encima del tope. Ningún punto a cambio."
+  ],
+  "APEC": [
+    "Cotisation des cadres à l’Apec, l’association qui accompagne les cadres et les jeunes diplômés dans leur carrière. Partagée entre vous et l’employeur.",
+    "Executives’ contribution to Apec, the association that supports executives and young graduates in their careers. Shared between you and the employer.",
+    "Beitrag der Führungskräfte an die Apec, den Verband, der Führungskräfte und junge Absolventen in ihrer Laufbahn begleitet. Zwischen Ihnen und dem Arbeitgeber geteilt.",
+    "Bijdrage van kaderleden aan de Apec, de vereniging die kaderleden en jonge afgestudeerden in hun loopbaan begeleidt. Gedeeld tussen u en de werkgever.",
+    "Contributo dei quadri all’Apec, l’associazione che accompagna quadri e giovani laureati nella carriera. Ripartito tra voi e il datore.",
+    "Cotización de los directivos a la Apec, la asociación que acompaña a directivos y jóvenes titulados en su carrera. Repartida entre usted y la empresa."
+  ],
   "PREVOYANCE_CADRE_MIN": [
     "Prévoyance obligatoire des cadres, payée par l’employeur : elle finance notamment un capital versé à vos proches en cas de décès.",
     "Mandatory provident cover for executives, paid by the employer: it notably funds a lump sum paid to your relatives in the event of death.",
@@ -422,6 +454,14 @@ export const EN_CLAIR = {
     "Bijdrage tot aflossing van de sociale schuld: ze lost de vroegere tekorten van de sociale zekerheid af. Ingehouden op uw loon, blijft ze belastbaar.",
     "Contributo al rimborso del debito sociale: rimborsa i deficit passati della sicurezza sociale. Trattenuto sul salario, resta imponibile.",
     "Contribución al reembolso de la deuda social: reembolsa los déficits pasados de la seguridad social. Retenida de su salario, sigue siendo imponible."
+  ],
+  "CSG_CRDS_HS": [
+    "CSG et CRDS sur vos heures supplémentaires ou complémentaires. Ces heures échappent à l’impôt sur le revenu, mais pas leur CSG/CRDS : elle est retenue sur votre salaire et reste imposable.",
+    "CSG and CRDS on your overtime or additional hours. Those hours escape income tax, but their CSG/CRDS does not: it is deducted from your pay and remains taxable.",
+    "CSG und CRDS auf Ihre Über- oder Mehrstunden. Diese Stunden sind einkommensteuerfrei, ihre CSG/CRDS nicht: Sie wird vom Lohn einbehalten und bleibt steuerpflichtig.",
+    "CSG en CRDS op uw overuren of meeruren. Die uren ontsnappen aan de inkomstenbelasting, hun CSG/CRDS niet: ze wordt ingehouden op uw loon en blijft belastbaar.",
+    "CSG e CRDS sulle vostre ore straordinarie o supplementari. Queste ore sfuggono all’imposta sul reddito, ma non la loro CSG/CRDS: è trattenuta sul salario e resta imponibile.",
+    "CSG y CRDS sobre sus horas extraordinarias o complementarias. Esas horas escapan al impuesto sobre la renta, pero no su CSG/CRDS: se retiene de su salario y sigue siendo imponible."
   ],
   "REDUCTION_FILLON": [
     "Réduction de cotisations accordée à l’employeur sur les salaires modestes : plus le salaire est proche du SMIC, plus elle est forte. Elle ne change ni votre net ni vos droits.",
