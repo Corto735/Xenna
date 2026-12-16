@@ -8,7 +8,12 @@
 // que le moteur (`veille::JOURNAL`, tables de la base) : rien n'y est retapé.
 //
 // Web uniquement : l'application de bureau n'a pas à être référencée.
+//
+// Exception : `cv` sert une page NON listée (hors plan du site, `noindex`),
+// le CV animé de Jean-Noël Favari.
 
+pub mod cv;
+pub mod cv_ats;
 pub mod gabarit;
 pub mod journal;
 pub mod statiques;
@@ -39,6 +44,8 @@ pub fn pages_router() -> Router<Db> {
         .route("/methode", get(page_methode))
         .route("/mentions-legales", get(page_mentions))
         .route("/sitemap.xml", get(plan_du_site))
+        .route(cv::CHEMIN, get(page_cv))
+        .route(cv::PDF_ATS, get(pdf_cv))
 }
 
 /// Une page publique ne change qu'au déploiement (code, journal ou migration) :
@@ -91,6 +98,49 @@ async fn page_methode(State(pool): State<Db>) -> Response {
 
 async fn page_mentions() -> Response {
     html(statiques::mentions_legales(taux::annees()))
+}
+
+/// CV animé : non listé. La durée du poste en cours suit la date du jour.
+async fn page_cv() -> Response {
+    let coordonnees = cv_ats::Coordonnees::depuis_env();
+    let mut r = html(cv::page(chrono::Local::now().date_naive(), &coordonnees));
+    r.headers_mut().insert(
+        "x-robots-tag",
+        HeaderValue::from_static("noindex, nofollow, noarchive"),
+    );
+    r
+}
+
+/// Le CV au format ATS, en PDF. `inline` : il s'ouvre dans la visionneuse du
+/// navigateur, d'où l'on télécharge — jamais de téléchargement imposé.
+async fn pdf_cv() -> Response {
+    let jour = chrono::Local::now().date_naive();
+    match tokio::task::spawn_blocking(move || cv_ats::pdf_du_jour(jour)).await {
+        Ok(Ok(octets)) => (
+            [
+                (header::CONTENT_TYPE, HeaderValue::from_static("application/pdf")),
+                (
+                    header::CONTENT_DISPOSITION,
+                    HeaderValue::from_static("inline; filename=\"Jean-Noel_FAVARI_CV_ATS.pdf\""),
+                ),
+                (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=3600")),
+                (
+                    header::HeaderName::from_static("x-robots-tag"),
+                    HeaderValue::from_static("noindex, nofollow, noarchive"),
+                ),
+            ],
+            octets,
+        )
+            .into_response(),
+        Ok(Err(e)) => {
+            tracing::error!("CV ATS : {e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "Erreur interne du serveur").into_response()
+        }
+        Err(e) => {
+            tracing::error!("CV ATS (tâche) : {e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "Erreur interne du serveur").into_response()
+        }
+    }
 }
 
 async fn plan_du_site() -> Response {

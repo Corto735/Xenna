@@ -145,6 +145,7 @@ Rates, ceilings (SMIC, PMSS), and employer organisations are stored in SQLite wi
 | `PORT` | `8080` | HTTP listen port |
 | `DATABASE_PATH` | `./xenna.db` | SQLite file path |
 | `DIST_DIR` | `../dist` | Frontend dist folder served statically |
+| `CV_EMAIL`, `CV_TELEPHONE` | — | coordonnées du CV ATS (`/CVJNF2027`), jamais dans le code |
 
 ## Key domain concepts
 
@@ -283,6 +284,45 @@ qui n'est PAS redirigée (elle sert à vérifier un déploiement, voir plus haut
 L'accueil (`index.html`) porte titre, description, URL canonique, JSON-LD
 `WebSite` + `WebApplication`, un `<h1>` et des liens de pied vers ces pages.
 Tests : `cargo test --lib pages`.
+
+## CV animé — page non listée (`src-tauri/src/pages/cv.rs`)
+
+Le CV de l'auteur, servi par le serveur web à `cv::CHEMIN`. Néon vectoriel,
+**tout composé en Rust** : HTML, tracés SVG (géométrie et longueurs de trait
+calculées au rendu), durée du poste en cours recalculée à chaque requête, feuille
+de style. **Aucun JavaScript ni WebAssembly** : les animations sont du CSS
+(environ 36 Ko, 10 Ko compressés).
+
+1. **Le contenu ne s'invente pas.** Expériences, formations et compétences
+   viennent de ce que l'auteur a fourni ; une compétence affichée doit se lire
+   dans une expérience.
+2. **Rien ne dépend d'une animation pour apparaître.** Les états de départ
+   (opacité nulle, trait non tracé) ne sont posés que dans les blocs qui lancent
+   l'animation : `prefers-reduced-motion: no-preference` pour le chargement,
+   `@supports (animation-timeline: view())` en plus pour le défilement.
+3. **Non listée** : absente du plan du site (test), `noindex` en balise et en
+   en-tête. Ce n'est pas une protection : le dépôt est public.
+4. **Feuille d'impression** : CV papier sur fond blanc, deux pages A4, LinkedIn
+   repris en en-tête.
+5. **Accueil** (`.accueil`) : bouton du CV ATS, compte à rebours de 4 s en CSS
+   (`@property --s`, anneau dont la circonférence est calculée en Rust), et
+   « comment ce CV est animé » avec le poids RÉEL de la page (mesuré après rendu).
+   Avec animations, voile plein écran qui s'efface seul ; toutes les animations
+   de l'en-tête partent à `--depart`. Sans, simple bandeau en tête de page.
+6. **CV ATS** (`cv_ats.rs`, `cv::PDF_ATS`) : le même contenu en PDF une colonne,
+   texte extractible (une ligne par objet, espaces comprises), moteur PDF commun,
+   deux faces Liberation Sans. Servi `inline` (aperçu, jamais de téléchargement
+   imposé), recomposé une fois par jour au plus. Graphie de recherche pour l'ATS :
+   « Silae », « vers » au lieu de « → ».
+7. **Coordonnées personnelles hors du code** : e-mail et téléphone du PDF ATS
+   viennent de `CV_EMAIL` et `CV_TELEPHONE` (variables d'environnement du
+   serveur ; absentes = omises). Le dépôt est public : un test refuse tout
+   e-mail ou numéro écrit en dur dans `cv.rs` / `cv_ats.rs`.
+
+Attention aux noms de classe : la feuille est commune à toute la page, deux
+fois déjà un nom générique (`metier`, `intro`) a contaminé un autre bloc.
+
+Tests : `cargo test --lib pages::cv` (page et PDF).
 
 ## Module DSN — extrait de déclaration annoté
 
