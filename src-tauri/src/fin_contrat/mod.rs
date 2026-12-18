@@ -17,7 +17,7 @@ use crate::db::ContextPaie;
 use crate::pdf::police::Polices;
 use crate::pdf::rendu;
 
-pub use calcul::{Motif, SalarieGaab, Solde};
+pub use calcul::{Motif, Options, Preavis, Prorata, SalarieGaab, Solde};
 pub use document::Employeur;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -29,13 +29,39 @@ pub struct FinContratReq {
     pub date_sortie: String,
     #[serde(default)]
     pub employeur: Employeur,
+    /// Préavis effectué ou non (lot H) ; absent : effectué.
+    #[serde(default)]
+    pub preavis: Preavis,
+    /// Méthode de prorata du dernier mois ; absente : jours calendaires.
+    #[serde(default)]
+    pub prorata: Prorata,
+    /// Indemnité de rupture versée au-delà du minimum légal, en euros.
+    #[serde(default, rename = "indemniteVersee")]
+    pub indemnite_versee: Option<String>,
+}
+
+impl FinContratReq {
+    pub fn options(&self) -> Result<Options, String> {
+        let indemnite_versee = match self.indemnite_versee.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(t) => {
+                let v: rust_decimal::Decimal = t.replace(',', ".").parse()
+                    .map_err(|_| format!("Indemnité versée invalide : « {t} »."))?;
+                if v <= rust_decimal::Decimal::ZERO || v > rust_decimal_macros::dec!(10000000) {
+                    return Err("Indemnité versée hors limites (0 à 10 000 000 €).".into());
+                }
+                Some(v.round_dp(2))
+            }
+        };
+        Ok(Options { preavis: self.preavis, prorata: self.prorata, indemnite_versee })
+    }
 }
 
 /// Calcule le solde puis compose le PDF ; rend les octets en base64 et le
 /// nombre de pages, comme le bulletin et le contrat.
 pub fn generer_base64(req: &FinContratReq, ctx: &ContextPaie) -> Result<(String, usize), String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
-    let solde = calcul::calculer(&req.salarie, req.motif, &req.date_sortie, ctx)?;
+    let solde = calcul::calculer(&req.salarie, req.motif, &req.date_sortie, &req.options()?, ctx)?;
     let docs = document::documents(&req.salarie, req.motif, &req.employeur, &solde);
     let polices = Polices::charger()?;
     let pages = mise_en_page::composer(&docs, &polices);
@@ -60,8 +86,11 @@ mod tests {
             anciennete_mois: 128,
             anciennete_jours: 21,
             salaire_mois: dec!(6673.48),
+            preavis_compense: false,
             jours_presence_mois: 31,
             jours_mois: 31,
+            prorata: calcul::Prorata::Calendaires,
+            precarite: None,
             conges: calcul::Conges {
                 debut_periode: d("2026-06-01"),
                 jours: 18,
@@ -71,10 +100,15 @@ mod tests {
                 indemnite: dec!(4671.44),
             },
             indemnite: Some(calcul::Indemnite {
-                libelle: "Indemnité légale de licenciement".into(),
+                libelle: "Indemnité de licenciement".into(),
                 montant: dec!(18166.70),
+                legal: dec!(18166.70),
                 formule: "formule".into(),
                 soumise: false,
+                exoneree_impot: dec!(18166.70),
+                exoneree_cotisations: dec!(18166.70),
+                exoneree_csg: dec!(18166.70),
+                contribution_patronale: None,
             }),
             preavis: "2 mois".into(),
             brut_total: dec!(29511.62),

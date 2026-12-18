@@ -203,17 +203,22 @@ pub fn csg_contributions(
     brut: Decimal,
     hs_exoneree: Decimal,
     prevoyance_pat: Decimal,
+    sans_abattement: Decimal,
     plafond: Decimal,
     ctx: &ContextPaie,
 ) -> Vec<LigneCotisation> {
     let num = |d: Decimal| nombre_txt(d, Some(2), &ctx.lang);
+    // Indemnité de rupture soumise : retenue à 100 %, hors abattement ; le
+    // reste du brut suit la règle des salaires (abattement jusqu'à 4 plafonds).
+    let sans_abattement = sans_abattement.max(Decimal::ZERO).min(brut.max(Decimal::ZERO));
+    let salaire = brut - sans_abattement;
     let limite = (plafond * dec!(4)).round_dp(2);
-    let au_dela = limite > Decimal::ZERO && brut > limite;
+    let au_dela = limite > Decimal::ZERO && salaire > limite;
     let assiette_brut = if au_dela {
-        limite * ABATTEMENT_CSG + (brut - limite)
+        limite * ABATTEMENT_CSG + (salaire - limite)
     } else {
-        brut * ABATTEMENT_CSG
-    };
+        salaire * ABATTEMENT_CSG
+    } + sans_abattement;
     let prevoyance_pat = prevoyance_pat.max(Decimal::ZERO);
     let hs = hs_exoneree.max(Decimal::ZERO).min(brut.max(Decimal::ZERO));
     let assiette_hs = (hs * ABATTEMENT_CSG).round_dp(2);
@@ -226,15 +231,20 @@ pub fn csg_contributions(
 
     // Composition de l'assiette, dite seulement quand elle n'est pas le simple
     // brut × 98,25 %.
-    let note = if au_dela || prevoyance_pat > Decimal::ZERO || hs > Decimal::ZERO {
+    let note = if au_dela || prevoyance_pat > Decimal::ZERO || hs > Decimal::ZERO || sans_abattement > Decimal::ZERO {
         let mut detail = if au_dela {
             ctx.expl("CSG_ASSIETTE_4PASS",
                 "{limite} € × 98,25 % + {exces} € au-delà de 4 plafonds (sans abattement)")
                 .replace("{limite}", &num(limite))
-                .replace("{exces}", &num(brut - limite))
+                .replace("{exces}", &num(salaire - limite))
         } else {
-            ctx.expl("CSG_ASSIETTE_BRUT", "{brut} € × 98,25 %").replace("{brut}", &num(brut))
+            ctx.expl("CSG_ASSIETTE_BRUT", "{brut} € × 98,25 %").replace("{brut}", &num(salaire))
         };
+        if sans_abattement > Decimal::ZERO {
+            detail += &ctx.expl("CSG_ASSIETTE_RUPTURE",
+                " + {indem} € d'indemnité de rupture soumise (sans abattement)")
+                .replace("{indem}", &num(sans_abattement));
+        }
         if prevoyance_pat > Decimal::ZERO {
             detail += &ctx.expl("CSG_ASSIETTE_PREV",
                 " + {prev} € de prévoyance patronale (sans abattement)")
@@ -491,6 +501,31 @@ fn nombre_txt(d: Decimal, dp: Option<u32>, lang: &str) -> String {
 /// Réduction générale des cotisations patronales (loi Fillon, CSS art. L241-13).
 /// Retourne None si le salaire dépasse le seuil ou si les paramètres Fillon
 /// ne sont pas en base pour cette date.
+/// SMIC de référence du mois pour la réduction générale : (SMIC mensuel ×
+/// quotité × correction d'absence) + heures supp./compl. × SMIC horaire. Rend
+/// (SMIC proratisé hors heures, SMIC horaire, SMIC de référence). Partagé par
+/// le calcul du mois et par la régularisation sur les cumuls (calculs::annee).
+///
+/// - §670 BOSS (CSS art. L241-13) : SMIC proratisé selon la durée contractuelle ;
+///   SMIC de référence gelé au 1er janvier (pas le SMIC courant).
+/// - Absence (CSS art. D241-7 IV) : SMIC corrigé selon le rapport des revenus
+///   d'activité dus / dus si présent tout le mois. `absence_ratio` (borné
+///   [0;1], calculé en amont : (base − retenue + maintien)/base) porte cette
+///   correction ; maintien intégral → 1, absence non rémunérée → SMIC réduit.
+/// - Heures supp. et compl. (CSS art. D241-7) : SMIC calculé sur la durée légale
+///   AUGMENTÉE des heures rémunérées, sans leurs majorations. SMIC horaire =
+///   SMIC mensuel × 12 / 1 820, celui de la réduction générale.
+pub fn smic_reference_rg(ctx: &ContextPaie, etp_pct: f64, absence_ratio: Decimal, heures_sup: Decimal)
+    -> (Decimal, Decimal, Decimal) {
+    let ratio: Decimal = format!("{:.6}", (etp_pct / 100.0).clamp(0.0, 2.0))
+        .parse()
+        .unwrap_or(dec!(1));
+    let smic_base = (ctx.smic_mensuel_fillon * ratio * absence_ratio).round_dp(2);
+    let smic_horaire = (ctx.smic_mensuel_fillon * dec!(12) / dec!(1820)).round_dp(2);
+    let smic = (smic_base + heures_sup.max(Decimal::ZERO) * smic_horaire).round_dp(2);
+    (smic_base, smic_horaire, smic)
+}
+
 pub fn reduction_fillon(
     brut: Decimal,
     etp_pct: f64,
@@ -503,22 +538,8 @@ pub fn reduction_fillon(
     // SMIC_proraté = SMIC_mensuel × (ETP / 100)
     // On utilise le SMIC de référence Fillon (gelé au 1er janvier), pas le SMIC
     // courant : une revalorisation en cours d'année ne modifie pas ce calcul.
-    let ratio: Decimal = format!("{:.6}", (etp_pct / 100.0).clamp(0.0, 2.0))
-        .parse()
-        .unwrap_or(dec!(1));
-    // Absence (CSS art. D241-7 IV) : la valeur du SMIC est corrigée selon le rapport
-    // des revenus d'activité dus / dus si présent tout le mois. `absence_ratio` (borné
-    // [0;1], calculé en amont : (base − retenue + maintien)/base) porte cette correction ;
-    // maintien intégral → ratio = 1 (SMIC plein), absence non rémunérée → SMIC réduit.
-    let smic_base = (ctx.smic_mensuel_fillon * ratio * absence_ratio).round_dp(2);
-    // Heures supplémentaires et complémentaires (CSS art. D241-7) : le SMIC est
-    // calculé sur la durée légale AUGMENTÉE des heures supp./compl. rémunérées,
-    // sans leurs majorations. Sinon le brut contient ces heures et le SMIC non :
-    // la réduction serait sous-estimée. SMIC horaire = SMIC mensuel × 12 / 1 820,
-    // celui de la réduction générale (gelé au 1er janvier en 2026).
+    let (smic_base, smic_horaire, smic) = smic_reference_rg(ctx, etp_pct, absence_ratio, heures_sup);
     let heures_sup = heures_sup.max(Decimal::ZERO);
-    let smic_horaire = (ctx.smic_mensuel_fillon * dec!(12) / dec!(1820)).round_dp(2);
-    let smic = (smic_base + heures_sup * smic_horaire).round_dp(2);
 
     let (tmax_effectif, majoration) = fillon_tmax(effectif, ctx);
     let coeff = fillon_coeff(smic, brut, tmax_effectif, ctx);

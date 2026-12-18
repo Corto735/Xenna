@@ -289,12 +289,16 @@ export function composerBulletinPdf(b, opt = {}) {
   });
 
   for (const l of (opt.remLignes || [])) {
-    // Seuls les éléments en euros vont ici : heures supp. détaillées plus bas,
-    // avantages en nature depuis le bulletin, frais versés en net.
-    if (l.type !== 'prime' && l.type !== 'coupure_50') continue;
+    // Seules les primes en euros vont ici (main.js leur donne un libellé) :
+    // heures supp. détaillées plus bas, avantages en nature depuis le
+    // bulletin, frais versés en net.
+    if (!l.libelle) continue;
     const m = _n(l.amount);
-    if (m) L.push({ libelle: l.type === 'coupure_50' ? 'Majoration pour coupure (50 %)' : 'Prime', a_payer: _m(m) });
+    if (m) L.push({ libelle: l.libelle, a_payer: _m(m) });
   }
+  // Complément différentiel SMIC posé par le moteur (lot D, calculs/elements.rs).
+  const complement = _n(b.assiettes?.complement_smic);
+  if (complement) L.push({ libelle: 'Complément différentiel SMIC', a_payer: _m(complement) });
 
   if (hs) {
     const th = _n(hs.taux_horaire);
@@ -412,7 +416,12 @@ export function composerBulletinPdf(b, opt = {}) {
   const netAvantImpot = _n(b.net_a_payer);
   const netImposable = _n(b.net_imposable);
   const pasTotal = _n(pas.total);
-  const netPaye = netAvantImpot - pasTotal;
+  // Lot I : part salariale des titres-restaurant (déjà dans le net avant
+  // impôt), puis saisie, pension alimentaire et acompte, après l'impôt.
+  const retenuesNet = b.salarie?.pays === 'france' ? (b.apres_net || []) : [];
+  const avantImpot = retenuesNet.filter(l => !l.apres_impot);
+  const apresImpot = retenuesNet.filter(l => l.apres_impot);
+  const netPaye = netAvantImpot - pasTotal - apresImpot.reduce((s, l) => s + _n(l.montant), 0);
 
   if (hs && _n(hs.exo_fiscale) > 0) {
     L.push({ libelle: 'Exonération sur HC/HS : net fiscal du mois', base: _m(hs.exo_fiscale) });
@@ -431,6 +440,7 @@ export function composerBulletinPdf(b, opt = {}) {
     apres.push({ libelle: f.libelle, base: _num(f.nombre),
                  taux: f.montant_unitaire == null ? '' : _num(f.montant_unitaire), a_payer: _m(f.montant) });
   }
+  for (const l of avantImpot) apres.push({ libelle: l.libelle, a_deduire: _m(_n(l.montant)) });
   if (apres.length) { vide(); apres.forEach(l => L.push(l)); }
   vide();
 
@@ -442,6 +452,7 @@ export function composerBulletinPdf(b, opt = {}) {
              : _n(pas.abattement) > 0 ? 'Taux non personnalisé, abatt. contrat court ' + _num(pas.abattement)
              : 'Taux non personnalisé (grille par défaut)',
            note: true, centre: true });
+  for (const l of apresImpot) L.push({ libelle: l.libelle, a_deduire: _m(_n(l.montant)) });
   L.push({ libelle: 'Net payé', a_payer: _num(netPaye), fort: true });
   vide();
   L.push({ libelle: 'Simulation Xenna Paie : employeur, identifiants et adresse fictifs. '
@@ -450,7 +461,9 @@ export function composerBulletinPdf(b, opt = {}) {
   // ── Pied : cumuls et congés ───────────────────────────────────────────────
   const heuresSupp = hs ? ['h_struct_25', 'h_struct_50', 'h_supp_25', 'h_supp_50', 'h_comp_10', 'h_comp_25']
     .reduce((s, k) => s + _n(hs[k]), 0) : 0;
-  const totalFrais = frais.reduce((s, f) => s + _n(f.montant), 0);
+  // Frais versés en net et part patronale exonérée des titres-restaurant (lot I).
+  const totalFrais = frais.reduce((s, f) => s + _n(f.montant), 0)
+    + retenuesNet.reduce((s, l) => s + _n(l.charge_employeur), 0);
   const coutGlobal = _n(b.brut) + totalPat;
   const allegements = -exoPat;
   const mensuel = [
@@ -465,8 +478,19 @@ export function composerBulletinPdf(b, opt = {}) {
   // mois-ci s'y inscrivent. La fonction publique relève d'un autre décompte.
   const moisPaie = parseInt((datePaie || '').split('-')[1], 10) || 0;
   const moisAcquis = moisPaie >= 6 ? moisPaie - 5 : moisPaie + 7;
-  const acquisN = !fpt && moisPaie ? _num(2.5 * moisAcquis) : '';
-  const prisN1 = cp ? _num(cp.jours_pris) : '';
+  // Lot G : un congé payé du mois porte ses compteurs N-1 / N (saisis ou
+  // estimés par le moteur), dans l'unité de son décompte.
+  const k = cp?.compteurs;
+  const pris = x => _n(x.pris_avant) + _n(x.pris_mois);
+  const cpLignes = k ? [
+    { l: 'Acquis', v: [_num(k.n1.acquis), _num(k.n.acquis)] },
+    { l: 'Pris',   v: [_num(pris(k.n1)), _num(pris(k.n))] },
+    { l: 'Solde',  v: [_num(k.n1.solde), _num(k.n.solde)] },
+  ] : [
+    { l: 'Acquis', v: ['', !fpt && moisPaie ? _num(2.5 * moisAcquis) : ''] },
+    { l: 'Pris',   v: [cp ? _num(cp.jours_pris) : '', ''] },
+    { l: 'Solde',  v: ['', ''] },
+  ];
 
   // ── En-tête ───────────────────────────────────────────────────────────────
   const nom = (b.salarie?.nom || id.sal_nom || '').trim();
@@ -513,8 +537,13 @@ export function composerBulletinPdf(b, opt = {}) {
       + 'n’est pas un bulletin de paie. L’employeur, ses identifiants, la classification et l’adresse '
       + 'du salarié sont tirés au sort ; la convention collective est celle appliquée au calcul.',
       'Cumuls annuels : un seul mois est simulé, le cumul depuis janvier n’est pas connu et la ligne '
-      + '« Annuel » reste vide. Congés : le compteur N est estimé à 2,5 jours ouvrables par mois '
-      + 'depuis le 1er juin ; le compteur N-1 n’est pas connu.',
+      + '« Annuel » reste vide. ' + (k
+        ? `Congés : compteurs du congé payé du mois, en jours ${k.unite === 'ouvrables' ? 'ouvrables' : 'ouvrés'}, `
+          + (k.n1.estime || k.n.estime ? 'estimés là où rien n’a été saisi (N-1 complet, N au prorata des mois '
+            + 'depuis le 1er juin) ; ' : 'saisis ; ')
+          + 'les jours pris s’imputent sur N-1, puis sur N.'
+        : 'Congés : le compteur N est estimé à 2,5 jours ouvrables par mois depuis le 1er juin ; le '
+          + 'compteur N-1 n’est pas connu.'),
       pas.origine === 'personnalise'
         ? 'Prélèvement à la source : taux personnalisé saisi, appliqué à la totalité du net imposable '
           + '(art. 204 H du code général des impôts).'
@@ -579,11 +608,7 @@ export function composerBulletinPdf(b, opt = {}) {
       { l: 'Annuel', v: [] },
     ],
     conges_entetes: ['', 'Congés N-1', 'Congés N'],
-    conges_lignes: [
-      { l: 'Acquis', v: ['', acquisN] },
-      { l: 'Pris',   v: [prisN1, ''] },
-      { l: 'Solde',  v: ['', ''] },
-    ],
+    conges_lignes: cpLignes,
     net_paye: `Net payé : ${_num(netPaye)} euros`,
     paiement: `Paiement le ${_dateFr(_finDeMois(datePaie))} par Virement`,
     mention: 'Dans votre intérêt, et pour vous aider à faire valoir vos droits, conservez ce bulletin '

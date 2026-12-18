@@ -28,7 +28,7 @@ pub fn generer_bulletin_fpt(salarie: Salarie, ctx: &ContextPaie) -> Bulletin {
     cotisations.extend(fpt_csa(brut, ctx));
     cotisations.extend(fpt_cnfpt(brut, ctx));
     // Ni heures supp. exonérées ni prévoyance patronale modélisées ici.
-    cotisations.extend(csg_contributions(brut, Decimal::ZERO, Decimal::ZERO, ctx.pmss, ctx));
+    cotisations.extend(csg_contributions(brut, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO, ctx.pmss, ctx));
 
     if salarie.alsace_moselle {
         if let Some(am) = maladie_alsace_moselle(brut, ctx) {
@@ -55,7 +55,7 @@ pub fn generer_bulletin_fpt(salarie: Salarie, ctx: &ContextPaie) -> Bulletin {
         cout_total_employeur: (brut + total_pat).round_dp(2),
         devise: "EUR".into(),
         absence: None,
-        heures_sup: None, conges: None, frais_professionnels: Vec::new(), avantages_nature: Vec::new(), pas: None, droits: None, alertes: Vec::new(), evolutions: Vec::new(),
+        heures_sup: None, conges: None, frais_professionnels: Vec::new(), avantages_nature: Vec::new(), pas: None, droits: None, alertes: Vec::new(), evolutions: Vec::new(), apres_net: Vec::new(), assiettes: None,
         salarie,
     }
 }

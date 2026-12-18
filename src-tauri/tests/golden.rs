@@ -91,7 +91,7 @@ fn salarie(pays: Pays, brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None,
     }
 }
 

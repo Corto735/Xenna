@@ -87,7 +87,7 @@ fn salarie_base(pays: Pays, brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None,
     }
 }
 
@@ -285,6 +285,59 @@ async fn couverture_variantes_france() {
     }
     assert!(manques.is_empty(), "{}", manques.join("\n"));
 
+    nettoyer(&path);
+}
+
+/// Lot I (après le net) : chaque ligne et chaque variante d'explication —
+/// excédent de titres, temps très partiel, pension non recouvrée, acompte
+/// démesuré, et les refus (part hors fourchette, valeur absente, année sans
+/// limite d'exonération, saisie avant le RSA connu).
+#[tokio::test]
+async fn couverture_apres_net() {
+    use xenna_paie_lib::models::ApresNetInput;
+    let (pool, path) = base_test().await;
+    let complet = ApresNetInput {
+        titres_nombre: 20.0, titres_valeur: 15.0, titres_part_patronale: 60.0,
+        transport_abonnement: 80.0, acompte: 5000.0, saisie: true, saisie_creance: 10.0,
+        pension: 3000.0, personnes_a_charge: 1,
+    };
+    let cas = [
+        ("2026-06-15", 40.0, complet.clone()),
+        ("2026-06-15", 100.0, ApresNetInput { titres_nombre: 5.0, titres_valeur: 10.0, titres_part_patronale: 70.0, pension: 100.0, ..complet.clone() }),
+        ("2026-06-15", 100.0, ApresNetInput { titres_nombre: 5.0, titres_valeur: 0.0, ..Default::default() }),
+        ("2025-06-15", 100.0, ApresNetInput { titres_nombre: 5.0, titres_valeur: 10.0, ..Default::default() }),
+        ("2026-03-15", 100.0, ApresNetInput { saisie: true, pension: 100.0, ..Default::default() }),
+    ];
+    let mut manques: Vec<String> = Vec::new();
+    for (jour, etp, apres) in cas {
+        let d = date(jour);
+        let mut salarie = salarie_base(Pays::France, "2500.00");
+        salarie.etp = etp;
+        salarie.apres_net = Some(apres);
+        let ctx_fr = ContextPaie::charger(&pool, d).await.unwrap();
+        let fr = generer_bulletin(salarie.clone(), &ctx_fr, None);
+        assert!(!fr.apres_net.is_empty(), "{jour} : aucune ligne après le net");
+        for lang in LANGUES {
+            let mut ctx = ContextPaie::charger(&pool, d).await.unwrap();
+            ctx.lang = lang.to_string();
+            let b = generer_bulletin(salarie.clone(), &ctx, None);
+            let paires = b.apres_net.iter().map(|l| (&l.code, &l.libelle, &l.explication))
+                .zip(fr.apres_net.iter().map(|l| (&l.libelle, &l.explication)))
+                .chain(b.frais_professionnels.iter().map(|l| (&l.code, &l.libelle, &l.explication))
+                    .zip(fr.frais_professionnels.iter().map(|l| (&l.libelle, &l.explication))))
+                .chain(b.avantages_nature.iter().map(|l| (&l.code, &l.libelle, &l.explication))
+                    .zip(fr.avantages_nature.iter().map(|l| (&l.libelle, &l.explication))));
+            for ((code, libelle, expl), (libelle_fr, expl_fr)) in paires {
+                if libelle == libelle_fr || expl == expl_fr || placeholder_restant(expl) {
+                    manques.push(format!("{jour} {lang} : {code} non traduit"));
+                }
+                if expl.contains("€ €") {
+                    manques.push(format!("{jour} {lang} : {code} double symbole"));
+                }
+            }
+        }
+    }
+    assert!(manques.is_empty(), "{}", manques.join("\n"));
     nettoyer(&path);
 }
 

@@ -384,9 +384,107 @@ pub struct Salarie {
     pub ccn_categorie: Option<String>,
     #[serde(default)]
     pub ccn_coefficient: Option<String>,
+    /// Primes et autres éléments en euros du mois, chacun avec sa NATURE, qui
+    /// décide de son entrée dans l'assiette du SMIC, du taux horaire des heures
+    /// supp. et du dixième des congés payés (crate::calculs::elements). Ils sont
+    /// COMPRIS dans `salaire_brut` ; ce qui dépasse `salaire_base` sans être
+    /// décrit ici est traité comme un élément de nature « autre ».
+    #[serde(default)]
+    pub elements: Vec<ElementRemuneration>,
+    /// Usage interne de la paie inversée : sonder le net d'un salaire de base
+    /// sans complément différentiel SMIC. Jamais lu ni écrit en JSON.
+    #[serde(skip)]
+    pub sans_complement_smic: bool,
+    /// Part du brut soumise à la CSG/CRDS SANS l'abattement de 1,75 % :
+    /// indemnité de rupture soumise (service-public F13965 : « sans abattement
+    /// de 1,75 % »). Interne, posée par la fin de contrat (lot H).
+    #[serde(skip)]
+    pub csg_sans_abattement: Decimal,
+    /// Lot I — ce qui se règle après le net (titres-restaurant, transport,
+    /// acompte, saisie, pension alimentaire). France privé uniquement.
+    #[serde(default)]
+    pub apres_net: Option<ApresNetInput>,
 }
 
 fn etp_default() -> f64 { 100.0 }
+
+/// Nature d'un élément de rémunération (lot D). Elle seule décide des
+/// inclusions : voir `crate::calculs::elements::regle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NatureElement {
+    /// Prime de rendement ou de productivité, individuelle.
+    Rendement,
+    /// Commissions sur ventes.
+    Commission,
+    /// Prime d'ancienneté versée chaque mois.
+    Anciennete,
+    /// Prime d'assiduité versée chaque mois.
+    Assiduite,
+    /// Prime liée à des conditions particulières de travail (insalubrité,
+    /// salissure, danger, coupures…).
+    Conditions,
+    /// 13e mois, prime de fin d'année ou de vacances, versée pour l'année.
+    Treizieme,
+    /// Prime exceptionnelle, ponctuelle.
+    Exceptionnelle,
+    /// Nature non précisée (l'ancienne ligne « Prime »).
+    #[default]
+    Autre,
+    /// Complément différentiel SMIC posé par le moteur, jamais saisi.
+    ComplementSmic,
+}
+
+/// Un élément de rémunération en euros, compris dans le brut.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ElementRemuneration {
+    /// Code de rubrique (« PRIME_ANCIENNETE »…), libre.
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub libelle: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub montant: Decimal,
+    #[serde(default)]
+    pub nature: NatureElement,
+}
+
+/// Les trois assiettes qui trient les éléments de rémunération, renvoyées pour
+/// le panneau « composition de la rémunération ». France privé seulement.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AssiettesResult {
+    /// Rémunération comparée au SMIC (base + éléments retenus + avantages en nature).
+    #[serde(with = "rust_decimal::serde::str")] pub smic: Decimal,
+    /// Minimum du mois : SMIC mensuel × quotité.
+    #[serde(with = "rust_decimal::serde::str")] pub smic_minimum: Decimal,
+    /// Complément différentiel ajouté au brut (0 si aucun).
+    #[serde(with = "rust_decimal::serde::str")] pub complement_smic: Decimal,
+    /// Rémunération mensuelle d'où se déduit le taux horaire des heures supp.
+    #[serde(with = "rust_decimal::serde::str")] pub taux_hs: Decimal,
+    /// Rémunération mensuelle admise au dixième des congés payés (× 12).
+    #[serde(with = "rust_decimal::serde::str")] pub dixieme: Decimal,
+    /// Salaire de base et chaque élément, avec ses trois verdicts.
+    pub lignes: Vec<LigneComposition>,
+}
+
+/// Un élément de la rémunération et son sort dans chacune des trois assiettes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LigneComposition {
+    pub libelle: String,
+    pub nature: Option<NatureElement>,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub montant: Decimal,
+    pub smic: LigneVerdict,
+    pub taux_hs: LigneVerdict,
+    pub dixieme: LigneVerdict,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LigneVerdict {
+    pub retenu: bool,
+    /// Clé du motif ; texte et source dans `elements::motif`.
+    pub motif: String,
+}
 
 /// Spécification d'une absence maladie envoyée par le front (snake_case,
 /// comme les champs de Salarie). Tous les champs hors dates ont un défaut
@@ -412,6 +510,63 @@ pub struct AbsenceInput {
     /// Code IDCC de la convention collective. Défaut "0016" (transport).
     #[serde(default)]
     pub convention_idcc: Option<String>,
+    /// Lot G — compteurs de congés saisis (type "conge") ; absent = estimés.
+    #[serde(default)]
+    pub compteurs: Option<CompteursCongesInput>,
+}
+
+/// Lot G — compteurs de congés payés saisis dans le panneau « Congé payé »,
+/// en jours de l'unité du décompte (ouvrés ou ouvrables). Un champ absent est
+/// estimé (voir calculs::conges_payes).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CompteursCongesInput {
+    /// Jours acquis sur la période de référence précédente (N-1).
+    #[serde(default)]
+    pub n1_acquis: Option<f64>,
+    /// Jours de N-1 déjà pris avant ce congé.
+    #[serde(default)]
+    pub n1_pris: Option<f64>,
+    /// Rémunération brute totale de la période N-1 (assiette du dixième).
+    #[serde(default)]
+    pub n1_reference: Option<f64>,
+    /// Jours acquis depuis le début de la période en cours (N).
+    #[serde(default)]
+    pub n_acquis: Option<f64>,
+    /// Jours de N déjà pris avant ce congé.
+    #[serde(default)]
+    pub n_pris: Option<f64>,
+    /// Rémunération brute perçue depuis le début de la période N.
+    #[serde(default)]
+    pub n_reference: Option<f64>,
+}
+
+/// Un compteur de congés après le congé du mois.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompteurConges {
+    #[serde(with = "rust_decimal::serde::str")] pub acquis:     Decimal,
+    #[serde(with = "rust_decimal::serde::str")] pub pris_avant: Decimal,
+    #[serde(with = "rust_decimal::serde::str")] pub pris_mois:  Decimal,
+    /// Acquis − pris avant − pris ce mois (négatif : droits dépassés).
+    #[serde(with = "rust_decimal::serde::str")] pub solde:      Decimal,
+    /// Rémunération de référence de la période (assiette de son dixième).
+    #[serde(with = "rust_decimal::serde::str")] pub reference:  Decimal,
+    /// Part du dixième due pour les jours pris ce mois sur ce compteur.
+    #[serde(with = "rust_decimal::serde::str")] pub dixieme:    Decimal,
+    /// Valeurs estimées (rien de saisi) plutôt que saisies.
+    pub estime: bool,
+}
+
+/// Lot G — compteurs N-1 et N d'un congé payé.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompteursConges {
+    /// "ouvres" | "ouvrables".
+    pub unite: String,
+    /// Début de la période de référence en cours (1er juin), ISO.
+    pub debut_periode_n: String,
+    pub n1: CompteurConges,
+    pub n:  CompteurConges,
+    /// Jours pris au-delà des droits des deux compteurs (0 sinon).
+    #[serde(with = "rust_decimal::serde::str")] pub au_dela: Decimal,
 }
 
 /// Résultat du calcul d'absence maladie (retenue + maintien employeur + IJSS),
@@ -530,9 +685,12 @@ pub struct CongesPayesResult {
     #[serde(with = "rust_decimal::serde::str")] pub diviseur_retenue: Decimal,
     /// Jours comptés pour la retenue (selon la méthode choisie).
     pub jours_pris: i64,
-    /// Assiette du dixième : 13 × brut mensuel — hypothèse du simulateur
-    /// (salaire constant + 13e mois inclus ; la jurisprudence l'exclut
-    /// normalement, Cass. soc. 8 juin 2011, n° 09-71056).
+    /// Rémunération mensuelle admise au dixième (lot D) : base, primes
+    /// mensuelles admises, avantages en nature, heures supp. structurelles.
+    #[serde(default, with = "rust_decimal::serde::str")] pub mensuel_dixieme: Decimal,
+    /// Assiette du dixième : 12 × `mensuel_dixieme` — hypothèse du simulateur
+    /// (salaire constant ; 13e mois et primes annuelles exclus, Cass. soc.
+    /// 8 juin 2011, n° 09-71056).
     #[serde(with = "rust_decimal::serde::str")] pub assiette_dixieme: Decimal,
     /// Dixième total de la période de référence = assiette ÷ 10.
     #[serde(with = "rust_decimal::serde::str")] pub dixieme_total: Decimal,
@@ -544,6 +702,9 @@ pub struct CongesPayesResult {
     pub unite_dixieme: String,
     /// Ex. "congés payés · ÷21,67 ouvrés".
     pub libelle: String,
+    /// Lot G — imputation sur les compteurs N-1 puis N, dixième par compteur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compteurs: Option<CompteursConges>,
 }
 
 /// Un avantage en nature saisi. Champs utiles selon `nature` :
@@ -585,6 +746,60 @@ pub struct LigneAvantage {
     pub calcul:      String,
     pub explication: String,
     pub loi_ref:     Option<String>,
+}
+
+/// Lot I — saisie de ce qui se règle après le net (menu « + »). Montants en
+/// euros du mois ; 0 = rien de saisi.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ApresNetInput {
+    /// Titres-restaurant : nombre de titres du mois.
+    #[serde(default)]
+    pub titres_nombre: f64,
+    /// Valeur faciale d'un titre.
+    #[serde(default)]
+    pub titres_valeur: f64,
+    /// Part patronale en % de la valeur (50 à 60) ; 0 = minimum légal.
+    #[serde(default)]
+    pub titres_part_patronale: f64,
+    /// Prix mensuel de l'abonnement de transport public (2e classe).
+    #[serde(default)]
+    pub transport_abonnement: f64,
+    /// Acompte versé dans le mois.
+    #[serde(default)]
+    pub acompte: f64,
+    /// Saisie sur salaire notifiée.
+    #[serde(default)]
+    pub saisie: bool,
+    /// Reste dû au créancier de la saisie ; 0 = sans limite (quotité entière).
+    #[serde(default)]
+    pub saisie_creance: f64,
+    /// Pension alimentaire mensuelle recouvrée sur le salaire.
+    #[serde(default)]
+    pub pension: f64,
+    /// Personnes à charge (majorent les seuils du barème de saisie).
+    #[serde(default)]
+    pub personnes_a_charge: u32,
+}
+
+/// Lot I — retenue réglée sur le net : part salariale des titres-restaurant
+/// (dans le net à payer avant impôt), saisie, pension alimentaire et acompte
+/// (après l'impôt à la source).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LigneApresNet {
+    pub code:        String,
+    pub libelle:     String,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub montant:     Decimal,
+    /// false : comprise dans `net_a_payer` ; true : retenue après le PAS.
+    pub apres_impot: bool,
+    /// Calcul en une ligne, chiffres seulement.
+    pub calcul:      String,
+    pub explication: String,
+    pub loi_ref:     Option<String>,
+    /// Dépense de l'employeur hors brut que la ligne entraîne (part patronale
+    /// exonérée des titres-restaurant), comprise dans le coût employeur.
+    #[serde(default, with = "rust_decimal::serde::str_option", skip_serializing_if = "Option::is_none")]
+    pub charge_employeur: Option<Decimal>,
 }
 
 /// Nombre d'indemnités de repas IDCC 0016 saisies pour le mois.
@@ -659,11 +874,83 @@ pub struct LigneMensuelle {
     #[serde(with = "rust_decimal::serde::str")] pub net_a_payer:      Decimal,
     /// Coût employeur avec Fillon régularisé.
     #[serde(with = "rust_decimal::serde::str")] pub cout_employeur:   Decimal,
+    /// Mois sans rémunération (avant l'embauche, après la sortie) : ni
+    /// bulletin, ni plafond, ni SMIC dans les cumuls.
+    #[serde(default)]
+    pub hors_contrat: bool,
+    /// Plafond de la Sécurité sociale du mois, au prorata de la quotité.
+    #[serde(with = "rust_decimal::serde::str")] pub plafond:          Decimal,
+    /// Cumuls depuis janvier, ce mois compris.
+    pub cumuls: CumulsAnnee,
+    /// Régularisations de tranches du mois (lot E) : une ligne par cotisation
+    /// dont l'assiette dépend du plafond, quand l'écart n'est pas nul.
+    #[serde(default)]
+    pub regularisations: Vec<LigneRegularisation>,
+}
+
+/// Méthode de régularisation des cumuls (lot E).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MethodeRegularisation {
+    /// Chaque mois, sur les cumuls depuis janvier.
+    #[default]
+    Progressive,
+    /// Calcul mensuel simple, une seule régularisation en décembre.
+    Annuelle,
+}
+
+/// Un mois de la simulation annuelle : salaire de base, primes typées
+/// (lot D) et heures supp. Le brut du mois = base + primes.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MoisAnnee {
+    #[serde(with = "rust_decimal::serde::str")]
+    pub salaire_base: Decimal,
+    #[serde(default)]
+    pub elements: Vec<ElementRemuneration>,
+    #[serde(default)]
+    pub heures_supp_25: f64,
+    #[serde(default)]
+    pub heures_supp_50: f64,
+}
+
+/// Cumuls depuis janvier, ce mois compris.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CumulsAnnee {
+    /// Rémunération soumise à cotisations.
+    #[serde(with = "rust_decimal::serde::str")] pub brut: Decimal,
+    /// Plafond de la Sécurité sociale (au prorata de la quotité).
+    #[serde(with = "rust_decimal::serde::str")] pub plafond: Decimal,
+    /// SMIC de référence de la réduction générale.
+    #[serde(with = "rust_decimal::serde::str")] pub smic_rg: Decimal,
+    /// Réduction générale appliquée (mensuelle + régularisations).
+    #[serde(with = "rust_decimal::serde::str")] pub reduction: Decimal,
+    /// Assiette de tranche 1 retenue (mois + régularisations).
+    #[serde(with = "rust_decimal::serde::str")] pub tranche_1: Decimal,
+    /// Assiette de tranche 2 retenue (mois + régularisations).
+    #[serde(with = "rust_decimal::serde::str")] pub tranche_2: Decimal,
+}
+
+/// Régularisation de l'assiette d'une cotisation plafonnée sur les cumuls.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LigneRegularisation {
+    pub code: String,
+    pub libelle: String,
+    /// Assiette calculée sur le seul mois.
+    #[serde(with = "rust_decimal::serde::str")] pub base_mois: Decimal,
+    /// Écart d'assiette régularisé (positif ou négatif).
+    #[serde(with = "rust_decimal::serde::str")] pub base: Decimal,
+    #[serde(with = "rust_decimal::serde::str")] pub taux_sal: Decimal,
+    #[serde(with = "rust_decimal::serde::str")] pub taux_pat: Decimal,
+    #[serde(with = "rust_decimal::serde::str")] pub montant_sal: Decimal,
+    #[serde(with = "rust_decimal::serde::str")] pub montant_pat: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SimulationAnnuelle {
     pub annee:  i32,
+    /// Méthode de régularisation appliquée.
+    #[serde(default)]
+    pub regularisation: MethodeRegularisation,
     pub lignes: Vec<LigneMensuelle>,
     #[serde(with = "rust_decimal::serde::str")] pub total_brut:     Decimal,
     #[serde(with = "rust_decimal::serde::str")] pub total_fillon:   Decimal,
@@ -721,6 +1008,14 @@ pub struct Bulletin {
     /// Lignes dont le taux a changé dans les douze mois précédant la paie.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub evolutions: Vec<EvolutionTaux>,
+    /// Lot I — retenues réglées sur le net (titres-restaurant, saisie,
+    /// pension alimentaire, acompte). France privé, vide sinon.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apres_net: Vec<LigneApresNet>,
+    /// Composition de la rémunération dans les assiettes du SMIC, des heures
+    /// supp. et du dixième, et complément SMIC éventuel. France privé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assiettes: Option<AssiettesResult>,
 }
 
 /// Changement de taux d'une cotisation : période en vigueur et précédente.

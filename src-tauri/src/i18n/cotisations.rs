@@ -292,6 +292,54 @@ pub fn t_libelle(code: &str, lang: &str) -> Option<&'static str> {
             "es" => "Compensación estatal de las cargas sobre la ayuda al puesto",
             _ => return None,
         },
+        "TITRES_RESTAURANT" => match lang {
+            "en" => "Meal vouchers — employee share",
+            "de" => "Essensgutscheine — Arbeitnehmeranteil",
+            "nl" => "Maaltijdcheques — werknemersdeel",
+            "it" => "Buoni pasto — quota del dipendente",
+            "es" => "Vales de comida — parte del trabajador",
+            _ => return None,
+        },
+        "TITRES_RESTAURANT_EXCEDENT" => match lang {
+            "en" => "Meal vouchers — non-exempt employer share",
+            "de" => "Essensgutscheine — nicht befreiter Arbeitgeberanteil",
+            "nl" => "Maaltijdcheques — niet-vrijgesteld werkgeversdeel",
+            "it" => "Buoni pasto — quota datoriale non esente",
+            "es" => "Vales de comida — parte empresarial no exenta",
+            _ => return None,
+        },
+        "TRANSPORT_PUBLIC" => match lang {
+            "en" => "Public transport pass reimbursement",
+            "de" => "Erstattung der ÖPNV-Zeitkarte",
+            "nl" => "Vergoeding openbaar-vervoerabonnement",
+            "it" => "Rimborso abbonamento ai trasporti pubblici",
+            "es" => "Reembolso del abono de transporte público",
+            _ => return None,
+        },
+        "SAISIE_SALAIRE" => match lang {
+            "en" => "Wage garnishment",
+            "de" => "Lohnpfändung",
+            "nl" => "Loonbeslag",
+            "it" => "Pignoramento dello stipendio",
+            "es" => "Embargo de salario",
+            _ => return None,
+        },
+        "PENSION_ALIMENTAIRE" => match lang {
+            "en" => "Maintenance payment (deducted from pay)",
+            "de" => "Unterhalt (Zahlung aus dem Lohn)",
+            "nl" => "Alimentatie (betaling uit het loon)",
+            "it" => "Assegno di mantenimento (pagamento sullo stipendio)",
+            "es" => "Pensión alimenticia (pago sobre el salario)",
+            _ => return None,
+        },
+        "ACOMPTE" => match lang {
+            "en" => "Advance on salary",
+            "de" => "Lohnabschlag",
+            "nl" => "Voorschot op loon",
+            "it" => "Acconto sullo stipendio",
+            "es" => "Anticipo de salario",
+            _ => return None,
+        },
         "IDCC16_REPAS_UNIQUE" => match lang {
             "en" => "Single meal allowance",
             "de" => "Einzelmahlzeitzulage",
@@ -1232,6 +1280,14 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
             "es" => " + {prev} € de previsión a cargo del empleador (sin reducción)",
             _ => return None,
         },
+        "CSG_ASSIETTE_RUPTURE" => match lang {
+            "en" => " + {indem} € of taxable severance pay (no allowance)",
+            "de" => " + {indem} € beitragspflichtige Abfindung (ohne Abschlag)",
+            "nl" => " + {indem} € onderworpen ontslagvergoeding (zonder aftrek)",
+            "it" => " + {indem} € di indennità di risoluzione soggetta (senza abbattimento)",
+            "es" => " + {indem} € de indemnización por extinción sujeta (sin reducción)",
+            _ => return None,
+        },
         "CSG_ASSIETTE_HS" => match lang {
             "en" => " − {hs} € × 98.25% of overtime/additional hours (separate line)",
             "de" => " − {hs} € × 98,25 % Über-/Mehrstunden (eigene Zeile)",
@@ -1390,6 +1446,293 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
                 FNAL, la contribución de movilidad y la medicina del trabajo quedan a cargo del ESAT. \
                 Sin cotización por desempleo ni AGS y sin reducción general: el trabajador de un ESAT \
                 no tiene contrato de trabajo.",
+            _ => return None,
+        },
+        "TITRES_RESTAURANT_SANS_VALEUR" => match lang {
+            "en" => "Face value of the voucher not entered: nothing is calculated.",
+            "de" => "Nennwert des Gutscheins nicht erfasst: es wird nichts berechnet.",
+            "nl" => "Nominale waarde van de cheque niet ingevuld: er wordt niets berekend.",
+            "it" => "Valore facciale del buono non inserito: non si calcola nulla.",
+            "es" => "Valor facial del vale no introducido: no se calcula nada.",
+            _ => return None,
+        },
+        "TITRES_RESTAURANT_HORS_FOURCHETTE" => match lang {
+            "en" => "The employer must fund between 50 % and 60 % of the voucher's value (service-public \
+                F21059): {pct} % entered, line refused.",
+            "de" => "Der Arbeitgeber muss zwischen 50 % und 60 % des Gutscheinwerts tragen (service-public \
+                F21059): {pct} % erfasst, Zeile abgelehnt.",
+            "nl" => "De werkgever moet tussen 50 % en 60 % van de waarde van de cheque betalen (service-public \
+                F21059): {pct} % ingevuld, regel geweigerd.",
+            "it" => "Il datore di lavoro deve finanziare tra il 50 % e il 60 % del valore del buono (service-public \
+                F21059): {pct} % inseriti, riga rifiutata.",
+            "es" => "El empleador debe financiar entre el 50 % y el 60 % del valor del vale (service-public \
+                F21059): {pct} % introducidos, línea rechazada.",
+            _ => return None,
+        },
+        "TITRES_RESTAURANT_SANS_PLAFOND" => match lang {
+            "en" => "No exemption limit is built in for this date: only 2026 vouchers are covered \
+                (service-public F21059). Line left at 0 rather than invented.",
+            "de" => "Für dieses Datum ist keine Befreiungsgrenze hinterlegt: nur die Gutscheine 2026 sind \
+                abgedeckt (service-public F21059). Zeile bleibt bei 0, statt erfunden zu werden.",
+            "nl" => "Voor deze datum is geen vrijstellingsgrens opgenomen: alleen de cheques van 2026 zijn \
+                gedekt (service-public F21059). Regel op 0 gelaten in plaats van verzonnen.",
+            "it" => "Nessun limite di esenzione è integrato per questa data: sono coperti solo i buoni 2026 \
+                (service-public F21059). Riga lasciata a 0 anziché inventata.",
+            "es" => "No hay ningún límite de exención integrado para esta fecha: solo se cubren los vales de \
+                2026 (service-public F21059). Línea dejada en 0 en lugar de inventada.",
+            _ => return None,
+        },
+        "TITRES_RESTAURANT" => match lang {
+            "en" => "{n} vouchers of {valeur}, funded at {pct} % by the employer ({patronal} per voucher): \
+                the employee pays the rest, {salarial} per voucher, deducted here from net pay. The \
+                employer share is exempt from contributions up to {limite} per voucher (2026 vouchers, \
+                service-public F21059): {exonere} this month, added to the employer cost, outside gross \
+                pay. One voucher per meal included in the daily working hours. Deducting it from net pay \
+                is payroll practice: the fact sheet only says that this rest is borne by the employee.",
+            "de" => "{n} Gutscheine zu {valeur}, zu {pct} % vom Arbeitgeber finanziert ({patronal} je \
+                Gutschein): den Rest, {salarial} je Gutschein, trägt der Arbeitnehmer; er wird hier vom \
+                Nettolohn einbehalten. Der Arbeitgeberanteil ist bis {limite} je Gutschein beitragsfrei \
+                (Gutscheine 2026, service-public F21059): {exonere} in diesem Monat, den Arbeitgeberkosten \
+                zugerechnet, außerhalb des Bruttos. Ein Gutschein je Mahlzeit innerhalb der täglichen \
+                Arbeitszeit. Der Einbehalt vom Netto ist Abrechnungspraxis: das Merkblatt sagt nur, dass \
+                dieser Rest den Arbeitnehmer trifft.",
+            "nl" => "{n} cheques van {valeur}, voor {pct} % betaald door de werkgever ({patronal} per \
+                cheque): de werknemer betaalt de rest, {salarial} per cheque, hier ingehouden op het \
+                nettoloon. Het werkgeversdeel is vrij van bijdragen tot {limite} per cheque (cheques 2026, \
+                service-public F21059): {exonere} deze maand, bij de werkgeverskosten geteld, buiten het \
+                bruto. Eén cheque per maaltijd binnen de dagelijkse werktijd. Inhouding op het netto is \
+                de praktijk van de loonadministratie: de fiche zegt alleen dat deze rest voor de werknemer is.",
+            "it" => "{n} buoni da {valeur}, finanziati al {pct} % dal datore di lavoro ({patronal} per \
+                buono): il dipendente paga il resto, {salarial} per buono, trattenuto qui sul netto. La \
+                quota datoriale è esente da contributi entro {limite} per buono (buoni 2026, \
+                service-public F21059): {exonere} questo mese, aggiunti al costo del datore, fuori dal \
+                lordo. Un buono per pasto compreso nell'orario di lavoro giornaliero. La trattenuta sul \
+                netto è prassi delle buste paga: la scheda dice solo che questo resto è a carico del dipendente.",
+            "es" => "{n} vales de {valeur}, financiados al {pct} % por el empleador ({patronal} por vale): \
+                el trabajador paga el resto, {salarial} por vale, descontado aquí del neto. La parte \
+                empresarial está exenta de cotizaciones hasta {limite} por vale (vales 2026, \
+                service-public F21059): {exonere} este mes, sumados al coste empresarial, fuera del \
+                bruto. Un vale por comida incluida en el horario de trabajo diario. Descontarlo del neto \
+                es práctica de nómina: la ficha solo dice que este resto corre a cargo del trabajador.",
+            _ => return None,
+        },
+        "TITRES_RESTAURANT_AU_DELA" => match lang {
+            "en" => "The employer share exceeds this limit by {excedent} per voucher: the excess is added \
+                back to gross pay (benefit line).",
+            "de" => "Der Arbeitgeberanteil überschreitet diese Grenze um {excedent} je Gutschein: der \
+                Überschuss wird dem Brutto zugerechnet (Sachbezugszeile).",
+            "nl" => "Het werkgeversdeel overschrijdt deze grens met {excedent} per cheque: het surplus wordt \
+                bij het bruto opgeteld (regel voordeel in natura).",
+            "it" => "La quota datoriale supera questo limite di {excedent} per buono: l'eccedenza è \
+                reintegrata nel lordo (riga di fringe benefit).",
+            "es" => "La parte empresarial supera este límite en {excedent} por vale: el exceso se reintegra \
+                en el bruto (línea de retribución en especie).",
+            _ => return None,
+        },
+        "TITRES_RESTAURANT_EXCEDENT" => match lang {
+            "en" => "The employer share of {patronal} per voucher exceeds the exemption limit of {limite}: \
+                the excess fraction is added back to the social contribution base (service-public \
+                F21059). Added to gross pay, it is deducted from net pay since it was provided in \
+                vouchers. It also enters taxable net pay: its tax treatment has not been checked, it \
+                follows here that of contributions.",
+            "de" => "Der Arbeitgeberanteil von {patronal} je Gutschein überschreitet die Befreiungsgrenze \
+                von {limite}: der übersteigende Teil wird der Beitragsbemessungsgrundlage zugerechnet \
+                (service-public F21059). Dem Brutto zugerechnet, wird er vom Netto einbehalten, da er in \
+                Gutscheinen geleistet wurde. Er geht auch in das steuerpflichtige Netto ein: seine \
+                steuerliche Behandlung wurde nicht geprüft, sie folgt hier der der Beiträge.",
+            "nl" => "Het werkgeversdeel van {patronal} per cheque overschrijdt de vrijstellingsgrens van \
+                {limite}: het meerdere wordt bij de grondslag van de sociale bijdragen gevoegd \
+                (service-public F21059). Bij het bruto opgeteld, wordt het op het netto ingehouden omdat \
+                het in cheques is verstrekt. Het telt ook mee in het belastbare netto: de fiscale \
+                behandeling is niet nagelezen en volgt hier die van de bijdragen.",
+            "it" => "La quota datoriale di {patronal} per buono supera il limite di esenzione di {limite}: \
+                la frazione eccedente è reintegrata nella base dei contributi sociali (service-public \
+                F21059). Aggiunta al lordo, è trattenuta sul netto perché fornita in buoni. Entra anche \
+                nel netto imponibile: il regime fiscale non è stato verificato, segue qui quello dei contributi.",
+            "es" => "La parte empresarial de {patronal} por vale supera el límite de exención de {limite}: \
+                la fracción excedente se reintegra en la base de cotización (service-public F21059). \
+                Sumada al bruto, se descuenta del neto porque se entregó en vales. También entra en el \
+                neto imponible: su régimen fiscal no se ha verificado, sigue aquí el de las cotizaciones.",
+            _ => return None,
+        },
+        "TRANSPORT_PUBLIC" => match lang {
+            "en" => "Mandatory reimbursement of 50 % of the public transport pass (C. trav. art. L3261-2 and \
+                R3261-1), at the 2nd-class fare and on the shortest route (R3261-3): 50 % of {prix}. \
+                Exempt from income tax (service-public F19846), paid net, outside gross pay. Its \
+                exemption from contributions and CSG has not been checked (BOSS): it is assumed here.",
+            "de" => "Pflichterstattung von 50 % der ÖPNV-Zeitkarte (C. trav. Art. L3261-2 und R3261-1), zum \
+                Tarif der 2. Klasse und auf der kürzesten Strecke (R3261-3): 50 % von {prix}. \
+                Einkommensteuerfrei (service-public F19846), netto gezahlt, außerhalb des Bruttos. Die \
+                Befreiung von Beiträgen und CSG wurde nicht geprüft (BOSS): sie wird hier angenommen.",
+            "nl" => "Verplichte vergoeding van 50 % van het openbaar-vervoerabonnement (C. trav. art. L3261-2 \
+                en R3261-1), tegen het tarief 2e klas en over de kortste route (R3261-3): 50 % van \
+                {prix}. Vrij van inkomstenbelasting (service-public F19846), netto betaald, buiten het \
+                bruto. De vrijstelling van bijdragen en CSG is niet nagelezen (BOSS): ze wordt hier verondersteld.",
+            "it" => "Rimborso obbligatorio del 50 % dell'abbonamento ai trasporti pubblici (C. trav. art. \
+                L3261-2 e R3261-1), alla tariffa di 2a classe e sul tragitto più breve (R3261-3): 50 % \
+                di {prix}. Esente da imposta sul reddito (service-public F19846), pagato al netto, fuori \
+                dal lordo. L'esenzione da contributi e CSG non è stata verificata (BOSS): qui è presunta.",
+            "es" => "Reembolso obligatorio del 50 % del abono de transporte público (C. trav. art. L3261-2 y \
+                R3261-1), a la tarifa de 2.ª clase y por el trayecto más corto (R3261-3): 50 % de \
+                {prix}. Exento del impuesto sobre la renta (service-public F19846), pagado en neto, fuera \
+                del bruto. Su exención de cotizaciones y de la CSG no se ha verificado (BOSS): aquí se supone.",
+            _ => return None,
+        },
+        "TRANSPORT_PUBLIC_MI_TEMPS" => match lang {
+            "en" => "Less than half-time: reimbursement in proportion to the hours worked compared with a \
+                half-time, {etp} % / 50 % (F19846), i.e. {total}.",
+            "de" => "Weniger als Halbzeit: Erstattung im Verhältnis der gearbeiteten Stunden zu einer \
+                Halbzeitstelle, {etp} % / 50 % (F19846), also {total}.",
+            "nl" => "Minder dan halftijds: vergoeding naar verhouding van de gewerkte uren ten opzichte van \
+                een halftijdse baan, {etp} % / 50 % (F19846), dus {total}.",
+            "it" => "Meno di un part-time al 50 %: rimborso in proporzione alle ore lavorate rispetto a un \
+                mezzo tempo, {etp} % / 50 % (F19846), cioè {total}.",
+            "es" => "Menos de media jornada: reembolso en proporción a las horas trabajadas respecto de una \
+                media jornada, {etp} % / 50 % (F19846), es decir {total}.",
+            _ => return None,
+        },
+        "PENSION_ALIMENTAIRE" => match lang {
+            "en" => "Maintenance recovered from the salary: it may be taken from the whole pay and is charged \
+                first to the non-seizable fraction, then to the seizable fraction (C. trav. art. L3252-5), \
+                leaving the employee {rsa}, the RSA for a single person (art. R3252-5). This month: {p1} \
+                from the non-seizable fraction ({insaisissable}), {p2} from the seizable fraction ({quotite}).",
+            "de" => "Unterhalt, aus dem Lohn eingezogen: er kann auf den gesamten Lohn zugreifen und wird \
+                zuerst auf den unpfändbaren, dann auf den pfändbaren Teil angerechnet (C. trav. Art. \
+                L3252-5), wobei dem Arbeitnehmer {rsa} bleiben, das RSA einer alleinstehenden Person (Art. \
+                R3252-5). Diesen Monat: {p1} aus dem unpfändbaren Teil ({insaisissable}), {p2} aus dem \
+                pfändbaren Teil ({quotite}).",
+            "nl" => "Alimentatie, op het loon verhaald: ze mag op het hele loon worden genomen en gaat eerst \
+                af van het niet-vatbare deel, daarna van het vatbare deel (C. trav. art. L3252-5), waarbij \
+                de werknemer {rsa} houdt, het RSA voor een alleenstaande (art. R3252-5). Deze maand: {p1} \
+                uit het niet-vatbare deel ({insaisissable}), {p2} uit het vatbare deel ({quotite}).",
+            "it" => "Mantenimento recuperato sullo stipendio: può gravare sull'intera retribuzione e si imputa \
+                prima sulla quota impignorabile, poi su quella pignorabile (C. trav. art. L3252-5), \
+                lasciando al dipendente {rsa}, l'RSA di una persona sola (art. R3252-5). Questo mese: {p1} \
+                sulla quota impignorabile ({insaisissable}), {p2} sulla quota pignorabile ({quotite}).",
+            "es" => "Pensión alimenticia cobrada sobre el salario: puede recaer sobre toda la retribución y se \
+                imputa primero a la fracción inembargable y luego a la embargable (C. trav. art. L3252-5), \
+                dejando al trabajador {rsa}, el RSA de una persona sola (art. R3252-5). Este mes: {p1} de \
+                la fracción inembargable ({insaisissable}), {p2} de la fracción embargable ({quotite}).",
+            _ => return None,
+        },
+        "PENSION_ALIMENTAIRE_RESTE" => match lang {
+            "en" => "{reste} not recovered this month.",
+            "de" => "{reste} in diesem Monat nicht eingezogen.",
+            "nl" => "{reste} deze maand niet verhaald.",
+            "it" => "{reste} non recuperati questo mese.",
+            "es" => "{reste} no cobrados este mes.",
+            _ => return None,
+        },
+        "SAISIE_SALAIRE" => match lang {
+            "en" => "The seizable part is computed on pay net of contributions and of income tax withheld \
+                at source, excluding expense reimbursements (C. trav. art. L3252-3): {base} this month. \
+                Annual scale of article R3252-2 (decree no. 2025-1299), thresholds raised by \
+                {majoration} for {personnes} dependant(s) (art. R3252-3), then brought down to the \
+                month: {quotite} seizable. The employee keeps in all cases {rsa}, the RSA for a single \
+                person (art. R3252-5). The scale applies in principle to the pay of the last twelve \
+                months (service-public F115): a single month takes a twelfth of it.",
+            "de" => "Der pfändbare Teil wird auf den Lohn nach Beiträgen und nach der Quellensteuer berechnet, \
+                ohne Kostenerstattungen (C. trav. Art. L3252-3): {base} in diesem Monat. Jahrestabelle \
+                des Artikels R3252-2 (Dekret Nr. 2025-1299), Schwellen um {majoration} für {personnes} \
+                unterhaltsberechtigte Person(en) erhöht (Art. R3252-3), dann auf den Monat umgerechnet: \
+                {quotite} pfändbar. Dem Arbeitnehmer bleiben in jedem Fall {rsa}, das RSA einer \
+                alleinstehenden Person (Art. R3252-5). Die Tabelle gilt grundsätzlich für die Löhne der \
+                letzten zwölf Monate (service-public F115): ein einzelner Monat nimmt ein Zwölftel.",
+            "nl" => "Het vatbare deel wordt berekend op het loon na bijdragen en na de bronheffing, zonder \
+                kostenvergoedingen (C. trav. art. L3252-3): {base} deze maand. Jaarschaal van artikel \
+                R3252-2 (decreet nr. 2025-1299), drempels verhoogd met {majoration} voor {personnes} \
+                persoon/personen ten laste (art. R3252-3), daarna naar de maand omgerekend: {quotite} \
+                vatbaar. De werknemer houdt in elk geval {rsa}, het RSA voor een alleenstaande (art. \
+                R3252-5). De schaal geldt in principe voor het loon van de laatste twaalf maanden \
+                (service-public F115): een losse maand neemt er een twaalfde van.",
+            "it" => "La quota pignorabile si calcola sulla retribuzione al netto dei contributi e \
+                dell'imposta trattenuta alla fonte, esclusi i rimborsi spese (C. trav. art. L3252-3): \
+                {base} questo mese. Tabella annua dell'articolo R3252-2 (decreto n. 2025-1299), soglie \
+                aumentate di {majoration} per {personnes} persona/e a carico (art. R3252-3), poi \
+                ricondotte al mese: {quotite} pignorabili. Il dipendente conserva in ogni caso {rsa}, \
+                l'RSA di una persona sola (art. R3252-5). La tabella riguarda in linea di principio le \
+                retribuzioni degli ultimi dodici mesi (service-public F115): un mese isolato ne prende \
+                un dodicesimo.",
+            "es" => "La parte embargable se calcula sobre la retribución neta de cotizaciones y del impuesto \
+                retenido en origen, sin los reembolsos de gastos (C. trav. art. L3252-3): {base} este \
+                mes. Baremo anual del artículo R3252-2 (decreto n.º 2025-1299), umbrales aumentados en \
+                {majoration} por {personnes} persona(s) a cargo (art. R3252-3) y luego llevados al mes: \
+                {quotite} embargables. El trabajador conserva en todo caso {rsa}, el RSA de una persona \
+                sola (art. R3252-5). El baremo se aplica en principio a los salarios de los últimos doce \
+                meses (service-public F115): un mes aislado toma una doceava parte.",
+            _ => return None,
+        },
+        "SAISIE_SALAIRE_APRES_PENSION" => match lang {
+            "en" => "The maintenance payment has already taken {p2} of it.",
+            "de" => "Der Unterhalt hat davon bereits {p2} genommen.",
+            "nl" => "De alimentatie heeft daar al {p2} van genomen.",
+            "it" => "Il mantenimento ne ha già preso {p2}.",
+            "es" => "La pensión alimenticia ya ha tomado {p2}.",
+            _ => return None,
+        },
+        "SAISIE_SALAIRE_SOLDE" => match lang {
+            "en" => "Limited to the remaining debt, {creance}.",
+            "de" => "Auf die Restschuld begrenzt, {creance}.",
+            "nl" => "Beperkt tot de resterende schuld, {creance}.",
+            "it" => "Limitata al debito residuo, {creance}.",
+            "es" => "Limitada a la deuda pendiente, {creance}.",
+            _ => return None,
+        },
+        "SAISIE_SANS_BAREME" => match lang {
+            "en" => "No garnishment scale, or no RSA amount, is built in for this date: the simulator covers \
+                the 2026 scale and the RSA known since 01/04/2026. Amount left at 0 rather than invented.",
+            "de" => "Für dieses Datum ist keine Pfändungstabelle oder kein RSA-Betrag hinterlegt: der \
+                Simulator deckt die Tabelle 2026 und das seit dem 01.04.2026 bekannte RSA ab. Betrag \
+                bleibt bei 0, statt erfunden zu werden.",
+            "nl" => "Voor deze datum is geen beslagschaal of geen RSA-bedrag opgenomen: de simulator dekt de \
+                schaal 2026 en het RSA dat sinds 01/04/2026 bekend is. Bedrag op 0 gelaten in plaats van verzonnen.",
+            "it" => "Nessuna tabella di pignoramento, o nessun importo dell'RSA, è integrata per questa data: \
+                il simulatore copre la tabella 2026 e l'RSA noto dal 01/04/2026. Importo lasciato a 0 \
+                anziché inventato.",
+            "es" => "No hay baremo de embargo, ni importe del RSA, integrado para esta fecha: el simulador \
+                cubre el baremo de 2026 y el RSA conocido desde el 01/04/2026. Importe dejado en 0 en \
+                lugar de inventado.",
+            _ => return None,
+        },
+        "ACOMPTE" => match lang {
+            "en" => "Advance already paid during the month, deducted from the net still to be paid. A \
+                monthly-paid employee is entitled to it on request, for a fortnight, up to half of the \
+                monthly pay (C. trav. art. L3242-1; service-public F2308).",
+            "de" => "Bereits im Monat gezahlter Abschlag, vom noch zu zahlenden Netto abgezogen. Der \
+                Monatslohnempfänger hat auf Antrag Anspruch darauf, für einen halben Monat, bis zur \
+                Hälfte des Monatslohns (C. trav. Art. L3242-1; service-public F2308).",
+            "nl" => "In de maand al betaald voorschot, afgetrokken van het nog te betalen netto. De \
+                werknemer met maandloon heeft er op verzoek recht op, voor een halve maand, tot de helft \
+                van het maandloon (C. trav. art. L3242-1; service-public F2308).",
+            "it" => "Acconto già versato nel mese, dedotto dal netto ancora da pagare. Il dipendente mensilizzato \
+                vi ha diritto su richiesta, per una quindicina, fino alla metà della retribuzione mensile \
+                (C. trav. art. L3242-1; service-public F2308).",
+            "es" => "Anticipo ya pagado en el mes, deducido del neto que queda por pagar. El trabajador \
+                mensualizado tiene derecho a él a petición, por una quincena, hasta la mitad de la \
+                retribución mensual (C. trav. art. L3242-1; service-public F2308).",
+            _ => return None,
+        },
+        "ACOMPTE_AU_DELA" => match lang {
+            "en" => "Here it exceeds half of the month's net after tax ({moitie}): beyond that it is no \
+                longer the statutory advance, the employer may refuse it (F2308).",
+            "de" => "Hier übersteigt er die Hälfte des Monatsnettos nach Steuern ({moitie}): darüber hinaus \
+                ist es kein gesetzlicher Abschlag mehr, der Arbeitgeber kann ihn verweigern (F2308).",
+            "nl" => "Hier overschrijdt het de helft van het netto van de maand na belasting ({moitie}): \
+                daarboven is het geen wettelijk voorschot meer, de werkgever mag het weigeren (F2308).",
+            "it" => "Qui supera la metà del netto del mese dopo le imposte ({moitie}): oltre, non è più \
+                l'acconto dovuto per legge, il datore può rifiutarlo (F2308).",
+            "es" => "Aquí supera la mitad del neto del mes después de impuestos ({moitie}): más allá, ya no \
+                es el anticipo legal, el empleador puede negarlo (F2308).",
+            _ => return None,
+        },
+        "ACOMPTE_NEGATIF" => match lang {
+            "en" => "It exceeds the remaining net ({reste}): net paid is negative, it is an overpayment.",
+            "de" => "Er übersteigt das verbleibende Netto ({reste}): das ausgezahlte Netto ist negativ, es \
+                ist eine Überzahlung.",
+            "nl" => "Het overschrijdt het resterende netto ({reste}): het betaalde netto is negatief, het is \
+                een te veel betaald bedrag.",
+            "it" => "Supera il netto residuo ({reste}): il netto pagato è negativo, è un pagamento in eccesso.",
+            "es" => "Supera el neto restante ({reste}): el neto pagado es negativo, es un pago en exceso.",
             _ => return None,
         },
         "IDCC16_FRAIS" => match lang {

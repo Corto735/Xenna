@@ -23,7 +23,7 @@ use xenna_paie_lib::{
     contrat::{pdf as contrat_pdf, ContratPdf, ReponsePdf},
     paie_pdf::{pdf as bulletin_pdf, BulletinPdf},
     altcha::{generate_challenge, verify_solution, AltchaChallenge},
-    calculs::{generer_annee, generer_bulletin},
+    calculs::{generer_annee_mois, generer_bulletin, mois_constants},
     ccn::ccn_router,
     db::{init_db, ContextPaie},
     pages::pages_router,
@@ -63,6 +63,12 @@ struct AnneeReq {
     // Nombre de salariés (réduction générale) ; absent : défaut du moteur.
     #[serde(default)]
     effectif: Option<String>,
+    // Grille des 12 mois (lot E) ; absente : salaire constant + 13e mois.
+    #[serde(default)]
+    mois: Option<Vec<xenna_paie_lib::models::MoisAnnee>>,
+    // Méthode de régularisation ; absente : progressive.
+    #[serde(default)]
+    regularisation: Option<xenna_paie_lib::models::MethodeRegularisation>,
 }
 
 fn default_etp_100() -> f64 { 100.0 }
@@ -600,7 +606,19 @@ async fn handle_annee(
         ));
     }
 
-    let sim = generer_annee(&pool, brut, req.statut, req.annee, req.etp, req.effectif)
+    let mois = req.mois.unwrap_or_else(|| mois_constants(brut));
+    // Même borne que le brut saisi, mois par mois, primes comprises.
+    let hors_limites = mois.iter().any(|m| {
+        let brut_mois = m.salaire_base + m.elements.iter().map(|e| e.montant).sum::<Decimal>();
+        m.salaire_base < Decimal::ZERO || brut_mois > dec!(1_000_000)
+            || m.elements.iter().any(|e| e.montant < Decimal::ZERO)
+            || !(0.0..=300.0).contains(&m.heures_supp_25) || !(0.0..=300.0).contains(&m.heures_supp_50)
+    });
+    if hors_limites {
+        return Err(ApiError("Mois hors limites (brut du mois ≤ 1 000 000 €, heures ≤ 300)".into()));
+    }
+    let sim = generer_annee_mois(&pool, &mois, req.statut, req.annee, req.etp, req.effectif,
+                                 req.regularisation.unwrap_or_default())
         .await
         .map_err(|e| {
             tracing::error!("generer_annee error: {:?}", e);

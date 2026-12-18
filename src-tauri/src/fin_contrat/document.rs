@@ -143,14 +143,30 @@ fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Sold
     let soussigne = if sal.femme() { "soussignée" } else { "soussigné" };
     let mois = format!("{} {}", MOIS[chrono::Datelike::month0(&s.sortie) as usize], chrono::Datelike::year(&s.sortie));
 
+    let ligne_mois = if s.preavis_compense {
+        format!("Indemnité compensatrice de préavis, {mois} (dispense d'exécution à l'initiative de l'employeur)")
+    } else {
+        format!("Salaire du mois de {mois}")
+    };
     let mut elements = vec![(
         if s.jours_presence_mois == s.jours_mois {
-            format!("Salaire du mois de {mois}")
+            ligne_mois
         } else {
-            format!("Salaire de {mois} au prorata ({} jours sur {})", s.jours_presence_mois, s.jours_mois)
+            format!("{ligne_mois}, au prorata : {} jours {} sur {}", s.jours_presence_mois, s.prorata.nom(), s.jours_mois)
         },
         eur(s.salaire_mois),
     )];
+    if let Some((precarite, base)) = s.precarite {
+        elements.push((
+            format!(
+                "Indemnité de fin de contrat (précarité) : 10 % de la rémunération brute totale versée du {} au {} ({} €), art. L1243-8 du code du travail",
+                date_longue(s.embauche),
+                date_longue(s.sortie),
+                euros(base),
+            ),
+            eur(precarite),
+        ));
+    }
     let c = &s.conges;
     elements.push((
         format!(
@@ -158,22 +174,34 @@ fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Sold
             c.jours,
             date_longue(c.debut_periode),
             date_longue(s.sortie),
-            "1/10e",
+            if s.precarite.is_some() { "1/10e, précarité comprise" } else { "1/10e" },
             euros(c.dixieme),
             euros(c.maintien),
         ),
         eur(c.indemnite),
     ));
     if let Some(i) = &s.indemnite {
-        elements.push((
-            format!(
-                "{} — {}{}",
-                i.libelle,
-                i.formule,
-                if i.soumise { " ; soumise à cotisations et à l'impôt" } else { " ; exonérée de cotisations, de CSG/CRDS et d'impôt dans la limite du montant légal" }
-            ),
-            eur(i.montant),
-        ));
+        let titre = if i.montant > i.legal {
+            format!("{} versée (minimum légal : {} € — {})", i.libelle, euros(i.legal), i.formule)
+        } else {
+            format!("{} — {}", i.libelle, i.formule)
+        };
+        elements.push((titre, eur(i.montant)));
+        if i.soumise {
+            elements.push(("    entièrement soumise aux cotisations, à la CSG/CRDS (sans abattement) et à l'impôt".into(), eur(i.montant)));
+        } else {
+            let parts = [
+                ("    dont exonérée de cotisations, de CSG/CRDS et d'impôt", i.exoneree_csg),
+                ("    dont exonérée de cotisations et d'impôt, soumise à la CSG/CRDS", i.csg_seule()),
+                ("    dont soumise à cotisations et à la CSG/CRDS, exonérée d'impôt", i.exoneree_impot - i.exoneree_cotisations),
+                ("    dont soumise à cotisations, à la CSG/CRDS et à l'impôt", i.imposable()),
+            ];
+            for (libelle, montant) in parts {
+                if montant > Decimal::ZERO {
+                    elements.push((libelle.into(), eur(montant)));
+                }
+            }
+        }
     }
 
     let pas = if s.pas_personnalise { "taux personnalisé" } else { "taux par défaut" };
@@ -181,7 +209,7 @@ fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Sold
         ("Total brut".to_string(), eur(s.brut_total)),
         ("Cotisations et contributions salariales (part soumise)".to_string(), format!("− {}", eur(s.retenues))),
         ("Net à payer avant impôt sur le revenu".to_string(), eur(s.net_avant_impot)),
-        (format!("Prélèvement à la source ({pas} de {} %)", euros(s.pas_taux)), format!("− {}", eur(s.pas_montant))),
+        (format!("Prélèvement à la source ({pas} de {} %)", euros(s.pas_taux * Decimal::from(100))), format!("− {}", eur(s.pas_montant))),
     ];
 
     let mut blocs = vec![
@@ -207,6 +235,18 @@ fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Sold
         Bloc::Tableau { lignes: elements, total: None },
         Bloc::Intertitre("Du brut au net".into()),
         Bloc::Tableau { lignes: net, total: Some(("Net payé".into(), eur(s.net_paye))) },
+    ];
+    if let Some(i) = &s.indemnite {
+        if let Some((taux, montant)) = i.contribution_patronale {
+            blocs.push(Bloc::Note(format!(
+                "À la charge de l'employeur, sans effet sur le net : contribution patronale spécifique de {} % sur la part de l'indemnité exonérée de cotisations ({} €), soit {} (service-public F31539).",
+                (taux * Decimal::from(100)).normalize(),
+                euros(i.exoneree_cotisations),
+                eur(montant),
+            )));
+        }
+    }
+    blocs.extend([
         Bloc::Para(
             "Le présent reçu peut être dénoncé dans les six mois qui suivent sa signature, délai au-delà duquel il devient libératoire pour l'employeur pour les sommes qui y sont mentionnées (article L1234-20 du code du travail).".into(),
         ),
@@ -220,7 +260,7 @@ fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Sold
             ],
         },
         Bloc::Intertitre("Hypothèses du simulateur".into()),
-    ];
+    ]);
     for h in &s.hypotheses {
         blocs.push(Bloc::Note(format!("– {h}")));
     }
@@ -263,7 +303,8 @@ fn certificat(sal: &SalarieGaab, _motif: Motif, e: &Employeur, s: &Solde) -> Doc
         Some(m) => format!(
             "{il} bénéficie du maintien des garanties collectives de complémentaire santé et de prévoyance de l'entreprise (portabilité, article L911-8 du code de la sécurité sociale), sous réserve de sa prise en charge par l'assurance chômage, pendant la durée de cette prise en charge et au plus {m} mois."
         ),
-        None => "La rupture résultant d'une démission, le maintien des garanties collectives de complémentaire santé et de prévoyance (portabilité, article L911-8 du code de la sécurité sociale) ne lui est ouvert que si sa démission est reconnue légitime par l'assurance chômage.".to_string(),
+        None if _motif == Motif::Demission => "La rupture résultant d'une démission, le maintien des garanties collectives de complémentaire santé et de prévoyance (portabilité, article L911-8 du code de la sécurité sociale) ne lui est ouvert que si sa démission est reconnue légitime par l'assurance chômage.".to_string(),
+        None => "Le maintien des garanties collectives de complémentaire santé et de prévoyance (portabilité, article L911-8 du code de la sécurité sociale) ne lui est ouvert que s'il est pris en charge par l'assurance chômage.".to_string(),
     }));
     blocs.extend([
         Bloc::Para("Le présent certificat est délivré pour servir et valoir ce que de droit.".into()),
@@ -299,6 +340,10 @@ fn portabilite(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Solde) -> Doc
         Some(_) => format!(
             "La rupture de votre contrat ({}) ouvre droit, sous réserve de votre prise en charge par l'assurance chômage, au maintien de vos garanties. Votre dernier contrat a duré {duree_contrat} : le maintien ne peut pas dépasser cette durée, ni celle de votre indemnisation par l'assurance chômage.",
             motif.libelle().to_lowercase()
+        ),
+        None if motif != Motif::Demission => format!(
+            "Votre contrat prend fin par un {}. Le maintien de vos garanties suppose une prise en charge par l'assurance chômage : si c'est votre cas, les conditions ci-dessous s'appliquent ; sinon, le maintien à titre individuel décrit plus bas vous reste ouvert pour les frais de santé.",
+            if motif == Motif::MiseRetraite { "mise à la retraite" } else { "départ volontaire à la retraite" }
         ),
         None => "Vous avez démissionné. Une démission n'ouvre droit à l'assurance chômage, et donc au maintien de vos garanties, que si elle est reconnue légitime. Si c'est votre cas, les conditions ci-dessous s'appliquent ; sinon, le maintien à titre individuel décrit plus bas vous reste ouvert pour les frais de santé.".to_string(),
     };

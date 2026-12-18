@@ -77,7 +77,7 @@ fn salarie_base(pays: Pays, brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None,
     }
 }
 
@@ -118,9 +118,11 @@ async fn au_dessus_du_plafond() {
 }
 
 /// Petit salaire : 500 €/mois × 12 = 6 000 € → 3 trimestres (6 000 ÷ 1 803).
+/// Temps partiel à 25 % : le SMIC du mois (1 867,02 × 0,25 = 466,76 €) reste
+/// sous 500 €, aucun complément différentiel ne s'ajoute (lot D).
 #[tokio::test]
 async fn petit_salaire_moins_de_quatre_trimestres() {
-    let d = droits(Pays::France, "500", "2026-06-30").await.unwrap();
+    let d = droits_de(|s| s.etp = 25.0, "500", "2026-06-30").await;
     assert_eq!(d.trimestres_an, 3);
 }
 

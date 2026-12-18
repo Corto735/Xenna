@@ -55,6 +55,12 @@ pub fn generer_bulletin(salarie: Salarie, ctx: &ContextPaie, absence: Option<&Ab
     if matches!(bulletin.salarie.pays, Pays::France | Pays::FonctionPublique) {
         bulletin.pas = super::pas::calculer(&bulletin.salarie, bulletin.net_imposable, ctx);
     }
+    // Lot I — saisie, pension alimentaire, acompte : après l'impôt, dont la
+    // base de la saisie dépend (C. trav. L3252-3).
+    if bulletin.salarie.pays == Pays::France {
+        let retenues = super::apres_net::retenues_apres_impot(&bulletin, ctx);
+        bulletin.apres_net.extend(retenues);
+    }
     // Taux qui ont changé dans les douze mois : seulement si la ligne affiche
     // bien le taux de la base (une ligne calculée — réduction générale,
     // forfait — n'a pas de « taux de la période » à comparer).
@@ -77,7 +83,7 @@ pub fn generer_bulletin(salarie: Salarie, ctx: &ContextPaie, absence: Option<&Ab
     // Droits à la retraite du mois : régime général et Agirc-Arrco (privé).
     if bulletin.salarie.pays == Pays::France {
         bulletin.droits = super::droits::calculer(&bulletin, ctx);
-        bulletin.alertes = super::alertes::controler(&bulletin.salarie, ctx);
+        bulletin.alertes = super::alertes::controler(&bulletin.salarie, bulletin.assiettes.as_ref(), ctx);
     } else if bulletin.salarie.pays != Pays::FonctionPublique {
         bulletin.alertes.extend(super::alertes::lignes_sans_montant(&bulletin.cotisations));
     }
@@ -140,28 +146,51 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
         Pays::France            => {}
     }
 
+    // Lot D — éléments typés et complément différentiel SMIC, posé AVANT tout
+    // calcul : il fait partie du salaire du mois (retenue d'absence, maintien,
+    // taux des heures supp. et dixième le voient). Le bulletin rend la saisie
+    // telle quelle (`salarie_saisi`) ; le complément vit dans `assiettes`.
+    // Avantages en nature évalués sur le brut saisi : ils entrent dans la
+    // comparaison au SMIC (F2300).
+    let salarie_saisi = salarie.clone();
+    let an_saisi = super::avantages_nature::total(
+        &super::avantages_nature::valoriser(&salarie, salarie.salaire_brut, ctx));
+    let complement = super::elements::complement_smic(&salarie, an_saisi, ctx);
+    let salarie = super::elements::avec_complement(&salarie, complement);
+    let assiettes = (!salarie.esat)
+        .then(|| super::elements::composition(&salarie, an_saisi, complement, ctx));
+
     // Brut mensuel plein = référence pour le SJB des IJSS et le per-day du maintien.
-    let base_ref = salarie.salaire_brut;
+    // Le 13e mois et la prime exceptionnelle du mois n'y entrent pas : une
+    // absence ne les réduit pas (lot D). Ils reviennent dans l'assiette.
+    let hors_prorata = super::elements::hors_prorata(&salarie);
+    let base_ref = salarie.salaire_brut - hors_prorata;
     let anciennete = salarie.anciennete.unwrap_or(1).clamp(0, 100);
     // Dispatch par type d'arrêt : "conge" → congés payés (retenue + indemnité
     // max maintien/dixième, sans IJSS) ; sinon → compute_absence, qui gère
     // "maladie" (IJSS + maintien), "pro" (AT/MP : IJSS 60 %/80 % sans carence,
     // maintien sans carence) et "sans_solde" (retenue sèche).
     let est_conge = absence.map(|a| a.type_arret == "conge").unwrap_or(false);
-    let conges_res = if est_conge {
-        absence.and_then(|a| super::conges_payes::compute_conges(base_ref, a))
-    } else {
-        None
-    };
-    let mut absence_res = if est_conge { None } else {
-        absence.and_then(|a| super::absence::compute_absence(base_ref, a, anciennete, salarie.alsace_moselle, ctx))
-    };
 
     // Heures supplémentaires / complémentaires : majoration ajoutée au brut, puis
     // réduction salariale, déduction patronale et exonération d'impôt. Le gain majoré
     // s'ajoute par-dessus le brut (éventuellement déjà ajusté par l'absence).
     let hs = super::heures_sup::calculer(&salarie, ctx);
     let gain_hs_total = hs.as_ref().map(|h| h.gain_total).unwrap_or(Decimal::ZERO);
+
+    // Dixième des congés payés : éléments mensuels admis (lot D) + heures
+    // supp. STRUCTURELLES, qui reviennent chaque mois. Les heures ponctuelles
+    // d'un mois isolé ne disent rien de l'année : écartées (hypothèse).
+    let mensuel_dixieme = super::elements::assiette_dixieme(&salarie, an_saisi)
+        + hs.as_ref().map(|h| h.result.gain_hs_struct).unwrap_or(Decimal::ZERO);
+    let conges_res = if est_conge {
+        absence.and_then(|a| super::conges_payes::compute_conges(base_ref, mensuel_dixieme, a))
+    } else {
+        None
+    };
+    let mut absence_res = if est_conge { None } else {
+        absence.and_then(|a| super::absence::compute_absence(base_ref, a, anciennete, salarie.alsace_moselle, ctx))
+    };
 
     // Assiette de RÉFÉRENCE : brut plein − retenue + maintien (+ HS), AVANT
     // déduction des IJSS. C'est le bulletin « neutre » qui fixe le net cible de
@@ -172,11 +201,15 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
         // Pas d'IJSS → la garantie du net ci-dessous ne s'active pas.
         (None, Some(c)) => (base_ref - c.retenue + c.indemnite).max(Decimal::ZERO) + gain_hs_total,
         _ => base_ref + gain_hs_total,
-    };
+    } + hors_prorata;
     // Avantages en nature : valorisés sur la rémunération en espèces du mois
     // (tranche du barème logement), puis ajoutés à l'assiette — ils sont soumis
     // comme un salaire — et retenus sur le net plus bas.
-    let avantages_nature = super::avantages_nature::valoriser(&salarie, assiette_ref, ctx);
+    let mut avantages_nature = super::avantages_nature::valoriser(&salarie, assiette_ref, ctx);
+    // Lot I — titres-restaurant : la part patronale au-delà de la limite
+    // d'exonération est réintégrée dans l'assiette, comme un avantage en nature.
+    let titres = super::apres_net::titres_restaurant(&salarie, ctx);
+    avantages_nature.extend(titres.excedent.clone());
     let an_total = super::avantages_nature::total(&avantages_nature);
     let assiette_ref = assiette_ref + an_total;
     let ijss_brut = absence_res.as_ref().map(|r| r.ijss_brut).unwrap_or(Decimal::ZERO);
@@ -228,7 +261,7 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     // il ne porte que sur les jours d'arrêt du mois (cf. _coutAbsencePeriode).
     // Pas de récursion : le bulletin de référence n'a pas d'absence.
     if absence_res.is_some() {
-        let reference = generer_bulletin(salarie.clone(), ctx, None);
+        let reference = generer_bulletin(salarie_saisi.clone(), ctx, None);
         if let Some(r) = absence_res.as_mut() {
             r.net_reference = reference.net_a_payer;
             r.cout_reference = reference.cout_total_employeur;
@@ -263,10 +296,14 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     let mut net_imposable = (brut - total_sal + csg_non_ded_et_crds + ijss_imposable + sante_pat).round_dp(2);
     // Frais professionnels conventionnels (IDCC 0016) : versés en net, hors
     // brut, hors cotisations, hors net imposable.
-    let frais_professionnels = super::frais_ccn::lignes_frais(&salarie, ctx);
+    // Lot I : prise en charge du transport public, versée en net de même.
+    let mut frais_professionnels = super::frais_ccn::lignes_frais(&salarie, ctx);
+    frais_professionnels.extend(super::apres_net::transport(&salarie, ctx));
     let frais_net = super::frais_ccn::total(&frais_professionnels);
     // Avantages en nature : dans le brut et le net imposable, mais pas payés.
-    let net_a_payer   = (brut - total_sal + ijss_net + frais_net - an_total).round_dp(2);
+    // Part salariale des titres-restaurant : retenue avant l'impôt.
+    let titres_sal = titres.retenue.as_ref().map(|l| l.montant).unwrap_or(Decimal::ZERO);
+    let net_a_payer   = (brut - total_sal + ijss_net + frais_net - an_total - titres_sal).round_dp(2);
 
     // Exonération d'impôt sur le revenu des HS/HC : retranchée du net imposable
     // (base PAS), plafonnée à l'enveloppe annuelle (mois isolé = plafond plein).
@@ -286,14 +323,16 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
         net_a_payer,
         // Les indemnités de repas versées en net sont une dépense de l'employeur :
         // elles entrent dans le coût total (super brut), pas dans le brut.
-        cout_total_employeur: (brut + total_pat + frais_net).round_dp(2),
+        // La part patronale exonérée des titres-restaurant aussi.
+        cout_total_employeur: (brut + total_pat + frais_net + titres.exonere).round_dp(2),
         devise: "EUR".into(),
         absence: absence_res,
         heures_sup,
         conges: conges_res,
         frais_professionnels,
         avantages_nature, pas: None, droits: None, alertes: Vec::new(), evolutions: Vec::new(),
-        salarie,
+        apres_net: titres.retenue.into_iter().collect(), assiettes,
+        salarie: salarie_saisi,
     }
 }
 
@@ -347,7 +386,7 @@ fn lignes_france(
         .filter(|c| c.code.starts_with("PREVOYANCE") || c.code == "MUTUELLE")
         .map(|c| c.montant_pat)
         .sum();
-    cotisations.extend(csg_contributions(assiette, hs_exoneree(hs, ctx), prevoyance_pat, plafond, ctx));
+    cotisations.extend(csg_contributions(assiette, hs_exoneree(hs, ctx), prevoyance_pat, salarie.csg_sans_abattement, plafond, ctx));
     cotisations.extend(retraite);
     // FNAL, CSA, dialogue social, formation, apprentissage, PEEC, forfait
     // social, versement mobilité. ESAT : pas de contrat de travail.

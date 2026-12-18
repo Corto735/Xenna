@@ -69,11 +69,17 @@ fn elements_hors_base(salarie: &Salarie) -> Decimal {
         .unwrap_or(Decimal::ZERO)
 }
 
-/// Bulletin d'un salaire de base sondé, seul : ni primes, ni heures supp., ni absence.
+/// Bulletin d'un salaire de base sondé, seul : ni primes, ni heures supp., ni
+/// absence, ni complément SMIC — sans quoi le net serait plat sous le SMIC et
+/// la dichotomie n'aurait plus de sens. Le bulletin final ajoute le complément
+/// si le salaire trouvé est sous le minimum : le net dépasse alors la cible,
+/// parce qu'un net plus bas serait illégal.
 fn bulletin_pour(brut: Decimal, salarie: &Salarie, ctx: &ContextPaie) -> Bulletin {
     let mut s = salarie.clone();
     s.salaire_brut = brut;
     s.salaire_base = None;
+    s.elements = Vec::new();
+    s.sans_complement_smic = true;
     s.heures_supp_25 = 0.0;
     s.heures_supp_50 = 0.0;
     s.heures_comp_10 = 0.0;

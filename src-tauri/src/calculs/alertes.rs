@@ -3,7 +3,9 @@
 // Un simulateur calcule ce qu'on lui donne, même un salaire illégal. Ces
 // contrôles signalent ce qu'un gestionnaire vérifierait d'un coup d'œil, avec
 // le texte qui fonde la règle. Ils n'empêchent rien et ne changent aucun
-// montant. Seuils en base (SMIC_HORAIRE, TEMPS_PARTIEL_MIN_HEBDO, 0142).
+// montant — sauf le SMIC, dont le complément différentiel est posé par le
+// bulletin (calculs::elements) : l'alerte l'explique. Seuils en base
+// (SMIC_HORAIRE, TEMPS_PARTIEL_MIN_HEBDO, 0142).
 //
 // Minimum conventionnel : IDCC 0016 seulement, quand le salarié est classé
 // (branche, catégorie, coefficient), sur la table ccn_minima (0146). Contrôle
@@ -17,7 +19,7 @@ use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
 use rust_decimal_macros::dec;
 use crate::db::ContextPaie;
-use crate::models::{Alerte, LigneCotisation, Salarie};
+use crate::models::{Alerte, AssiettesResult, LigneCotisation, Salarie};
 
 const HEURES_TEMPS_PLEIN: Decimal = dec!(151.67);
 
@@ -32,45 +34,64 @@ fn euros(d: Decimal) -> String {
 }
 const HEBDO_TEMPS_PLEIN: Decimal = dec!(35);
 
-pub fn controler(s: &Salarie, ctx: &ContextPaie) -> Vec<Alerte> {
+pub fn controler(s: &Salarie, assiettes: Option<&AssiettesResult>, ctx: &ContextPaie) -> Vec<Alerte> {
     let mut alertes = Vec::new();
     let etp = Decimal::from_f64(s.etp / 100.0).unwrap_or(Decimal::ONE).round_dp(6);
     if etp <= Decimal::ZERO {
         return alertes;
     }
 
-    // 1. Salaire de base au moins égal au SMIC, au prorata du temps de travail.
-    // Les travailleurs d'ESAT n'ont pas de contrat de travail : leur
-    // rémunération garantie obéit à d'autres règles.
-    if !s.esat {
-        if let Some(smic_h) = ctx.plafond("SMIC_HORAIRE") {
-            let base = s.salaire_base.as_deref()
-                .and_then(|v| v.parse::<Decimal>().ok())
-                .filter(|v| *v > Decimal::ZERO)
-                .unwrap_or(s.salaire_brut);
-            let heures = HEURES_TEMPS_PLEIN * etp;
-            let taux_h = (base / heures).round_dp(4);
-            // Minimum mensuel = SMIC MENSUEL officiel au prorata (calculé sur
-            // 35 h × 52/12, il diffère de quelques centimes de 151,67 × horaire).
-            let minimum = (ctx.smic_mensuel * etp).round_dp(2);
-            if base + dec!(0.005) < minimum {
-                let valeurs = [
-                    ("taux_h", euros(taux_h)), ("heures", fr(heures.round_dp(2))),
-                    ("smic_h", euros(smic_h)), ("minimum", euros(minimum)),
-                ].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
-                alertes.push(Alerte {
-                    code: "smic".into(),
-                    valeurs,
-                    niveau: "alerte".into(),
-                    titre: "Salaire de base inférieur au SMIC".into(),
-                    texte: format!(
-                        "Le salaire de base revient à {} € de l'heure pour {} heures par mois, \
-                         sous le SMIC horaire de {} €. Le minimum pour ce temps de travail est de {} € bruts. \
-                         Seuls quelques cas y échappent (apprentis, jeunes de moins de 18 ans avec abattement).",
-                        euros(taux_h), fr(heures.round_dp(2)), euros(smic_h), euros(minimum)),
-                    source: "Code du travail, art. L3231-2".into(),
-                });
-            }
+    // 1. SMIC : base + primes admises + avantages en nature, au prorata du
+    // temps de travail (C. trav. D3231-6 ; service-public F2300). Le bulletin
+    // a déjà ajouté le complément différentiel ; l'alerte dit pourquoi. Les
+    // travailleurs d'ESAT n'ont pas de contrat de travail : pas d'assiettes.
+    if let (false, Some(a), Some(smic_h)) = (s.esat, assiettes, ctx.plafond("SMIC_HORAIRE")) {
+        let heures = HEURES_TEMPS_PLEIN * etp;
+        let base = super::elements::base(s);
+        let ecartes: Vec<&str> = a.lignes.iter()
+            .filter(|l| !l.smic.retenu && l.montant > Decimal::ZERO)
+            .map(|l| l.libelle.as_str())
+            .collect();
+        let ecartes = if ecartes.is_empty() { "—".to_string() } else { ecartes.join(", ") };
+        let source = "Code du travail, art. L3231-2 et D3231-6 ; service-public.gouv.fr F2300".to_string();
+        if a.complement_smic > Decimal::ZERO {
+            let taux_h = (a.smic / heures).round_dp(4);
+            let valeurs = [
+                ("retenu", euros(a.smic)), ("taux_h", euros(taux_h)), ("heures", fr(heures.round_dp(2))),
+                ("smic_h", euros(smic_h)), ("minimum", euros(a.smic_minimum)),
+                ("complement", euros(a.complement_smic)), ("ecartes", ecartes.clone()),
+            ].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            alertes.push(Alerte {
+                code: "smic_complement".into(),
+                valeurs,
+                niveau: "alerte".into(),
+                titre: "Complément différentiel SMIC ajouté".into(),
+                texte: format!(
+                    "La rémunération comparée au SMIC ({} €, soit {} € de l'heure pour {} heures) reste sous \
+                     le minimum de {} € bruts pour ce temps de travail (SMIC horaire : {} €). Un complément \
+                     différentiel de {} € est ajouté au brut. N'entrent pas dans la comparaison : {}. \
+                     Seuls quelques cas échappent au SMIC (apprentis, jeunes de moins de 18 ans avec abattement), \
+                     que le simulateur ne modélise pas.",
+                    euros(a.smic), euros(taux_h), fr(heures.round_dp(2)), euros(a.smic_minimum),
+                    euros(smic_h), euros(a.complement_smic), ecartes),
+                source,
+            });
+        } else if base + dec!(0.005) < a.smic_minimum {
+            let valeurs = [
+                ("base", euros(base)), ("retenu", euros(a.smic)), ("minimum", euros(a.smic_minimum)),
+            ].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            alertes.push(Alerte {
+                code: "smic_primes".into(),
+                valeurs,
+                niveau: "info".into(),
+                titre: "SMIC atteint grâce aux primes".into(),
+                texte: format!(
+                    "Le salaire de base ({} €) est sous le SMIC de ce temps de travail ({} €), mais les primes \
+                     liées à la productivité et les avantages en nature entrent dans la comparaison : {} € au \
+                     total, pas de complément.",
+                    euros(base), euros(a.smic_minimum), euros(a.smic)),
+                source,
+            });
         }
     }
 

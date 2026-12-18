@@ -1861,7 +1861,12 @@ function buildTotalFormulaContent(which, b) {
   const netAvantImpot = n(b.net_a_payer);      // brut − cot. sal + IJSS nettes + frais
   const fraisNet      = (b.frais_professionnels || []).reduce((s, l) => s + n(l.montant), 0);
   const anNet         = (b.avantages_nature || []).reduce((s, l) => s + n(l.montant), 0);
-  const netPayer      = netAvantImpot - pas.total;
+  // Lot I : part salariale des titres (déjà dans le net avant impôt), puis
+  // retenues après l'impôt.
+  const titresNet     = _apresLignes(b, false).reduce((s, l) => s + n(l.montant), 0);
+  const apresLignes   = _apresLignes(b, true);
+  const apresImpot    = apresLignes.reduce((s, l) => s + n(l.montant), 0);
+  const netPayer      = netAvantImpot - pas.total - apresImpot;
 
   // Ligne détaillée d'une cotisation : « libellé (base × taux) − montant ». On
   // remonte d'un cran — aucun montant n'apparaît sans son calcul. Certaines
@@ -1913,15 +1918,17 @@ function buildTotalFormulaContent(which, b) {
     if (ijssNet > 0) rows.push(`<tr><td>IJSS nettes réintégrées (subrogation)</td><td class="fm-op">+</td><td class="fm-val c-alleg">${fmt(ijssNet)}</td></tr>`);
     if (anNet > 0) rows.push(`<tr><td>Avantages en nature (fournis en nature)</td><td class="fm-op">−</td><td class="fm-val c-sal">${fmt(anNet)}</td></tr>`);
     if (fraisNet > 0) rows.push(`<tr><td>Frais professionnels versés en net</td><td class="fm-op">+</td><td class="fm-val c-alleg">${fmt(fraisNet)}</td></tr>`);
+    if (titresNet > 0) rows.push(`<tr><td>Titres-restaurant (part salariale)</td><td class="fm-op">−</td><td class="fm-val c-sal">${fmt(titresNet)}</td></tr>`);
     rows.push(`<tr><td>Net à payer avant impôt</td><td class="fm-op">=</td><td class="fm-val c-base">${fmt(netAvantImpot)}</td></tr>`);
     if (pasApplies) rows.push(`<tr><td>Prélèvement à la source (${(pas.taux_effectif * 100).toFixed(1)} %)</td><td class="fm-op">−</td><td class="fm-val c-sal">${fmt(pas.total)}</td></tr>`);
+    apresLignes.forEach(l => rows.push(`<tr><td>${esc(l.libelle)}</td><td class="fm-op">−</td><td class="fm-val c-sal">${fmt(l.montant)}</td></tr>`));
     rows.push(`<tr class="fm-result fm-sep"><td>Net à payer</td><td class="fm-op">=</td><td class="fm-val c-alleg">${fmt(netPayer)}</td></tr>`);
     return `
-      <div class="fm-generic">Net à payer  =  Brut  −  Cotisations salariales${ijssNet > 0 ? '  +  IJSS nettes' : ''}${anNet > 0 ? '  −  Avantages en nature' : ''}${fraisNet > 0 ? '  +  Frais' : ''}${pasApplies ? '  −  PAS' : ''}</div>
-      ${fmDecomp([{ label: 'Net à payer', sym: `Brut  −  Cot. salariales${ijssNet > 0 ? '  +  IJSS nettes' : ''}${anNet > 0 ? '  −  AN' : ''}${fraisNet > 0 ? '  +  Frais' : ''}${pasApplies ? '  −  PAS' : ''}`,
-        num: `${fmt(brut)}  −  ${fmt(totalSal)}${ijssNet > 0 ? `  +  ${fmt(ijssNet)}` : ''}${anNet > 0 ? `  −  ${fmt(anNet)}` : ''}${fraisNet > 0 ? `  +  ${fmt(fraisNet)}` : ''}${pasApplies ? `  −  ${fmt(pas.total)}` : ''}`,
+      <div class="fm-generic">Net à payer  =  Brut  −  Cotisations salariales${ijssNet > 0 ? '  +  IJSS nettes' : ''}${anNet > 0 ? '  −  Avantages en nature' : ''}${fraisNet > 0 ? '  +  Frais' : ''}${titresNet > 0 ? '  −  Titres-restaurant' : ''}${pasApplies ? '  −  PAS' : ''}${apresImpot > 0 ? '  −  Retenues après impôt' : ''}</div>
+      ${fmDecomp([{ label: 'Net à payer', sym: `Brut  −  Cot. salariales${ijssNet > 0 ? '  +  IJSS nettes' : ''}${anNet > 0 ? '  −  AN' : ''}${fraisNet > 0 ? '  +  Frais' : ''}${titresNet > 0 ? '  −  Titres' : ''}${pasApplies ? '  −  PAS' : ''}${apresImpot > 0 ? '  −  Retenues' : ''}`,
+        num: `${fmt(brut)}  −  ${fmt(totalSal)}${ijssNet > 0 ? `  +  ${fmt(ijssNet)}` : ''}${anNet > 0 ? `  −  ${fmt(anNet)}` : ''}${fraisNet > 0 ? `  +  ${fmt(fraisNet)}` : ''}${titresNet > 0 ? `  −  ${fmt(titresNet)}` : ''}${pasApplies ? `  −  ${fmt(pas.total)}` : ''}${apresImpot > 0 ? `  −  ${fmt(apresImpot)}` : ''}`,
         grp: `${fmt(netPayer)}` }])}
-      <div class="fm-base-note">Ce que perçoit réellement le salarié : le brut moins les cotisations salariales${ijssNet > 0 ? ', plus les IJSS nettes versées par subrogation' : ''}${pasApplies ? ', moins l\'impôt prélevé à la source' : ''}.</div>
+      <div class="fm-base-note">Ce que perçoit réellement le salarié : le brut moins les cotisations salariales${ijssNet > 0 ? ', plus les IJSS nettes versées par subrogation' : ''}${pasApplies ? ', moins l\'impôt prélevé à la source' : ''}${apresImpot > 0 ? ', moins les retenues qui suivent l\'impôt (saisie, pension alimentaire, acompte)' : ''}.</div>
       <table class="fm-calc">${rows.join('')}</table>`;
   }
 
@@ -1945,16 +1952,19 @@ function buildTotalFormulaContent(which, b) {
   if (which === 'super_brut') {
     const opPat = totalPat < 0 ? '−' : '+';
     const frais = _fraisTotal(b);
+    const titres = _titresPatronal(b);
     return `
-      <div class="fm-generic">Coût total employeur  =  Salaire brut  +  Charges patronales (nettes des allègements)${frais > 0 ? '  +  Indemnités de repas' : ''}</div>
-      ${fmDecomp([{ label: 'Coût employeur', sym: `Salaire brut  +  Charges patronales${frais > 0 ? '  +  Frais' : ''}`, num: `${fmt(brut)}  ${opPat}  ${fmt(Math.abs(totalPat))}${frais > 0 ? `  +  ${fmt(frais)}` : ''}`, grp: `${fmt(coutTotal)}` }])}
+      <div class="fm-generic">Coût total employeur  =  Salaire brut  +  Charges patronales (nettes des allègements)${frais > 0 ? '  +  Frais versés en net' : ''}${titres > 0 ? '  +  Titres-restaurant' : ''}</div>
+      ${fmDecomp([{ label: 'Coût employeur', sym: `Salaire brut  +  Charges patronales${frais > 0 ? '  +  Frais' : ''}${titres > 0 ? '  +  Titres' : ''}`, num: `${fmt(brut)}  ${opPat}  ${fmt(Math.abs(totalPat))}${frais > 0 ? `  +  ${fmt(frais)}` : ''}${titres > 0 ? `  +  ${fmt(titres)}` : ''}`, grp: `${fmt(coutTotal)}` }])}
       <div class="fm-base-note">Le coût total employeur (on dit parfois « super brut ») est le coût réel du salarié pour l'employeur : le brut versé
       plus l'ensemble des cotisations patronales, déduction faite des allègements (Fillon, aides…)${frais > 0 ? `,
-      plus les indemnités de repas versées en net : hors brut et hors cotisations, elles restent une dépense de l'employeur` : ''}.</div>
+      plus les frais versés en net (indemnités de repas, transport) : hors brut et hors cotisations, ils restent une dépense de l'employeur` : ''}${titres > 0 ? `,
+      plus la part patronale exonérée des titres-restaurant` : ''}.</div>
       <table class="fm-calc">
         <tr><td>Salaire brut</td><td class="fm-op">=</td><td class="fm-val c-base">${fmt(brut)}</td></tr>
         <tr><td>Charges patronales (nettes des allègements)</td><td class="fm-op">${opPat}</td><td class="fm-val c-pat">${fmt(Math.abs(totalPat))}</td></tr>
-        ${frais > 0 ? `<tr><td>Indemnités de repas (frais professionnels versés en net)</td><td class="fm-op">+</td><td class="fm-val c-base">${fmt(frais)}</td></tr>` : ''}
+        ${frais > 0 ? `<tr><td>Frais professionnels versés en net</td><td class="fm-op">+</td><td class="fm-val c-base">${fmt(frais)}</td></tr>` : ''}
+        ${titres > 0 ? `<tr><td>Titres-restaurant (part patronale exonérée)</td><td class="fm-op">+</td><td class="fm-val c-base">${fmt(titres)}</td></tr>` : ''}
         <tr class="fm-result fm-sep"><td>Coût total employeur</td><td class="fm-op">=</td><td class="fm-val c-eblue">${fmt(coutTotal)}</td></tr>
       </table>`;
   }
@@ -2114,6 +2124,39 @@ function _fraisRowsMobile(b) {
   return _fraisLignes(b).map(l => `<div class="mob-row">
         <span class="mob-lbl">${_fraisLibelle(l)}</span>
         <span class="mob-val c-green" style="cursor:pointer" onclick="showFormula('FRAIS_${l.code}')">+ ${fmt(l.montant)}${buildFormulaStar('FRAIS_' + l.code)}</span>
+      </div>`).join('');
+}
+
+// Lot I — retenues réglées sur le net : part salariale des titres-restaurant
+// (avant l'impôt, déjà dans net_a_payer), puis saisie, pension alimentaire et
+// acompte (après l'impôt). Formule = calcul et explication du back.
+function _apresLignes(b, apresImpot) {
+  const lignes = b?.salarie?.pays === 'france'
+    ? (b.apres_net || []).filter(l => !!l.apres_impot === apresImpot) : [];
+  lignes.forEach(l => { _fmStore['APRES_' + l.code] = { type: 'apres', l }; });
+  return lignes;
+}
+const _apresImpot = b => _apresLignes(b, true).reduce((s, l) => s + (parseFloat(l.montant) || 0), 0);
+// Part patronale exonérée des titres-restaurant : hors brut, dans le coût employeur.
+const _titresPatronal = b => b?.salarie?.pays === 'france'
+  ? (b.apres_net || []).reduce((s, l) => s + (parseFloat(l.charge_employeur) || 0), 0) : 0;
+const _apresLibelle = l => `${esc(l.libelle)}${l.calcul ? ` <span class="c-dim">(${esc(l.calcul)})</span>` : ''}${
+  l.apres_impot ? ' <span class="c-dim">— après l\'impôt</span>' : ''}`;
+
+function _apresSectionDesktop(b) {
+  const lignes = [..._apresLignes(b, false), ..._apresLignes(b, true)];
+  if (!lignes.length) return '';
+  return `
+    <div class="tbl-section-head"><span class="sh-fl">-&gt;</span> RETENUES SUR LE NET <span class="sh-fl">&lt;-</span></div>
+    <div class="rem-section" style="padding:0.3rem 0.9rem 0.4rem">
+      ${_absenceEmbedTable(lignes.map(l => _absenceRow(_apresLibelle(l), 'c-red', '−', l.montant, 'APRES_' + l.code)).join(''))}
+    </div>`;
+}
+
+function _apresRowsMobile(b) {
+  return [..._apresLignes(b, false), ..._apresLignes(b, true)].map(l => `<div class="mob-row">
+        <span class="mob-lbl">${_apresLibelle(l)}</span>
+        <span class="mob-val c-red" style="cursor:pointer" onclick="showFormula('APRES_${l.code}')">− ${fmt(l.montant)}${buildFormulaStar('APRES_' + l.code)}</span>
       </div>`).join('');
 }
 
@@ -2368,34 +2411,59 @@ function buildCongesFormulaContent(which, c) {
   // which === 'indemnite' — comparaison des deux méthodes légales.
   const gagnant = c.methode_indemnite === 'dixieme' ? 'règle du 1/10e' : 'maintien de salaire';
   const unite = c.unite_dixieme === 'ouvrables' ? 'ouvrables' : 'ouvrés';
+  // Lot G : dixième par compteur, N-1 puis N, chacun sur sa référence.
+  const k = c.compteurs;
+  const nf = v => n(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const parts = k ? [['N-1', k.n1], ['N', k.n]].filter(([, x]) => n(x.pris_mois) > 0) : [];
+  const dixieme = k ? {
+    label: 'Dixième',
+    sym: `Σ compteurs ( Rémunération de référence  ÷  10  ×  Jours pris  ÷  Jours acquis )`,
+    num: parts.map(([nom, x]) => `${nom} : ${fmt(x.reference)}  ÷  10  ×  ${nf(x.pris_mois)}  ÷  ${nf(x.acquis)}`).join('  +  ') || '—',
+    grp: `${parts.map(([, x]) => fmt(x.dixieme)).join('  +  ') || fmt(0)}  =  ${fmt(c.montant_dixieme)}`,
+  } : {
+    label: 'Dixième',
+    sym: `12 × Rémunération mensuelle admise  ÷  10  ×  Jours pris  ÷  Congés acquis`,
+    num: `12 × ${fmt(c.mensuel_dixieme)}  ÷  10  ×  ${c.jours_pris_dixieme}  ÷  ${c.jours_acquis}`,
+    grp: `${fmt(c.dixieme_total)}  ×  ${c.jours_pris_dixieme}  ÷  ${c.jours_acquis}  =  ${fmt(c.montant_dixieme)}`,
+  };
+  const ligneCompteur = (nom, x) => `<tr><td>Compteur ${nom} (jours ${unite}) — ${nf(x.acquis)} acquis, ${nf(x.pris_avant)} déjà pris,
+      ${nf(x.pris_mois)} pris ce mois, solde ${nf(x.solde)}${x.estime ? ' <span class="c-dim">(estimé)</span>' : ''}</td>
+      <td class="fm-op">=</td><td class="fm-val c-taux">${fmt(x.dixieme)}</td></tr>`;
+  const estime = k && (k.n1.estime || k.n.estime);
   return `
     <div class="fm-generic">Indemnité  =  MAX( Maintien de salaire ; Méthode du dixième )</div>
     ${fmDecomp([
       {
         label: 'Maintien',
-        sym: `Rémunération qu'aurait perçue le salarié  (=  la retenue)`,
+        sym: `Rémunération qu'aurait perçue le salarié  (=  la retenue${k && n(k.au_dela) > 0 ? ', jours dus seulement' : ''})`,
         num: `${fmt(baseRef)}  ×  ${_unitesRetenue(c.libelle, c.jours_pris, n(c.diviseur_retenue)).unites}  ÷  ${n(c.diviseur_retenue)}`,
         grp: `${fmt(c.montant_maintien)}`,
       },
-      {
-        label: 'Dixième',
-        sym: `13 × Brut mensuel  ÷  10  ×  Jours pris  ÷  Congés acquis`,
-        num: `${fmt(c.assiette_dixieme)}  ÷  10  ×  ${c.jours_pris_dixieme}  ÷  ${c.jours_acquis}`,
-        grp: `${fmt(c.dixieme_total)}  ×  ${c.jours_pris_dixieme}  ÷  ${c.jours_acquis}  =  ${fmt(c.montant_dixieme)}`,
-      },
+      dixieme,
     ])}
     <table class="fm-calc">
       <tr><td>Maintien de salaire (L3141-24 II)</td><td class="fm-op">=</td><td class="fm-val c-taux">${fmt(c.montant_maintien)}</td></tr>
-      <tr><td>Méthode du dixième (L3141-24 I) — ${c.jours_pris_dixieme} j ${unite} sur ${c.jours_acquis} acquis</td><td class="fm-op">=</td><td class="fm-val c-taux">${fmt(c.montant_dixieme)}</td></tr>
+      ${k ? ligneCompteur('N-1', k.n1) + ligneCompteur('N', k.n)
+          + (n(k.au_dela) > 0 ? `<tr><td>Jours pris au-delà des droits : ${nf(k.au_dela)} — congé non dû, retenu sans indemnité</td><td class="fm-op"></td><td class="fm-val"></td></tr>` : '')
+          : ''}
+      <tr><td>Méthode du dixième (L3141-24 I) — ${c.jours_pris_dixieme} j ${unite}</td><td class="fm-op">=</td><td class="fm-val c-taux">${fmt(c.montant_dixieme)}</td></tr>
       <tr class="fm-result fm-sep"><td>Indemnité congés payés — ${gagnant}</td><td class="fm-op">=</td><td class="fm-val c-alleg">+ ${fmt(c.indemnite)}</td></tr>
     </table>
     <div class="fm-base-note">Art. L3141-24 C. trav. — I : indemnité = 1/10 de la rémunération brute totale
-    de la période de référence ; II : elle ne peut être inférieure à la rémunération qu'aurait perçue le
-    salarié s'il avait continué à travailler (maintien) ; III : la règle la plus favorable s'applique.</div>
-    <div class="fm-base-note">Hypothèse du simulateur : assiette du dixième = 13 × brut mensuel (salaire
-    constant + 13e mois versé en décembre, inclus dans l'assiette). La jurisprudence exclut normalement un
-    13e mois rémunérant indistinctement périodes de travail et de congés (Cass. soc. 8 juin 2011,
-    n° 09-71056) — inclusion assumée ici à titre pédagogique.</div>`;
+    de la période de référence, proportionnellement au congé effectivement dû ; II : elle ne peut être
+    inférieure à la rémunération qu'aurait perçue le salarié s'il avait continué à travailler (maintien) ;
+    III : la règle la plus favorable s'applique.</div>
+    ${k ? `<div class="fm-base-note">Compteurs : période de référence au 1er juin (R3141-4), N depuis le
+    ${k.debut_periode_n.split('-').reverse().join('/')}. Les jours pris s'imputent d'abord sur N-1, puis sur N : c'est l'usage,
+    aucun texte lu ne fixe cet ordre. Chaque compteur garde le dixième de sa propre rémunération de référence.</div>` : ''}
+    ${!k || estime ? `<div class="fm-base-note">Valeurs estimées : N-1 complet (${c.unite_dixieme === 'ouvrables' ? 30 : 25} jours), rien pris ;
+    N à ${c.unite_dixieme === 'ouvrables' ? '2,5 jours' : '25/12 de jour'} par mois depuis le 1er juin (L3141-3) ;
+    référence = rémunération mensuelle admise (${fmt(c.mensuel_dixieme)}) × 12 pour N-1, × mois écoulés pour N :
+    salaire de base, primes d'ancienneté et d'assiduité mensuelles, commissions, avantages en nature, heures
+    supp. structurelles. Le 13e mois et les primes versées pour l'année, périodes de travail et de congés
+    confondues, en sont exclus (Cass. soc. 8 juin 2011, n° 09-71056 ; service-public.gouv.fr F33359). Les
+    heures supp. ponctuelles d'un mois isolé ne disent rien de l'année : écartées. Détail par prime dans
+    « Composition de la rémunération ».</div>` : ''}`;
 }
 
 function buildFormulaContent(c, type) {
@@ -2551,20 +2619,49 @@ window.showFormula = function(key) {
     return;
   }
 
+  if (entry.type === 'apres') {
+    const l = entry.l;
+    document.getElementById('fm-title').textContent = l.libelle;
+    document.getElementById('fm-badge').textContent = l.apres_impot
+      ? '── Retenue après l\'impôt à la source ──────' : '── Retenue sur le net avant impôt ──────';
+    fmBody.className = 'fm-body fm-type-sal';
+    fmBody.innerHTML = `
+      ${l.calcul ? `<div class="fm-generic">${esc(l.calcul)}</div>` : ''}
+      <table class="fm-calc">
+        <tr class="fm-result fm-sep"><td>${esc(l.libelle)}</td><td class="fm-op">−</td><td class="fm-val c-sal">${fmt(l.montant)}</td></tr>
+      </table>
+      <div class="fm-base-note">${esc(l.explication)}</div>
+      ${l.loi_ref ? `<div class="fm-base-note">§ ${esc(l.loi_ref)}</div>` : ''}`;
+    document.getElementById('fm-modal').classList.add('open');
+    document.querySelectorAll(`[data-fmkey="${key}"]`).forEach(el => el.classList.add('visited'));
+    return;
+  }
+
   if (entry.type === 'frais') {
     const l = entry.l;
     document.getElementById('fm-title').textContent = l.libelle;
     document.getElementById('fm-badge').textContent = '── Frais professionnels — versés en net ──────';
     fmBody.className = 'fm-body fm-type-alleg';
     fmBody.innerHTML = `
-      <div class="fm-generic">Indemnité  =  nombre  ×  montant conventionnel</div>
+      <div class="fm-generic">${l.code === 'TRANSPORT_PUBLIC' ? 'Prise en charge  =  taux  ×  prix de l\'abonnement'
+                                                       : 'Indemnité  =  nombre  ×  montant conventionnel'}</div>
       <table class="fm-calc">
-        <tr><td>Nombre</td><td class="fm-op">=</td><td class="fm-val c-base">${parseFloat(l.nombre).toLocaleString('fr-FR')}</td></tr>
-        <tr><td>Montant unitaire</td><td class="fm-op">×</td><td class="fm-val c-base">${l.montant_unitaire == null ? '—' : fmt(l.montant_unitaire)}</td></tr>
+        <tr><td>${l.code === 'TRANSPORT_PUBLIC' ? 'Taux' : 'Nombre'}</td><td class="fm-op">=</td><td class="fm-val c-base">${parseFloat(l.nombre).toLocaleString('fr-FR')}</td></tr>
+        <tr><td>${l.code === 'TRANSPORT_PUBLIC' ? 'Prix de l\'abonnement' : 'Montant unitaire'}</td><td class="fm-op">×</td><td class="fm-val c-base">${l.montant_unitaire == null ? '—' : fmt(l.montant_unitaire)}</td></tr>
         <tr class="fm-result fm-sep"><td>${esc(l.libelle)}</td><td class="fm-op">=</td><td class="fm-val c-alleg">${fmt(l.montant)}</td></tr>
       </table>
       <div class="fm-base-note">${esc(l.explication)}</div>
       ${l.loi_ref ? `<div class="fm-base-note">§ ${esc(l.loi_ref)}</div>` : ''}`;
+    document.getElementById('fm-modal').classList.add('open');
+    document.querySelectorAll(`[data-fmkey="${key}"]`).forEach(el => el.classList.add('visited'));
+    return;
+  }
+
+  if (entry.type === 'composition') {
+    document.getElementById('fm-title').textContent = 'Composition de la rémunération';
+    document.getElementById('fm-badge').textContent = '── SMIC · taux des heures supp. · dixième des congés ──';
+    fmBody.className = 'fm-body fm-type-alleg';
+    fmBody.innerHTML = buildCompositionContent(entry.a);
     document.getElementById('fm-modal').classList.add('open');
     document.querySelectorAll(`[data-fmkey="${key}"]`).forEach(el => el.classList.add('visited'));
     return;
@@ -2757,7 +2854,9 @@ function renderDesktop(b) {
   // backend ; affichées ici à titre informatif.
   const ijssNet = b.absence && parseFloat(b.absence.ijss_net) > 0 ? parseFloat(b.absence.ijss_net) : 0;
   if (ijssNet > 0) _fmStore['ABS_IJSS_REINT'] = { type: 'absence', which: 'reintegration', a: b.absence };
-  const netPayer = parseFloat(b.net_a_payer) - pas.total;
+  // Net payé : après l'impôt et les retenues qui le suivent (lot I).
+  const apresImpot = _apresImpot(b);
+  const netPayer = parseFloat(b.net_a_payer) - pas.total - apresImpot;
   if (pas.present) _fmStore['PAS'] = { type: 'pas' };
 
   // Section IJSS réintégrées — bas de bulletin, avant les allègements.
@@ -2768,7 +2867,7 @@ function renderDesktop(b) {
     </div>` : '';
 
   // Frais professionnels (IDCC 0016) — versés en net, bas de bulletin.
-  const fraisSection = _anSectionDesktop(b) + _fraisSectionDesktop(b);
+  const fraisSection = _anSectionDesktop(b) + _fraisSectionDesktop(b) + _apresSectionDesktop(b);
 
   // IS suisse — extrait pour l'afficher séparément dans la barre récap
   const isChCot  = b.salarie?.pays === 'suisse' ? cots.find(c => c.code === 'CH_IS') : null;
@@ -2828,9 +2927,13 @@ function renderDesktop(b) {
             <span>PAS${tauxEffOuVide(pas.taux_effectif)}</span>
             <span class="fm-val" style="color:var(--purple);cursor:pointer" onclick="showFormula('PAS')">${estZero(pas.total) ? '' : `− ${fmt(pas.total)}${buildFormulaStar('PAS')}`}</span>
           </div>` : ''}
+          ${_apresLignes(b, true).map(l => `<div class="sb-ded-row">
+            <span>${esc(l.libelle)}</span>
+            <span class="fm-val" style="color:var(--sal);cursor:pointer" onclick="showFormula('APRES_${l.code}')">− ${fmt(l.montant)}${buildFormulaStar('APRES_' + l.code)}</span>
+          </div>`).join('')}
           <div class="sb-ded-total">
             <span>Total retenues</span>
-            <span style="color:var(--sal)">${montantOuVide(totalSal + pas.total, '− ')}</span>
+            <span style="color:var(--sal)">${montantOuVide(totalSal + pas.total + apresImpot, '− ')}</span>
           </div>
         </div>
       </div>
@@ -2848,7 +2951,7 @@ function renderDesktop(b) {
       </div>
       <div class="sb-cell">
         <div class="sb-lbl">▸ COÛT TOTAL EMPLOYEUR</div>
-        <div class="sb-val c-eblue" style="cursor:pointer" onclick="showFormula('TOT_SUPER_BRUT')">${fmt(parseFloat(b.brut) + totalPat + _fraisTotal(b))}${buildFormulaStar('TOT_SUPER_BRUT')}</div>
+        <div class="sb-val c-eblue" style="cursor:pointer" onclick="showFormula('TOT_SUPER_BRUT')">${fmt(parseFloat(b.brut) + totalPat + _fraisTotal(b) + _titresPatronal(b))}${buildFormulaStar('TOT_SUPER_BRUT')}</div>
       </div>
     </div>`;
 
@@ -3026,7 +3129,8 @@ function renderDesktop(b) {
   // Les charges patronales sont nettes des allègements et exonérations.
   const impot = pas.total + isChAmt + itIrpefAmt + itBonusAmt;
   const csgCrds = cots.filter(_estCsg).reduce((s, c) => s + parseFloat(c.montant_sal), 0);
-  _repartition = { net: netPayer, sal: totalSal - isChAmt - itIrpefAmt - itBonusAmt - csgCrds, csg: csgCrds, pas: impot, pat: totalPat };
+  // Saisie, pension, acompte restent de la rémunération du salarié.
+  _repartition = { net: netPayer + apresImpot, sal: totalSal - isChAmt - itIrpefAmt - itBonusAmt - csgCrds, csg: csgCrds, pas: impot, pat: totalPat };
 
   el.innerHTML = simBanner + buildAlertes(b) + summaryBar
     + buildDroits(b)
@@ -3091,7 +3195,7 @@ function buildAlertes(b) {
   if (!a.length && !ccn) return '';
   // Le back envoie code + valeurs : la phrase se compose dans la langue
   // d'affichage ; son texte français reste le repli d'un code inconnu.
-  const cle = { smic: 'al.smic', temps_partiel: 'al.partiel', ccn_sous_minimum: 'al.ccn_bas',
+  const cle = { smic_complement: 'al.smic_complement', smic_primes: 'al.smic_primes', temps_partiel: 'al.partiel', ccn_sous_minimum: 'al.ccn_bas',
     ccn_sous_smic: 'al.ccn_smic', ccn_conforme: 'al.ccn_ok', ccn_inconnu: 'al.ccn_inconnu',
     sans_montant: 'al.sans_montant' };
   const phrase = (x, quoi) => {
@@ -3455,7 +3559,8 @@ window.bpGenererPdf = async function (id) {
       pas:             _pas(b),
       identite:        bpIdentite(),
       remBase:         _remBase,
-      remLignes:       _remLines,
+      // Primes : le libellé de leur nature (lot D), imprimé tel quel.
+      remLignes:       _remLines.map(l => _estPrime(l.type) ? { ...l, libelle: _libellePrime(l.type) } : l),
       // L'ETP vient du bulletin, pas du formulaire : c'est celui avec lequel le
       // calcul a tourné, et le formulaire a pu bouger depuis.
       etp:             b.salarie?.etp ?? _bpChampDuree('etp', 100),
@@ -3561,8 +3666,8 @@ function renderMobile(b) {
   // par la CPAM) — déjà incluses dans net_a_payer côté backend ; informatif.
   const ijssNet   = b.absence && parseFloat(b.absence.ijss_net) > 0 ? parseFloat(b.absence.ijss_net) : 0;
   if (ijssNet > 0) _fmStore['ABS_IJSS_REINT'] = { type: 'absence', which: 'reintegration', a: b.absence };
-  const netPayer  = parseFloat(b.net_a_payer) - pas.total;
-  const superBrut = parseFloat(b.brut) + totalPat + _fraisTotal(b);
+  const netPayer  = parseFloat(b.net_a_payer) - pas.total - _apresImpot(b);
+  const superBrut = parseFloat(b.brut) + totalPat + _fraisTotal(b) + _titresPatronal(b);
 
   // IS suisse — extrait pour l'afficher en accordéon dédié (comme PAS pour la France)
   const isChCot  = b.salarie?.pays === 'suisse' ? cots.find(c => c.code === 'CH_IS') : null;
@@ -3755,6 +3860,7 @@ function renderMobile(b) {
       <!-- Avantages en nature retenus, frais professionnels (IDCC 0016) versés en net -->
       ${_anRowsMobile(b)}
       ${_fraisRowsMobile(b)}
+      ${_apresRowsMobile(b)}
 
       <!-- Net à payer -->
       <div class="mob-row final-row">
@@ -4369,9 +4475,13 @@ async function calculate(source) {
         indemnites_repas: (!paysEtranger && !isFPT) ? getIndemnitesRepas() : null,
         // Avantages en nature (France privé) : ajoutés au brut, retenus sur le net.
         avantages_nature: (!paysEtranger && !isFPT) ? getAvantagesNature() : [],
+        // Lot I (France privé) : titres-restaurant, transport, saisie, acompte.
+        apres_net: (!paysEtranger && !isFPT) ? getApresNet() : null,
         // Heures supplémentaires/complémentaires : France privé uniquement. Le brut
         // de base (salaire_base) sert à dériver le taux horaire côté backend.
         salaire_base: _remBase.toString(),
+        // Primes typées (lot D), France privé : le moteur les trie par nature.
+        elements: (!paysEtranger && !isFPT) ? getRemElements() : [],
         ...Object.fromEntries(Object.entries(remHeures)
           .map(([champ, h]) => [champ, (!paysEtranger && !isFPT) ? h : 0])),
         effectif,
@@ -4455,7 +4565,7 @@ const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'cc
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
 // Fonction et non constante : HEURE_TYPES est déclaré plus bas dans le module.
-const _lienRemTypeValide = t => t === 'prime' || t === 'coupure_50' || _estHeure(t) || _estFrais(t);
+const _lienRemTypeValide = t => _estPrime(t) || _estHeure(t) || _estFrais(t);
 
 // Valeur par défaut d'un champ, lue dans le HTML : seul ce qui s'en écarte part
 // dans le lien, pour qu'il reste court et lisible.
@@ -4681,7 +4791,131 @@ function _remplirCasTypes() {
 // ═════════════════════════════════════════════════════════════════════════════
 // VUE ANNUELLE
 // ═════════════════════════════════════════════════════════════════════════════
-function renderAnnuel(sim) {
+// ── Simulation annuelle : grille des 12 mois (lot E) ─────────────────────────
+// Chaque mois porte son salaire de base, une prime typée (natures du lot D) et
+// ses heures supplémentaires. Le moteur enchaîne les bulletins et régularise
+// réduction générale et tranches sur les cumuls (calculs/annee.rs).
+const ANN_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+// Natures proposées pour la prime du mois : celles du bulletin, sans les
+// coupures. Lu à l'appel : PRIME_TYPES est déclaré plus bas dans le module.
+const _annPrimes = () => Object.keys(PRIME_TYPES).filter(k => k !== 'coupure_50');
+
+function _annGrilleInit() {
+  const tb = document.getElementById('a-grille');
+  if (!tb || tb.children.length) return;
+  const brut = document.getElementById('a-brut')?.value || '0';
+  const natures = _annPrimes().map(k =>
+    `<option value="${k}"${k === 'p_exception' ? ' selected' : ''}>${esc(PRIME_TYPES[k].label)}</option>`).join('');
+  tb.innerHTML = ANN_MOIS.map((m, i) => `<tr data-mois="${i}">
+      <td>${m}</td>
+      <td><input type="number" class="ann-base" min="0" step="50" value="${esc(brut)}" aria-label="Salaire de base ${m}" /></td>
+      <td><input type="number" class="ann-prime" min="0" step="50" placeholder="0" aria-label="Prime ${m}" /></td>
+      <td><select class="ann-nature" aria-label="Nature de la prime ${m}">${natures}</select></td>
+      <td><input type="number" class="ann-h ann-h25" min="0" max="300" step="0.5" placeholder="0" aria-label="Heures supp. 25 % ${m}" /></td>
+      <td><input type="number" class="ann-h ann-h50" min="0" max="300" step="0.5" placeholder="0" aria-label="Heures supp. 50 % ${m}" /></td>
+    </tr>`).join('');
+  // Un salaire de base retouché ne suit plus le brut du formulaire.
+  tb.querySelectorAll('.ann-base').forEach(inp => inp.addEventListener('input', () => {
+    inp.dataset.modifie = '1';
+    _annMarquerHorsContrat();
+  }));
+  document.getElementById('a-brut')?.addEventListener('input', _annSuivreBrut);
+  document.getElementById('a-grille-raz')?.addEventListener('click', _annRaz);
+}
+
+function _annSuivreBrut() {
+  const brut = document.getElementById('a-brut')?.value || '0';
+  document.querySelectorAll('#a-grille .ann-base').forEach(inp => {
+    if (!inp.dataset.modifie) inp.value = brut;
+  });
+  _annMarquerHorsContrat();
+}
+
+function _annRaz() {
+  document.querySelectorAll('#a-grille .ann-base').forEach(inp => delete inp.dataset.modifie);
+  document.querySelectorAll('#a-grille .ann-prime, #a-grille .ann-h').forEach(inp => { inp.value = ''; });
+  _annSuivreBrut();
+}
+
+function _annMarquerHorsContrat() {
+  document.querySelectorAll('#a-grille tr').forEach(tr => {
+    const base = parseFloat(tr.querySelector('.ann-base').value) || 0;
+    const prime = parseFloat(tr.querySelector('.ann-prime').value) || 0;
+    tr.classList.toggle('ann-hc', base + prime <= 0);
+  });
+}
+
+// Les 12 mois envoyés au moteur (MoisAnnee). Le 13e mois coché s'ajoute en
+// décembre, du montant du salaire de base de décembre.
+function getAnnMois() {
+  _annGrilleInit();
+  const treizieme = document.getElementById('a-13e')?.checked;
+  return [...document.querySelectorAll('#a-grille tr')].map((tr, i) => {
+    const base = Math.max(0, parseFloat(tr.querySelector('.ann-base').value) || 0);
+    const prime = Math.max(0, parseFloat(tr.querySelector('.ann-prime').value) || 0);
+    const type = tr.querySelector('.ann-nature').value;
+    const elements = [];
+    if (prime > 0) {
+      const t = PRIME_TYPES[type];
+      elements.push({ code: t.code, libelle: _libellePrime(type), montant: String(prime), nature: t.nature });
+    }
+    if (treizieme && i === 11 && base > 0) {
+      elements.push({ code: 'TREIZIEME_MOIS', libelle: '13e mois', montant: String(base), nature: 'treizieme' });
+    }
+    return {
+      salaire_base: String(base),
+      elements,
+      heures_supp_25: Math.max(0, parseFloat(tr.querySelector('.ann-h25').value) || 0),
+      heures_supp_50: Math.max(0, parseFloat(tr.querySelector('.ann-h50').value) || 0),
+    };
+  });
+}
+
+// Réduction générale : positive, elle se déduit ; négative (reprise d'une
+// réduction trop appliquée), elle s'ajoute aux charges.
+function _annReduction(v) {
+  const n = parseFloat(v);
+  if (Math.abs(n) < 0.005) return `<td class="c-alleg">—</td>`;
+  return n > 0
+    ? `<td class="c-alleg">− ${fmt(n)}</td>`
+    : `<td class="ann-reprise" title="Reprise : la réduction appliquée les mois précédents dépasse celle due sur les cumuls">+ ${fmt(-n)}</td>`;
+}
+
+function _annDetail(r, sim, i) {
+  const c = r.cumuls;
+  const deja = parseFloat(c.reduction) - parseFloat(r.fillon_regularise);
+  const dernierPaye = sim.lignes.reduce((d, l, k) => l.hors_contrat ? d : k, -1);
+  const regularise = sim.regularisation !== 'annuelle' || i === dernierPaye;
+  const rg = regularise
+    ? `Réduction générale due sur les cumuls depuis janvier : <b>${fmt(c.reduction)}</b> ;
+       déjà appliquée : <b>${fmt(deja.toFixed(2))}</b> ; ce mois : <b>${fmtS(r.fillon_regularise, true)}</b>
+       (calcul du mois seul : ${fmt(r.fillon_simple)}).`
+    : `Régularisation annuelle : ce mois garde son calcul seul (${fmt(r.fillon_simple)}) ; l'écart sera porté au dernier mois payé.`;
+  const regs = r.regularisations || [];
+  const tbl = regs.length ? `
+    <table class="ann-regul-tbl">
+      <thead><tr><th>COTISATION</th><th>ASSIETTE DU MOIS</th><th>ÉCART D'ASSIETTE</th>
+        <th>TAUX SAL.</th><th>PART SAL.</th><th>TAUX PAT.</th><th>PART PAT.</th></tr></thead>
+      <tbody>${regs.map(g => `<tr>
+        <td>${esc(g.libelle)}</td>
+        <td>${fmt(g.base_mois)}</td>
+        <td>${fmtS(g.base, true)}</td>
+        <td>${fmtPct(g.taux_sal)}</td><td>${fmtS(g.montant_sal, true)}</td>
+        <td>${fmtPct(g.taux_pat)}</td><td>${fmtS(g.montant_pat, true)}</td>
+      </tr>`).join('')}</tbody>
+    </table>` : `<div class="ann-cumuls">Aucune assiette plafonnée à régulariser ce mois.</div>`;
+  return `<tr class="ann-detail" data-detail="${i}"><td colspan="10">
+    <div class="ann-cumuls">
+      Cumuls à fin ${r.mois_libelle.toLowerCase()} : brut <b>${fmt(c.brut)}</b> · plafond <b>${fmt(c.plafond)}</b>
+      · SMIC de référence <b>${fmt(c.smic_rg)}</b> · tranche 1 <b>${fmt(c.tranche_1)}</b> · tranche 2 <b>${fmt(c.tranche_2)}</b><br>
+      ${rg}
+    </div>
+    ${tbl}
+  </td></tr>`;
+}
+
+function renderAnnuel(sim, opt = {}) {
   const el   = document.getElementById("res-annuel");
   const rows = sim.lignes;
 
@@ -4697,6 +4931,7 @@ function renderAnnuel(sim) {
       <th>CHARGES PAT.</th>
       <th>FILLON</th>
       <th title="Différence Fillon régularisé − Fillon mensuel simple">Δ RÉGUL.</th>
+      <th title="Régularisation des assiettes plafonnées (tranches) : part salariale / part patronale">TRANCHES</th>
       <th>NET</th>
       <th>COÛT EMPL.</th>
     </tr></thead>`;
@@ -4708,29 +4943,41 @@ function renderAnnuel(sim) {
   }, []);
   const _centElu = _centIdx.length ? _centIdx[Math.floor(Math.random() * _centIdx.length)] : -1;
 
+  const somme = (regs, k) => (regs || []).reduce((t, g) => t + parseFloat(g[k]), 0);
+
   const tbody = rows.map((r, i) => {
+    if (r.hors_contrat) {
+      return `<tr class="ann-hc"><td>${r.mois_libelle}</td><td>${fmt(r.smic)}</td>
+        <td colspan="8" style="text-align:left">hors contrat</td></tr>`;
+    }
     const smicChange  = i > 0 && r.smic !== smics[i - 1];
-    const is13e       = r.mois_libelle.includes("13e");
+    const is13e       = opt.treizieme && r.mois === 12;
     const delta       = parseFloat(r.fillon_regularise) - parseFloat(r.fillon_simple);
-    const infoBtn     = i === _centElu ? ` <button class="delta-info-btn" onclick="openCommentFillon()" title="Note JNF">(i)</button>` : '';
+    const infoBtn     = i === _centElu ? ` <button class="delta-info-btn" onclick="event.stopPropagation();openCommentFillon()" title="Note JNF">(i)</button>` : '';
     const deltaTxt    = Math.abs(delta) < 0.005
       ? `<span style="color:var(--dim-txt)">—</span>`
       : `<span class="delta-nonzero">${delta > 0 ? "+" : ""}${fmtS(delta.toFixed(2))}</span>${infoBtn}`;
-    const rowCls = [smicChange ? "smic-change" : "", is13e ? "treizieme-mois" : ""].filter(Boolean).join(" ");
+    const regs = r.regularisations || [];
+    const tranches = regs.length
+      ? `<span class="delta-nonzero ann-tranches">${fmtS(somme(regs, 'montant_sal').toFixed(2), true)} / ${fmtS(somme(regs, 'montant_pat').toFixed(2), true)}</span>`
+      : `<span style="color:var(--dim-txt)">—</span>`;
+    const rowCls = ["ann-clic", smicChange ? "smic-change" : "", is13e ? "treizieme-mois" : ""].filter(Boolean).join(" ");
 
-    return `<tr class="${rowCls}">
+    return `<tr class="${rowCls}" data-ligne="${i}" title="Cumuls et régularisations du mois">
       <td>${r.mois_libelle}</td>
       <td>${fmt(r.smic)}</td>
       <td>${fmt(r.brut)}</td>
       <td class="c-sal">− ${fmt(r.total_sal)}</td>
       <td class="c-pat">+ ${fmt(r.total_pat_brut)}</td>
-      <td class="c-alleg">− ${fmt(r.fillon_regularise)}</td>
+      ${_annReduction(r.fillon_regularise)}
       <td>${deltaTxt}</td>
+      <td>${tranches}</td>
       <td class="c-green">${fmt(r.net_a_payer)}</td>
       <td class="c-eblue">${fmt(r.cout_employeur)}</td>
-    </tr>`;
+    </tr>${_annDetail(r, sim, i)}`;
   }).join("");
 
+  const tousRegs = rows.flatMap(r => r.regularisations || []);
   const tfoot = `
     <tr class="ann-total">
       <td>TOTAL ${sim.annee}</td>
@@ -4738,8 +4985,9 @@ function renderAnnuel(sim) {
       <td>${fmt(sim.total_brut)}</td>
       <td class="c-sal">− ${fmt(sim.total_sal)}</td>
       <td class="c-pat">+ ${fmt(sim.total_pat_brut)}</td>
-      <td class="c-alleg">− ${fmt(sim.total_fillon)}</td>
+      ${_annReduction(sim.total_fillon)}
       <td></td>
+      <td>${tousRegs.length ? `<span class="ann-tranches">${fmtS(somme(tousRegs, 'montant_sal').toFixed(2), true)} / ${fmtS(somme(tousRegs, 'montant_pat').toFixed(2), true)}</span>` : ''}</td>
       <td class="c-green">${fmt(sim.total_net)}</td>
       <td class="c-eblue">${fmt(sim.total_cout)}</td>
     </tr>`;
@@ -4780,10 +5028,19 @@ function renderAnnuel(sim) {
         : `La réduction Fillon suit le SMIC revalorisé.`}
     </div>` : '';
 
+  const methode = sim.regularisation === 'annuelle'
+    ? `Régularisation annuelle : chaque mois est calculé seul ; l'écart de réduction générale et d'assiettes plafonnées est porté au dernier mois payé.`
+    : `Régularisation progressive : chaque mois, la réduction générale et les assiettes plafonnées (tranches) sont recalculées sur les cumuls depuis janvier ; l'écart avec ce qui a déjà été appliqué est porté au mois, en plus ou en moins.`;
+
   el.innerHTML = `
     <div class="tbl-section-head"><span class="sh-fl">-&gt;</span> SIMULATION ANNUELLE ${sim.annee} <span class="sh-fl">&lt;-</span></div>
     <div style="font-size:0.70rem;color:var(--muted-txt);margin-bottom:0.4rem">
-      Décembre inclut un 13e mois (salaire doublé). Brut total = 13 mois. Fillon régularisé sur rémunération annuelle réelle.
+      ${opt.treizieme ? 'Décembre inclut un 13e mois. ' : ''}${methode}
+      Cliquer sur un mois pour voir ses cumuls et ses régularisations.
+    </div>
+    <div style="font-size:0.68rem;color:var(--orange);margin-bottom:0.4rem">
+      ⚠ À relire : les textes qui fixent les modalités de régularisation (BOSS, Agirc-Arrco) n'ont pas encore pu être lus ;
+      juger la CET sur la rémunération cumulée plutôt que mois par mois est une hypothèse.
     </div>${noteSmic}
     <table class="ann-tbl">
       ${thead}
@@ -4791,6 +5048,12 @@ function renderAnnuel(sim) {
       ${tfoot}
     </table>
     ${recap}`;
+
+  el.querySelectorAll('tr.ann-clic').forEach(tr => tr.addEventListener('click', () => {
+    const d = el.querySelector(`tr.ann-detail[data-detail="${tr.dataset.ligne}"]`);
+    tr.classList.toggle('ouvert');
+    d?.classList.toggle('ouvert');
+  }));
 }
 
 async function calculerAnnee() {
@@ -4812,6 +5075,12 @@ async function calculerAnnee() {
     el.innerHTML = `<div style="padding:1rem;color:var(--red);font-size:0.8rem">⚠ Salaire brut invalide — saisir un montant positif.</div>`;
     return;
   }
+  const mois = getAnnMois();
+  if (!mois.some(m => parseFloat(m.salaire_base) > 0 || m.elements.length)) {
+    el.innerHTML = `<div style="padding:1rem;color:var(--red);font-size:0.8rem">⚠ Aucun mois rémunéré dans la grille.</div>`;
+    return;
+  }
+  const treizieme = !!document.getElementById('a-13e')?.checked;
 
   el.innerHTML = `<div style="color:var(--muted-txt);padding:1rem;font-size:0.78rem">Calcul en cours…</div>`;
 
@@ -4822,8 +5091,10 @@ async function calculerAnnee() {
       statut,
       etp: parseFloat(document.getElementById('a-etp')?.value ?? '100') || 100,
       effectif: _effectifSaisi(document.getElementById('a-effectif')?.value),
+      mois,
+      regularisation: document.getElementById('a-regul')?.value || 'progressive',
     });
-    renderAnnuel(sim);
+    renderAnnuel(sim, { treizieme });
   } catch (e) {
     console.error("[simuler_annee] erreur brute :", e);
     el.innerHTML = `<div style="padding:1rem;color:var(--red);font-size:0.8rem">ERREUR : ${esc(errToStr(e))}</div>`;
@@ -4925,7 +5196,7 @@ async function _majDeviseSaisie({ convertir = true } = {}) {
     return Number.isFinite(origine.montant) ? { el, id, v, origine } : null;
   }).filter(Boolean);
   const lignes = _remLines
-    .filter(l => !_estHeure(l.type) && !_estFrais(l.type) && !_estAN(l.type) && l.amount)
+    .filter(l => !_estHeure(l.type) && !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && l.amount)
     .map(l => ({ l, v: l.amount,
       origine: l._origine && l._origine.ecrit === l.amount ? l._origine : { montant: l.amount, devise: de } }));
 
@@ -5035,7 +5306,7 @@ window.onTogglePays = function(pays, checked) {
     }
   });
   // Indemnités IDCC 0016 : France privé seulement.
-  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type));
+  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type));
   // ESAT : même périmètre ; en sortir rend le brut saisi avant.
   if (!isFrancePrive && document.getElementById('d-esat')?.checked) window.onToggleESAT('d', false);
   ['d-date', 'm-date'].forEach(id => {
@@ -5376,6 +5647,26 @@ const HEURE_TYPES = {
 };
 const _estHeure = type => Object.hasOwn(HEURE_TYPES, type);
 
+// Primes typées (lot D) : la nature décide, côté moteur (calculs/elements.rs),
+// de leur entrée dans l'assiette du SMIC, du taux horaire des heures supp. et
+// du dixième des congés payés. `prime` = l'ancienne ligne non typée (liens
+// partagés d'avant le lot D, régimes étrangers) ; `coupure_50` = majoration
+// conventionnelle, rangée avec les conditions de travail. `bulletin` = libellé
+// imprimé quand il diffère de celui du menu.
+const PRIME_TYPES = {
+  p_rendement:  { label: 'Prime de rendement / productivité', nature: 'rendement',      code: 'PRIME_RENDEMENT' },
+  p_commission: { label: 'Commissions',                       nature: 'commission',     code: 'COMMISSIONS' },
+  p_anciennete: { label: 'Prime d\'ancienneté',              nature: 'anciennete',     code: 'PRIME_ANCIENNETE' },
+  p_assiduite:  { label: 'Prime d\'assiduité',               nature: 'assiduite',      code: 'PRIME_ASSIDUITE' },
+  p_conditions: { label: 'Prime de conditions de travail (insalubrité, salissure…)', nature: 'conditions', code: 'PRIME_CONDITIONS', bulletin: 'Prime de conditions de travail' },
+  p_13e:        { label: '13e mois / prime de fin d\'année', nature: 'treizieme',      code: 'TREIZIEME_MOIS' },
+  p_exception:  { label: 'Prime exceptionnelle',              nature: 'exceptionnelle', code: 'PRIME_EXCEPTIONNELLE' },
+  prime:        { label: 'Prime (autre)',                     nature: 'autre',          code: 'PRIME', bulletin: 'Prime' },
+  coupure_50:   { label: 'Coupures 50%',                      nature: 'conditions',     code: 'MAJ_COUPURE_50', bulletin: 'Majoration pour coupure (50 %)' },
+};
+const _estPrime = type => Object.hasOwn(PRIME_TYPES, type);
+const _libellePrime = type => PRIME_TYPES[type]?.bulletin || PRIME_TYPES[type]?.label || 'Prime';
+
 // Indemnités de repas de l'IDCC 0016, saisies en NOMBRE. Ce sont des frais
 // professionnels : hors brut, versés en net en bas de bulletin (le backend
 // porte les montants unitaires datés). `champ` = clé de indemnites_repas.
@@ -5399,6 +5690,19 @@ const AN_TYPES = {
   an_autre:    { label: 'Avantage en nature — autre',     nature: 'autre',    unite: '€', ph: 'valeur du mois', step: 5 },
 };
 const _estAN = type => Object.hasOwn(AN_TYPES, type);
+
+// Lot I — ce qui se règle après le net (France privé). Le montant saisi est
+// le nombre de titres, le prix de l'abonnement, le reste dû de la saisie, la
+// pension ou l'acompte du mois ; `opt` porte le reste. Le backend calcule tout
+// (calculs/apres_net.rs) ; `code` = ligne du bulletin qui en rend compte.
+const APRES_TYPES = {
+  titres_restaurant:   { label: 'Titres-restaurant',                     ph: 'nombre de titres', unite: 'titres', step: 1,  code: 'TITRES_RESTAURANT' },
+  transport_public:    { label: 'Transport en commun (abonnement)',      ph: 'prix mensuel',     unite: '€',      step: 1,  code: 'TRANSPORT_PUBLIC' },
+  saisie_salaire:      { label: 'Saisie sur salaire',                    ph: 'reste dû',         unite: '€',      step: 10, code: 'SAISIE_SALAIRE' },
+  pension_alimentaire: { label: 'Pension alimentaire (sur salaire)',     ph: 'pension du mois',  unite: '€',      step: 10, code: 'PENSION_ALIMENTAIRE' },
+  acompte:             { label: 'Acompte',                               ph: 'montant versé',    unite: '€',      step: 10, code: 'ACOMPTE' },
+};
+const _estApres = type => Object.hasOwn(APRES_TYPES, type);
 
 // France privé : ni fonction publique ni pays étranger.
 function _francePriveActif() {
@@ -5503,18 +5807,23 @@ const _estTempsPlein = etp => Math.abs(parseFloat(etp) - 100) < 0.01;
 const HEURES_TEMPS_PLEIN = 151.67;
 
 function getRemOptions(etp) {
-  const common = [
-    { value: 'prime',      label: 'Prime' },
-    { value: 'coupure_50', label: 'Coupures 50%' },
-  ];
+  // France privé : primes typées (lot D). Ailleurs, la nature ne pèse sur
+  // aucun calcul : une prime reste une prime.
+  const typees = _francePriveActif() && (!lastBulletin || lastBulletin.salarie?.pays === 'france');
+  const common = typees
+    ? Object.entries(PRIME_TYPES).map(([v, t]) => ({ value: v, label: t.label }))
+    : [{ value: 'prime', label: 'Prime' }, { value: 'coupure_50', label: 'Coupures 50%' }];
   // Heures supp (temps plein) / complémentaires (temps partiel) : saisie EN HEURES.
   const heures = _estTempsPlein(etp) ? ['hs25', 'hs50'] : ['hc10', 'hc25'];
   // Indemnités de repas : bulletin français calculé avec l'IDCC 0016 seulement.
   const frais = (_idcc16Active() && (!lastBulletin || lastBulletin.salarie?.pays === 'france'))
     ? Object.entries(FRAIS_TYPES).map(([v, t]) => ({ value: v, label: t.label })) : [];
-  const avantages = (_francePriveActif() && (!lastBulletin || lastBulletin.salarie?.pays === 'france'))
+  const francePrive = _francePriveActif() && (!lastBulletin || lastBulletin.salarie?.pays === 'france');
+  const avantages = francePrive
     ? Object.entries(AN_TYPES).map(([v, t]) => ({ value: v, label: t.label })) : [];
-  return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...common, ...avantages, ...frais ];
+  const apres = francePrive
+    ? Object.entries(APRES_TYPES).map(([v, t]) => ({ value: v, label: t.label })) : [];
+  return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...common, ...avantages, ...frais, ...apres ];
 }
 
 // Taux horaire dérivé du salaire de base : base / (151,67 × ETP/100), arrondi à
@@ -5538,8 +5847,20 @@ function getRemTotal() {
   // (primes, coupures). Les heures supp/compl partent en heures via getRemHeures()
   // et leur majoration est ajoutée au brut côté backend.
   return _remBase + _remLines
-    .filter(l => !_estHeure(l.type) && !_estFrais(l.type) && !_estAN(l.type))
+    .filter(l => !_estHeure(l.type) && !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type))
     .reduce((s, l) => s + (parseFloat(l.amount) || 0), 0);
+}
+
+// Primes saisies, au format du moteur (ElementRemuneration) : la nature y
+// décide des assiettes (SMIC, taux des heures supp., dixième des congés).
+// Elles restent comprises dans salaire_brut (getRemTotal).
+function getRemElements() {
+  return _remLines
+    .filter(l => _estPrime(l.type) && (parseFloat(l.amount) || 0) > 0)
+    .map(l => {
+      const t = PRIME_TYPES[l.type];
+      return { code: t.code, libelle: _libellePrime(l.type), montant: String(parseFloat(l.amount)), nature: t.nature };
+    });
 }
 
 // Heures supplémentaires/complémentaires saisies, sommées par compteur backend :
@@ -5598,6 +5919,32 @@ function getAvantagesNature() {
   });
 }
 
+// Lot I : saisie « après le net », au format du backend (ApresNetInput), ou
+// null si aucune ligne. Les personnes à charge valent pour la saisie et la
+// pension (même barème) : lues là où le champ s'affiche (_remApresLineHtml),
+// sur la ligne de saisie, à défaut sur celle de pension.
+function getApresNet() {
+  if (!_francePriveActif()) return null;
+  const lignes = _remLines.filter(l => _estApres(l.type));
+  if (!lignes.length) return null;
+  const r = { titres_nombre: 0, titres_valeur: 0, titres_part_patronale: 0, transport_abonnement: 0,
+              acompte: 0, saisie: false, saisie_creance: 0, pension: 0, personnes_a_charge: 0 };
+  const nb = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : 0; };
+  const porteur = lignes.find(l => l.type === 'saisie_salaire') || lignes.find(l => l.type === 'pension_alimentaire');
+  r.personnes_a_charge = porteur ? Math.min(20, Math.floor(nb(porteur.opt?.pac))) : 0;
+  for (const l of lignes) {
+    const v = nb(l.amount), o = l.opt || {};
+    if (l.type === 'titres_restaurant') {
+      r.titres_nombre += v; r.titres_valeur = nb(o.valeur); r.titres_part_patronale = nb(o.part);
+    } else if (l.type === 'transport_public') r.transport_abonnement += v;
+    else if (l.type === 'acompte') r.acompte += v;
+    else if (l.type === 'saisie_salaire') {
+      r.saisie = true; r.saisie_creance += v;
+    } else if (l.type === 'pension_alimentaire') r.pension += v;
+  }
+  return r;
+}
+
 // Total brut affiché (base + euros + majoration estimée des heures), pour le live.
 function getRemDisplayTotal(etp) {
   const e = parseFloat(etp ?? _params.etp) || 100;
@@ -5618,6 +5965,8 @@ function getAbsencePayload() {
     heures_mois:     _params.hMois,
     // Une seule saisie de la convention : le menu Paramètres.
     convention_idcc: _idcc16Active() ? '0016' : 'general',
+    // Lot G : compteurs N-1 / N saisis (congé payé seulement), sinon estimés.
+    compteurs:       _absence.type === 'conge' ? _cpCompteursPayload() : null,
   };
 }
 
@@ -5680,6 +6029,7 @@ function _remLineHtml(l, opts, etp) {
   ).join('');
   const isHour = _estHeure(l.type);
   if (_estAN(l.type)) return _remAnLineHtml(l, selOpts);
+  if (_estApres(l.type)) return _remApresLineHtml(l, selOpts);
   if (_estFrais(l.type)) {
     // Montant unitaire daté : celui du dernier bulletin calculé (backend).
     const lf = (lastBulletin?.frais_professionnels || []).find(f => f.code === FRAIS_TYPES[l.type].code);
@@ -5836,6 +6186,106 @@ function _jaugeSurveiller() {
   });
 }
 
+// ── Lot D : complément différentiel SMIC et composition de la rémunération ──
+// Le moteur (calculs/elements.rs) renvoie, pour le salaire de base et chaque
+// prime, son sort dans les trois assiettes et la clé du motif. Le front ne
+// décide de rien : il range ces verdicts dans un tableau.
+const COMP_MOTIFS = {
+  'smic.base': 'Salaire de base : toujours compté (service-public F2300).',
+  'smic.productivite': 'Prime liée à la productivité : comptée dans la comparaison au SMIC (F2300).',
+  'smic.anciennete': 'Prime d\'ancienneté : exclue de la comparaison au SMIC (F2300).',
+  'smic.assiduite': 'Prime d\'assiduité : exclue de la comparaison au SMIC (F2300).',
+  'smic.conditions': 'Prime liée à des conditions particulières de travail (insalubrité…) : exclue (F2300).',
+  'smic.annuelle': 'Prime de fin d\'année ou de vacances : exclue, sauf versée par acomptes mensuels (F2300).',
+  'smic.exceptionnelle': 'Prime ponctuelle : F2300 ne la cite pas ; traitée comme les primes non mensuelles (hypothèse du simulateur).',
+  'smic.autre': 'Nature non précisée : écartée par prudence (hypothèse). Typer la prime pour trancher.',
+  'smic.complement': 'Complément différentiel : il porte la rémunération au SMIC.',
+  'smic.avantages': 'Avantages en nature : comptés (F2300).',
+  'hs.base': 'Salaire de base : base du taux horaire.',
+  'hs.contrepartie': 'Contrepartie directe du travail fourni : retenue (Cass. soc. 22 juin 2017, n° 16-16.113).',
+  'hs.anciennete': 'Ne dépend pas du travail fourni : écartée (Cass. soc. 22 juin 2017).',
+  'hs.assiduite': 'Dépend de la présence, non du travail fourni : écartée (même critère, déduction du simulateur).',
+  'hs.nature_travail': 'Inhérente à la nature du travail : retenue (Cass. soc. 22 juin 2017).',
+  'hs.treizieme': '13e mois : écarté (Cass. soc. 22 juin 2017).',
+  'hs.exceptionnelle': 'Prime ponctuelle, sans lien avec le travail fourni : écartée (hypothèse).',
+  'hs.autre': 'Nature non précisée : écartée, comme avant le typage des primes.',
+  'hs.complement': 'Complément SMIC : le taux horaire ne descend pas sous le SMIC horaire.',
+  'hs.avantages': 'Avantages en nature : non retenus, aucune source lue ne le prévoit (hypothèse).',
+  'cp.base': 'Salaire de base : compté (service-public F33359).',
+  'cp.salaire': 'Somme ayant le caractère de salaire : comptée (service-public F2258).',
+  'cp.commission': 'Commissions : comptées (F33359).',
+  'cp.anciennete': 'Prime d\'ancienneté mensuelle : comptée (F33359).',
+  'cp.assiduite': 'Prime d\'assiduité mensuelle : comptée (F33359).',
+  'cp.annuelle': 'Versée pour l\'année, travail et congés confondus : exclue (F33359 ; Cass. soc. 8 juin 2011, n° 09-71056).',
+  'cp.exceptionnelle': 'Prime ponctuelle : F33359 ne la cite pas ; traitée comme la prime de bilan, exclue (hypothèse).',
+  'cp.autre': 'Nature non précisée : comptée, comme avant le typage des primes.',
+  'cp.complement': 'Complément SMIC : partie du salaire, compté.',
+  'cp.avantages': 'Avantages en nature : comptés (F33359).',
+};
+
+function _assiettesFrance() {
+  const b = lastBulletin;
+  return (b && b.salarie?.pays === 'france' && b.assiettes) ? b.assiettes : null;
+}
+
+// Ligne « Complément différentiel SMIC » (s'il y a lieu) et accès au tableau de
+// composition, dès qu'il y a autre chose que le salaire de base.
+function _compRemRows(mobile) {
+  const a = _assiettesFrance();
+  if (!a) return '';
+  const compl = parseFloat(a.complement_smic) || 0;
+  if (compl <= 0 && (a.lignes || []).length < 2) return '';
+  _fmStore['COMPOSITION'] = { type: 'composition', a };
+  const lblC = 'Complément différentiel SMIC';
+  const lblK = 'Composition de la rémunération <span class="c-dim">(SMIC · heures supp. · congés payés)</span>';
+  if (!mobile) {
+    return _absenceEmbedTable(
+      (compl > 0 ? _absenceRow(lblC, 'c-green', '+', compl, 'COMPOSITION') : '')
+      + `<tr style="cursor:pointer" onclick="showFormula('COMPOSITION')"><td colspan="3">${lblK}</td><td class="r c-dim">détail${buildFormulaStar('COMPOSITION')}</td><td colspan="2"></td></tr>`);
+  }
+  return (compl > 0 ? `
+    <div class="rem-absence-line"><span style="flex:1">${lblC}</span><span class="c-green" style="cursor:pointer" onclick="showFormula('COMPOSITION')">+ ${fmt(compl)}${buildFormulaStar('COMPOSITION')}</span></div>` : '') + `
+    <div class="rem-absence-line" style="cursor:pointer" onclick="showFormula('COMPOSITION')"><span style="flex:1">${lblK}</span><span class="c-dim">détail${buildFormulaStar('COMPOSITION')}</span></div>`;
+}
+
+// Contenu de la fenêtre f(x) : un élément par ligne, trois verdicts, chaque
+// motif en note numérotée (une note par motif distinct).
+function buildCompositionContent(a) {
+  const n = v => parseFloat(v) || 0;
+  const notes = [];
+  const renvoi = v => {
+    let i = notes.indexOf(v.motif);
+    if (i < 0) { notes.push(v.motif); i = notes.length - 1; }
+    return `<span class="${v.retenu ? 'c-green' : 'c-red'}" title="${esc(COMP_MOTIFS[v.motif] || v.motif)}">${v.retenu ? '✓' : '✗'}<sup>${i + 1}</sup></span>`;
+  };
+  const lignes = (a.lignes || []).map(l => `<tr>
+      <td>${esc(l.libelle)}</td><td class="fm-val c-base">${fmt(l.montant)}</td>
+      <td class="comp-v">${renvoi(l.smic)}</td><td class="comp-v">${renvoi(l.taux_hs)}</td><td class="comp-v">${renvoi(l.dixieme)}</td>
+    </tr>`).join('');
+  const compl = n(a.complement_smic);
+  const heures = HEURES_TEMPS_PLEIN * (parseFloat(_params.etp) || 100) / 100;
+  const taux = heures > 0 ? Math.round(n(a.taux_hs) / heures * 1e4) / 1e4 : 0;
+  return `
+    <div class="fm-generic">Une prime n'est pas qu'un montant : sa nature décide de chaque assiette</div>
+    <table class="fm-calc comp-tbl">
+      <tr class="comp-tete"><td>Élément</td><td class="fm-val">Montant</td><td class="comp-v">SMIC</td><td class="comp-v">Taux HS</td><td class="comp-v">Dixième CP</td></tr>
+      ${lignes}
+      <tr class="fm-result fm-sep"><td>Assiette du mois</td><td></td>
+        <td class="comp-v">${fmt(a.smic)}</td><td class="comp-v">${fmt(a.taux_hs)}</td><td class="comp-v">${fmt(a.dixieme)}</td></tr>
+    </table>
+    <table class="fm-calc">
+      <tr><td>SMIC : rémunération comparée / minimum du mois</td><td class="fm-op"></td><td class="fm-val c-taux">${fmt(n(a.smic) - compl)} / ${fmt(a.smic_minimum)}</td></tr>
+      ${compl > 0 ? `<tr><td>Complément différentiel ajouté au brut</td><td class="fm-op">=</td><td class="fm-val c-alleg">+ ${fmt(compl)}</td></tr>` : ''}
+      <tr><td>Taux horaire des heures supp. : ${fmt(a.taux_hs)} ÷ ${heures.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h</td><td class="fm-op">=</td><td class="fm-val c-taux">${_fmtTauxH(taux)}</td></tr>
+      <tr><td>Dixième des congés payés : 12 × ${fmt(a.dixieme)} (+ heures supp. structurelles)</td><td class="fm-op">=</td><td class="fm-val c-taux">${fmt(12 * n(a.dixieme))}</td></tr>
+    </table>
+    <ol class="comp-notes">${notes.map(k => `<li>${esc(COMP_MOTIFS[k] || k)}</li>`).join('')}</ol>
+    <div class="fm-base-note">Sources : service-public.gouv.fr F2300 (SMIC, vérifiée le 1er décembre 2026) ;
+    F33359 et F2258 (congés payés) ; C. trav. D3231-6, L3141-24. Taux des heures supp. : critère tiré du sommaire
+    de Cass. soc. 22 juin 2017, n° 16-16.113 — l'attendu n'a pas pu être relu (Légifrance refuse les robots).
+    Une prime de nature « autre » garde le traitement d'avant le typage : la typer dans le « + ».</div>`;
+}
+
 function buildRemSection() {
   const etp  = _params.etp;
   const opts = getRemOptions(etp);
@@ -5882,7 +6332,7 @@ function buildRemSection() {
         <td colspan="2"></td>
       </tr>
     </tbody></table>`;
-  const totalRow = (_remLines.length > 0 || _absence?.active || _params.hsStruct) ? `<table class="ascii-tbl abs-embed rem-embed rem-embed-total">${_ABS_COLGROUP}<tbody>
+  const totalRow = (_remLines.length > 0 || _absence?.active || _params.hsStruct || parseFloat(_assiettesFrance()?.complement_smic) > 0) ? `<table class="ascii-tbl abs-embed rem-embed rem-embed-total">${_ABS_COLGROUP}<tbody>
       <tr>
         <td colspan="3"><span class="rem-total-lbl">Total brut</span></td>
         <td class="r rem-total-val">${fmt(total)}</td>
@@ -5893,7 +6343,7 @@ function buildRemSection() {
     <div class="tbl-section-head sh-rem"><span><span class="sh-fl">-&gt;</span> RÉMUNÉRATION <span class="sh-fl">&lt;-</span></span>${_jaugeRepartition()}</div>
     <div class="rem-section">
       ${baseRow}
-      ${absencePanel}${lines}${absInfo ? _buildAbsenceViz(absInfo, _absence) : ''}${absenceLine}${totalRow}
+      ${absencePanel}${lines}${_compRemRows(false)}${absInfo ? _buildAbsenceViz(absInfo, _absence) : ''}${absenceLine}${totalRow}
     </div>`;
 }
 
@@ -5930,7 +6380,7 @@ function buildRemSectionMobile() {
     ${parseFloat(absInfo.ijss_brut) > 0 ? `<div class="rem-absence-line"><span style="flex:1">IJSS brutes (subrogation)</span><span class="c-red" style="cursor:pointer" onclick="showFormula('ABS_IJSS')">− ${fmt(absInfo.ijss_brut)}${buildFormulaStar('ABS_IJSS')}</span></div>` : ''}
     ${parseFloat(absInfo.ajustement_net) > 0 ? `<div class="rem-absence-line"><span style="flex:1">Ajustement du net (garantie du net)</span><span class="c-red" style="cursor:pointer" onclick="showFormula('ABS_AJUST')">− ${fmt(absInfo.ajustement_net)}${buildFormulaStar('ABS_AJUST')}</span></div>` : ''}` : '') + cpLine;
   const total = lastBulletin ? parseFloat(lastBulletin.brut) : getRemDisplayTotal(etp);
-  const totalRow = (_remLines.length > 0 || _absence?.active || _params.hsStruct) ? `
+  const totalRow = (_remLines.length > 0 || _absence?.active || _params.hsStruct || parseFloat(_assiettesFrance()?.complement_smic) > 0) ? `
     <div class="rem-total-row" style="display:flex;margin-left:0">
       <span class="rem-total-lbl">Total brut</span>
       <span class="rem-total-val">${fmt(total)}</span>
@@ -5945,7 +6395,7 @@ function buildRemSectionMobile() {
         <span class="rem-base-lbl">Salaire de base</span>
         <span style="font-size:0.68rem;color:var(--fg)">${fmt(_remBase)}</span>
       </div>
-      ${absencePanel}${lines}${absInfo ? _buildAbsenceViz(absInfo, _absence) : ''}${absenceLine}${totalRow}
+      ${absencePanel}${lines}${_compRemRows(true)}${absInfo ? _buildAbsenceViz(absInfo, _absence) : ''}${absenceLine}${totalRow}
     </div>`;
 }
 
@@ -6018,6 +6468,51 @@ function _remAnLineHtml(l, selOpts) {
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>` : ''}`;
 }
 
+// Ligne « après le net » (lot I). Les options passent par onRemAnOpt, qui
+// n'a rien de propre aux avantages en nature.
+function _remApresLineHtml(l, selOpts) {
+  const t = APRES_TYPES[l.type];
+  const o = l.opt || {};
+  const id = l.id;
+  const num = (k, lbl, step, ph) => `<label class="rem-an-fld">${lbl}
+      <input type="number" min="0" step="${step}" value="${o[k] ?? ''}" placeholder="${ph}"
+      oninput="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  // Personnes à charge : un seul barème pour la saisie et la pension, donc un
+  // seul champ, sur la ligne de saisie (ou de pension s'il n'y a pas de saisie).
+  const pacIci = l.type === 'saisie_salaire'
+    || (l.type === 'pension_alimentaire' && !_remLines.some(x => x.type === 'saisie_salaire'));
+  const opts = l.type === 'titres_restaurant'
+      ? num('valeur', 'Valeur d\'un titre (€)', 0.01, '0.00') + num('part', 'Part patronale (%, 50 à 60)', 1, '50')
+    : pacIci ? num('pac', 'Personnes à charge', 1, '0')
+    : '';
+  // Ligne rendue par le dernier bulletin calculé : frais pour le transport,
+  // retenue sur le net pour le reste.
+  const b = lastBulletin;
+  const rendu = l.type === 'transport_public'
+    ? (b?.frais_professionnels || []).find(f => f.code === t.code)
+    : (b?.apres_net || []).find(x => x.code === t.code);
+  const nature = l.type === 'transport_public' ? 'versé en net, hors brut'
+    : l.type === 'titres_restaurant' ? 'part salariale, retenue sur le net'
+    : 'retenu après l\'impôt';
+  const calcul = !rendu ? '' : l.type === 'transport_public'
+    ? `${(parseFloat(rendu.nombre) * 100).toLocaleString('fr-FR')} % × ${fmt(rendu.montant_unitaire)} = ${fmt(rendu.montant)}`
+    : l.type === 'saisie_salaire' && !(parseFloat(l.amount) > 0) ? `quotité saisissable : ${fmt(rendu.montant)}`
+    : (rendu.calcul || '');
+  // Titres : la part patronale au-delà de la limite entre au brut (ligne
+  // d'avantage du back) ; c'est le seul montant de ces lignes dans la colonne.
+  const excedent = l.type === 'titres_restaurant'
+    ? (b?.avantages_nature || []).find(a => a.code === 'TITRES_RESTAURANT_EXCEDENT') : null;
+  const detail = rendu ? `${esc(calcul)}${calcul ? ' ' : ''}<span class="rem-h-base">(${nature})</span>${excedent
+    ? `<br>${esc(excedent.calcul)} <span class="rem-h-base">(part patronale au-delà de l'exonération, ajoutée au brut)</span>` : ''}` : '';
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>
+        <input type="number" class="rem-amt-inp" value="${l.amount || ''}" placeholder="${t.ph}" min="0" step="${t.step}" inputmode="decimal"
+               oninput="onRemAmountChange('${id}',this.value)" />
+        <span class="rem-h-unit">${t.unite}</span>`, excedent ? fmt(excedent.montant) : '') + (opts ? `
+      <div class="rem-an-opts">${opts}</div>` : '') + (detail ? `
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>` : '');
+}
+
 // Option d'un avantage en nature. `rerendre` pour ce qui change la forme de la
 // saisie (méthode, achat/location, électrique…) ; sinon on ne touche pas au
 // DOM pour garder le focus.
@@ -6048,7 +6543,7 @@ window.onRemAmountChange = function(id, val) {
       .forEach(el => { el.innerHTML = _remHeureDetail(l, etp); });
   }
   // Montant en euros de la ligne (les avantages et les frais attendent le back).
-  if (l && !_estAN(l.type) && !_estFrais(l.type)) {
+  if (l && !_estAN(l.type) && !_estFrais(l.type) && !_estApres(l.type)) {
     document.querySelectorAll(`.rem-line-val[data-rlv="${id}"]`)
       .forEach(el => { el.textContent = _remLineGain(l, _params.etp); });
   }
@@ -6414,7 +6909,8 @@ function _calcRetenue(brut, abs) {
 }
 
 // Indemnité de congés payés estimée côté client (miroir de conges_payes.rs) :
-// MAX(maintien = retenue ; dixième = 13 × brut ÷ 10 × jours pris ÷ jours acquis).
+// MAX(maintien = retenue ; dixième = 12 × brut ÷ 10 × jours pris ÷ jours acquis).
+// Aperçu seulement : le moteur trie les primes par nature (lot D).
 // Le prorata du dixième se compte toujours en jours ouvrés (25/an) ou
 // ouvrables (30/an), jamais en calendaire.
 function _calcIndemniteCP(brut, abs) {
@@ -6425,7 +6921,7 @@ function _calcIndemniteCP(brut, abs) {
     ? _countJoursOuvrables(abs.dateDebut, abs.dateFin)
     : _countJoursOuvres(abs.dateDebut, abs.dateFin);
   const acquis = ouvrables ? 30 : 25;
-  const dixieme = Math.round(brut * 13 / 10 * jours10 / acquis * 100) / 100;
+  const dixieme = Math.round(brut * 12 / 10 * jours10 / acquis * 100) / 100;
   return dixieme > maintien
     ? { maintien, dixieme, indemnite: dixieme, methode: 'dixieme' }
     : { maintien, dixieme, indemnite: maintien, methode: 'maintien' };
@@ -6457,6 +6953,51 @@ function _absenceLibelle(abs) {
   return `${prefixe} · ${labels[abs.methode] || abs.methode}`;
 }
 
+// Lot G — compteurs N-1 et N, en jours de l'unité du décompte (ouvrés ou
+// ouvrables). Vide = estimé par le moteur (calculs/conges_payes.rs) : N-1
+// complet, N au prorata des mois depuis le 1er juin (R3141-4), mois du congé
+// compris, comme le pied du bulletin PDF.
+const CP_CHAMPS = ['n1_acquis', 'n1_pris', 'n1_reference', 'n_acquis', 'n_pris', 'n_reference'];
+function _cpCompteursPayload() {
+  const v = _absence?.cp || {};
+  const nb = x => { const n = parseFloat(String(x ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
+  const r = Object.fromEntries(CP_CHAMPS.map(k => [k, nb(v[k])]));
+  return Object.values(r).some(x => x !== null) ? r : null;
+}
+function _cpCompteursHtml(abs, jType) {
+  const ouvrables = jType === 'ouvrables';
+  const annuel = ouvrables ? 30 : 25;
+  const d = abs.dateDebut ? new Date(abs.dateDebut + 'T00:00:00') : null;
+  const juin = d && d.getMonth() >= 5;
+  const an = d ? (juin ? d.getFullYear() : d.getFullYear() - 1) : null;
+  const mois = d ? (juin ? d.getMonth() - 4 : d.getMonth() + 8) : null;
+  const nDef = mois ? (Math.round(annuel / 12 * mois * 100) / 100).toLocaleString('fr-FR') : '';
+  const v = abs.cp || {};
+  const champ = (k, ph, step) => `<input type="number" min="0" step="${step}" value="${esc(String(v[k] ?? ''))}"
+      placeholder="${ph}" aria-label="${k}" oninput="onAbsenceCp('${k}',this.value)">`;
+  return `
+      <div class="absence-cp">
+        <div class="absence-cp-titre">Compteurs de congés, en jours ${ouvrables ? 'ouvrables' : 'ouvrés'} — vide : estimé</div>
+        <table class="absence-cp-tbl">
+          <thead><tr><th></th><th>Acquis</th><th>Déjà pris</th><th>Rémunération de référence</th></tr></thead>
+          <tbody>
+            <tr><td>N-1${an ? ` <span class="c-dim">(01/06/${an - 1} – 31/05/${an})</span>` : ''}</td>
+              <td>${champ('n1_acquis', annuel, 0.5)}</td><td>${champ('n1_pris', '0', 0.5)}</td><td>${champ('n1_reference', '12 × salaire', 100)} €</td></tr>
+            <tr><td>N${an ? ` <span class="c-dim">(depuis le 01/06/${an})</span>` : ''}</td>
+              <td>${champ('n_acquis', nDef, 0.5)}</td><td>${champ('n_pris', '0', 0.5)}</td><td>${champ('n_reference', 'salaire × mois', 100)} €</td></tr>
+          </tbody>
+        </table>
+        <div class="absence-cp-note">Les jours pris s'imputent sur N-1, puis sur N (ordre d'usage, aucun texte ne le fixe).
+          Chaque compteur garde le dixième de sa rémunération de référence : brut de la période, indemnités de
+          congés comprises, 13e mois exclu (C. trav. L3141-24 ; service-public F33359).</div>
+      </div>`;
+}
+window.onAbsenceCp = function(k, val) {
+  if (!_absence || !CP_CHAMPS.includes(k)) return;
+  _absence.cp = { ...(_absence.cp || {}), [k]: val };
+  if (_absence.active) _triggerRecalculate();
+};
+
 function _buildAbsencePanel(isMob) {
   const p = isMob ? 'm' : 'd';
   const abs = _absence || {};
@@ -6471,7 +7012,10 @@ function _buildAbsencePanel(isMob) {
     ? _absenceStats({ ..._absence, methode, joursType: jType }) : null;
 
   const baseNet = _modeSaisie === 'net';
-  const cpPrev = (type === 'conge' && stats)
+  // Compteurs saisis (lot G) : l'indemnité dépend de leurs références, seul
+  // le moteur la calcule ; l'aperçu se tait plutôt que d'estimer faux.
+  const cpSaisis = type === 'conge' && !!_cpCompteursPayload();
+  const cpPrev = (type === 'conge' && stats && !cpSaisis)
     ? _calcIndemniteCP(_remBase, { ..._absence, methode, joursType: jType }) : null;
   const previewHtml = stats ? `
     <div class="absence-preview">
@@ -6480,6 +7024,7 @@ function _buildAbsencePanel(isMob) {
       <span>Salaire horaire : <b>${fmt(stats.salaireH)}</b> &nbsp;|&nbsp; Salaire journalier : <b>${fmt(stats.salaireJ)}</b></span>
       <span>Retenue estimée : <b class="retenue-val">− ${fmt(retenue)}</b></span>
       ${cpPrev ? `<span>Indemnité CP estimée : <b class="c-green">+ ${fmt(cpPrev.indemnite)}</b> (${cpPrev.methode === 'dixieme' ? 'règle du 1/10e' : 'maintien de salaire'})</span>` : ''}
+      ${cpSaisis && stats ? `<span>Indemnité CP : calculée avec les compteurs saisis</span>` : ''}
       ${type === 'sans_solde' ? `<span>Aucune indemnité — retenue sèche (ni maintien, ni IJSS)</span>` : ''}
       ${type === 'pro' ? `<span>IJSS AT/MP (60 %/80 % sans carence) et maintien calculés avec le bulletin</span>` : ''}
     </div>` : '';
@@ -6520,6 +7065,7 @@ function _buildAbsencePanel(isMob) {
         ).join('')}
       </div>
       ${toggleHtml}
+      ${type === 'conge' ? _cpCompteursHtml(abs, jType) : ''}
       ${previewHtml}
       <div class="absence-actions">
         <button class="btn-absence-apply" onclick="appliquerAbsence('${p}')">Appliquer</button>
@@ -6604,6 +7150,7 @@ window.onToggleAssujetti = function(checked) {
 document.getElementById("d-calc").addEventListener("click", () => calculate("desktop"));
 document.getElementById("m-calc").addEventListener("click", () => calculate("mobile"));
 document.getElementById("a-calc").addEventListener("click", calculerAnnee);
+_annGrilleInit();
 
 // ── Toggle H / F ─────────────────────────────────────────────────────────────
 //
@@ -7086,6 +7633,19 @@ function _gaabMajFin(msg, cls) {
     : '−1 : cliquez d’abord une ligne du tableau pour choisir le salarié';
 }
 
+// Champs du −1 selon le motif : préavis de licenciement (licenciement, départ
+// ou mise à la retraite), indemnité négociable (licenciement, rupture
+// conventionnelle, retraite). Un champ caché n'est pas envoyé.
+function _gaabFinChamps() {
+  const motif = document.getElementById('gaab-fin-motif')?.value || 'licenciement';
+  const preavis = document.getElementById('gaab-fin-preavis');
+  const indem = document.getElementById('gaab-fin-indemnite');
+  if (preavis) preavis.hidden = !['licenciement', 'depart_retraite', 'mise_retraite'].includes(motif);
+  if (indem) indem.hidden = ['demission', 'fin_cdd'].includes(motif);
+}
+document.getElementById('gaab-fin-motif')?.addEventListener('change', _gaabFinChamps);
+_gaabFinChamps();
+
 /** Ville de l'établissement : ce qui suit le code postal de l'adresse tirée au sort. */
 function _gaabVille(adresse) {
   const m = /\b\d{5}\s+(.+)$/.exec(adresse || '');
@@ -7100,6 +7660,7 @@ window.gaabFinContrat = async function () {
   }
   const motif = document.getElementById('gaab-fin-motif')?.value || 'licenciement';
   const dateSortie = document.getElementById('gaab-fin-date')?.value || DATE_TODAY;
+  const champ = id => { const el = document.getElementById(id); return el && !el.hidden ? el.value : ''; };
   const id = bpIdentite();
   _gaabMajFin('composition en cours…');
   // Avant tout await, sinon le navigateur bloque l'onglet : voir ouvrirOngletApercu().
@@ -7113,6 +7674,9 @@ window.gaabFinContrat = async function () {
       },
       motif,
       dateSortie,
+      preavis: champ('gaab-fin-preavis') || 'effectue',
+      prorata: champ('gaab-fin-prorata') || 'calendaires',
+      indemniteVersee: champ('gaab-fin-indemnite').trim() || null,
       employeur: {
         raison_sociale: id.emp_raison_sociale, forme: id.emp_forme,
         adresse: id.emp_adresse_etab, ville: _gaabVille(id.emp_adresse_etab),

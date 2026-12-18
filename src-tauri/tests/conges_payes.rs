@@ -2,8 +2,9 @@
 //!
 //! Propriété centrale : indemnité = MAX(maintien de salaire ; méthode du
 //! dixième), le maintien étant égal à la retenue (neutralité quand il gagne).
-//! Assiette du dixième (hypothèse du simulateur) : 13 × brut mensuel
-//! (salaire constant + 13e mois versé en décembre).
+//! Assiette du dixième (hypothèse du simulateur, lot D) : 12 × rémunération
+//! mensuelle admise (salaire constant ; 13e mois et primes annuelles exclus,
+//! Cass. soc. 8 juin 2011, n° 09-71056 ; service-public F33359).
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,7 +16,7 @@ use sqlx::SqlitePool;
 use xenna_paie_lib::calculs::generer_bulletin;
 use xenna_paie_lib::calculs::paye_inverse::resoudre_brut_pour_net;
 use xenna_paie_lib::db::{init_db, ContextPaie};
-use xenna_paie_lib::models::{AbsenceInput, Pays, Salarie, Statut};
+use xenna_paie_lib::models::{AbsenceInput, CompteursCongesInput, Pays, Salarie, Statut};
 
 static COMPTEUR: AtomicU64 = AtomicU64::new(0);
 
@@ -81,7 +82,7 @@ fn salarie_france(brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None,
     }
 }
 
@@ -93,7 +94,7 @@ fn conge(debut: &str, fin: &str, methode: &str, jours_type: &str) -> AbsenceInpu
         methode: methode.into(),
         jours_type: jours_type.into(),
         heures_mois: None,
-        convention_idcc: None,
+        convention_idcc: None, compteurs: None,
     }
 }
 
@@ -101,8 +102,8 @@ fn d(s: &str) -> Decimal {
     s.parse().unwrap()
 }
 
-/// Semaine pleine en jours ouvrés : le dixième (assiette 13 × brut) l'emporte
-/// toujours sur le maintien — 1,3 B/25 > B/21,67 par jour.
+/// Semaine pleine en jours ouvrés : le dixième (assiette 12 × brut) l'emporte
+/// toujours sur le maintien — 1,2 B/25 = 0,048 B > B/21,67 ≈ 0,0461 B par jour.
 #[tokio::test]
 async fn dixieme_gagne_jours_ouvres() {
     let (pool, path) = base_test().await;
@@ -118,15 +119,16 @@ async fn dixieme_gagne_jours_ouvres() {
     assert_eq!(c.retenue, d("692.20"), "3000 × 5 ÷ 21,67");
     assert_eq!(c.montant_maintien, c.retenue, "maintien = retenue (L3141-24 II)");
 
-    assert_eq!(c.assiette_dixieme, d("39000.00"), "13 × brut");
-    assert_eq!(c.dixieme_total, d("3900.00"));
+    assert_eq!(c.mensuel_dixieme, d("3000.00"));
+    assert_eq!(c.assiette_dixieme, d("36000.00"), "12 × brut");
+    assert_eq!(c.dixieme_total, d("3600.00"));
     assert_eq!(c.jours_acquis, 25, "25 jours ouvrés acquis par an");
     assert_eq!(c.jours_pris_dixieme, 5);
-    assert_eq!(c.montant_dixieme, d("780.00"), "39000 ÷ 10 × 5 ÷ 25");
+    assert_eq!(c.montant_dixieme, d("720.00"), "36000 ÷ 10 × 5 ÷ 25");
 
     assert_eq!(c.methode_indemnite, "dixieme");
-    assert_eq!(c.indemnite, d("780.00"));
-    assert_eq!(b.brut, d("3087.80"), "3000 − 692,20 + 780");
+    assert_eq!(c.indemnite, d("720.00"));
+    assert_eq!(b.brut, d("3027.80"), "3000 − 692,20 + 720");
 
     // Un CP ne produit ni IJSS ni garantie du net.
     assert!(b.absence.is_none(), "pas d'AbsenceResult pour un CP");
@@ -150,7 +152,7 @@ async fn dixieme_gagne_jours_ouvrables() {
     assert_eq!(c.retenue, d("692.31"), "3000 × 6 ÷ 26");
     assert_eq!(c.jours_acquis, 30, "30 jours ouvrables acquis par an");
     assert_eq!(c.unite_dixieme, "ouvrables");
-    assert_eq!(c.montant_dixieme, d("780.00"), "3900 × 6 ÷ 30");
+    assert_eq!(c.montant_dixieme, d("720.00"), "3600 × 6 ÷ 30");
     assert_eq!(c.methode_indemnite, "dixieme");
 
     nettoyer(&path);
@@ -173,7 +175,7 @@ async fn maintien_gagne_calendaire_et_neutralite() {
     assert_eq!(c.diviseur_retenue, d("30"), "juin = 30 jours");
     assert_eq!(c.retenue, d("400.00"), "3000 × 4 ÷ 30");
     assert_eq!(c.jours_pris_dixieme, 2, "seuls ven. et lun. comptent au dixième");
-    assert_eq!(c.montant_dixieme, d("312.00"), "3900 × 2 ÷ 25");
+    assert_eq!(c.montant_dixieme, d("288.00"), "3600 × 2 ÷ 25");
 
     assert_eq!(c.methode_indemnite, "maintien");
     assert_eq!(c.indemnite, c.retenue);
@@ -278,5 +280,96 @@ async fn invariants_conges_payes() {
         assert!(c.retenue > Decimal::ZERO && c.indemnite > Decimal::ZERO);
     }
 
+    nettoyer(&path);
+}
+
+// ── Lot G : compteurs N-1 et N ──────────────────────────────────────────────
+
+fn avec_compteurs(mut a: AbsenceInput, c: CompteursCongesInput) -> AbsenceInput {
+    a.compteurs = Some(c);
+    a
+}
+
+/// Sans compteurs saisis : N-1 complet (25 ouvrés, rien pris, 12 × brut),
+/// N = 25/12 jour par mois depuis le 1er juin. Le congé de juin 2025 tient
+/// tout entier sur N-1 : même indemnité qu'avant le lot G.
+#[tokio::test]
+async fn compteurs_estimes_par_defaut() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2025-06-30")).await.unwrap();
+    let b = generer_bulletin(salarie_france("3000.00"), &ctx, Some(&conge("2025-06-16", "2025-06-20", "moyens", "ouvres")));
+    let c = b.conges.as_ref().unwrap();
+    let k = c.compteurs.as_ref().unwrap();
+    assert_eq!(k.unite, "ouvres");
+    assert_eq!(k.debut_periode_n, "2025-06-01");
+    assert!(k.n1.estime && k.n.estime);
+    assert_eq!((k.n1.acquis, k.n1.pris_mois, k.n1.solde), (d("25"), d("5"), d("20")));
+    assert_eq!((k.n.acquis, k.n.pris_mois), (d("2.08"), d("0")));
+    assert_eq!(k.n1.reference, d("36000.00"));
+    assert_eq!(k.n1.dixieme, d("720.00"));
+    assert_eq!(c.indemnite, d("720.00"));
+    nettoyer(&path);
+}
+
+/// N-1 presque épuisé : 3 jours sur N-1 (référence 40 000 € pour 25 jours),
+/// 2 sur N (30 000 € pour 12,5 jours). Dixième = 4 000 × 3/25 + 3 000 × 2/12,5
+/// = 480 + 480 = 960 € > maintien 692,20 €.
+#[tokio::test]
+async fn imputation_n1_puis_n() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2025-11-30")).await.unwrap();
+    // Lun 17 → ven 21 novembre 2025 : 5 jours ouvrés.
+    let cp = avec_compteurs(conge("2025-11-17", "2025-11-21", "moyens", "ouvres"), CompteursCongesInput {
+        n1_acquis: Some(25.0), n1_pris: Some(22.0), n1_reference: Some(40000.0),
+        n_acquis: Some(12.5), n_pris: Some(0.0), n_reference: Some(30000.0),
+    });
+    let b = generer_bulletin(salarie_france("3000.00"), &ctx, Some(&cp));
+    let c = b.conges.as_ref().unwrap();
+    let k = c.compteurs.as_ref().unwrap();
+    assert_eq!(k.debut_periode_n, "2025-06-01");
+    assert_eq!((k.n1.pris_mois, k.n1.solde, k.n1.dixieme), (d("3"), d("0"), d("480.00")));
+    assert_eq!((k.n.pris_mois, k.n.solde, k.n.dixieme), (d("2"), d("10.5"), d("480.00")));
+    assert!(!k.n1.estime && !k.n.estime);
+    assert_eq!(c.montant_dixieme, d("960.00"));
+    assert_eq!(c.methode_indemnite, "dixieme");
+    assert_eq!(b.brut, d("3267.80"), "3000 − 692,20 + 960");
+    nettoyer(&path);
+}
+
+/// Droits épuisés au-delà de 2 jours : les 3 jours de trop restent retenus,
+/// sans indemnité. Maintien sur 2 jours = 692,20 × 2/5 = 276,88 € ; dixième
+/// de N = 600 × 2/2 = 600 € (référence 6 000 € pour 2 jours acquis).
+#[tokio::test]
+async fn conge_au_dela_des_droits() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2025-07-31")).await.unwrap();
+    // Lun 21 → ven 25 juillet 2025 : 5 jours ouvrés.
+    let cp = avec_compteurs(conge("2025-07-21", "2025-07-25", "moyens", "ouvres"), CompteursCongesInput {
+        n1_acquis: Some(25.0), n1_pris: Some(25.0), n1_reference: Some(36000.0),
+        n_acquis: Some(2.0), n_pris: None, n_reference: Some(6000.0),
+    });
+    let b = generer_bulletin(salarie_france("3000.00"), &ctx, Some(&cp));
+    let c = b.conges.as_ref().unwrap();
+    let k = c.compteurs.as_ref().unwrap();
+    assert_eq!(k.au_dela, d("3"));
+    assert_eq!(k.n.solde, d("0"));
+    assert_eq!(c.montant_maintien, d("276.88"));
+    assert_eq!(c.montant_dixieme, d("600.00"));
+    assert_eq!(c.indemnite, d("600.00"));
+    assert_eq!(b.brut, d("2907.80"), "3000 − 692,20 + 600");
+    nettoyer(&path);
+}
+
+/// Jours ouvrables, N estimé en février : 2,5 × 9 mois = 22,5 jours.
+#[tokio::test]
+async fn compteur_n_en_ouvrables() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-02-28")).await.unwrap();
+    let b = generer_bulletin(salarie_france("3000.00"), &ctx, Some(&conge("2026-02-09", "2026-02-14", "moyens", "ouvrables")));
+    let k = b.conges.as_ref().unwrap().compteurs.clone().unwrap();
+    assert_eq!(k.unite, "ouvrables");
+    assert_eq!(k.debut_periode_n, "2025-06-01");
+    assert_eq!(k.n.acquis, d("22.50"));
+    assert_eq!((k.n1.acquis, k.n1.pris_mois), (d("30"), d("6")));
     nettoyer(&path);
 }

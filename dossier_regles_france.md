@@ -32,7 +32,7 @@
 | Tranches T1/T2, PMSS proratisé au temps partiel | `cotisations.rs` (`pmss_proratise`) |
 | Taux réduits maladie et famille, avec les seuils historiques (2,5 puis 2,25 SMIC ; 3,5 puis 3,3 SMIC) | `cotisations.rs`, migration 0130 |
 | Réduction générale 2026 (Tmin, Tdelta, P = 1,75, seuil 3 SMIC, SMIC gelé au 1er janvier) | `fillon_coeff`, migrations 0014, 0104 |
-| Réduction générale annualisée avec régularisation, sur 12 mois **synthétiques** | `annee.rs` |
+| Réduction générale et tranches régularisées sur les cumuls de 12 mois saisis un à un (lot E) | `annee.rs` |
 | Heures supp. et compl. : majorations, réduction salariale 11,31 %, déduction patronale, exonération d'impôt | `heures_sup.rs` |
 | Heures supp. structurelles (horaire au-delà de 35 h) | `heures_supp_struct_*` |
 | Maladie, AT/MP, sans solde : IJSS, carence, maintien légal ou IDCC 0016, subrogation, garantie du net | `absence.rs`, `bulletin.rs` |
@@ -109,19 +109,21 @@ Fait le 16/12/2026 (migration 0157) : CEG T2, CET et APEC câblées ; taux patro
 | Ligne | Règle | Cas | Statut |
 |---|---|---|---|
 | CEG T2 | 1,08 % / 1,62 % sur T2 | 12, 14, 27, 29, 34, 36 | `COUVERT` (16/12/2026) |
-| CET | 0,14 % / 0,21 % sur T1 + T2, seulement si brut > PMSS ; régularisée sur les cumuls | 12, 14, 23, 27, 29, 34, 36 | `PARTIEL` (16/12/2026 : au mois, une ligne par tranche ; régularisation annuelle → lot E) |
+| CET | 0,14 % / 0,21 % sur T1 + T2, seulement si brut > PMSS ; régularisée sur les cumuls | 12, 14, 23, 27, 29, 34, 36 | `FAIT` (16/12/2026 : au mois, une ligne par tranche ; 18/12/2026 : régularisée sur les cumuls dans la simulation annuelle, lot E) |
 | APEC | 0,024 % / 0,036 %, cadres, jusqu'à 4 PMSS (E6) | 2, 7, 8, 12, 19, 20, 22, 27, 29 | `COUVERT` (16/12/2026) |
 | Prévoyance cadre 1,50 % | déjà calculée, dans l'assiette CSG depuis E3 ; manque le forfait social (lot B) | 2, 7, 8, 12, 19, 20, 22, 27, 29, 33 | `PARTIEL` |
 
 ### Lot D — Les éléments de rémunération typés (brique fondatrice)
 
+Fait le 18/12/2026 (`calculs/elements.rs`, `tests/elements.rs`) : `elements: [{code, libelle, montant, nature}]` dans `Salarie`, natures rendement, commission, ancienneté, assiduité, conditions de travail, 13e mois, exceptionnelle, autre ; complément différentiel SMIC ajouté d'office au brut ; taux horaire des heures supp. et dixième des congés payés (12 × éléments admis, 13e mois exclu) tirés des natures ; 13e mois et prime exceptionnelle hors de la base de la retenue d'absence ; panneau « Composition de la rémunération ». Sources : service-public F2300, F33359, F2258 ; Cass. soc. 22 juin 2017 n° 16-16.113 (attendu non relu). Restent : commission à barème progressif, 13e mois proratisé au départ (lot H), maintien des CP hors commissions, avantages en nature dans le taux des heures supp. (non sourcé), DSN des primes (S21.G00.52, types non générés).
+
 Aujourd'hui le moteur reçoit un brut et un salaire de base. Or chaque assiette retient ou exclut certaines primes. C'est l'équivalent des rubriques et de leurs cumuls dans Silae : une prime n'est pas un montant, c'est un montant **et une nature**.
 
 | Assiette | Règle | Cas | Statut |
 |---|---|---|---|
-| **Complément différentiel SMIC** | Comparé au SMIC : base, avantages en nature, primes liées à la performance individuelle. Exclus : ancienneté, assiduité, primes collectives, primes de conditions de travail (insalubrité…), primes non mensuelles. | 1 | `ABSENT` (alerte seulement) |
-| **Taux horaire des heures supp.** | Base + primes inhérentes à la nature du travail (dimanche, salissure, rendement individuel, avantages en nature) ; excluent ancienneté et prime exceptionnelle | 17, 18 | `ABSENT` |
-| **Dixième des congés payés** | Inclut base, heures supp., primes de rendement individuel, ancienneté (selon accord) ; exclut 13e mois et primes annuelles qui rémunèrent indistinctement travail et congés | 5, 13, 21, 31 | `PARTIEL` (hypothèse 13 × brut constant) |
+| **Complément différentiel SMIC** | Comparé au SMIC : base, avantages en nature, primes liées à la performance individuelle. Exclus : ancienneté, assiduité, primes collectives, primes de conditions de travail (insalubrité…), primes non mensuelles. | 1 | `FAIT` (18/12/2026) |
+| **Taux horaire des heures supp.** | Base + primes inhérentes à la nature du travail (dimanche, salissure, rendement individuel, avantages en nature) ; excluent ancienneté et prime exceptionnelle | 17, 18 | `FAIT` (avantages en nature non retenus) |
+| **Dixième des congés payés** | Inclut base, heures supp., primes de rendement individuel, ancienneté (selon accord) ; exclut 13e mois et primes annuelles qui rémunèrent indistinctement travail et congés | 5, 13, 21, 31 | `FAIT` (12 × éléments admis, salaire constant) |
 | Maintien de salaire des CP | peut exclure les commissions (selon accord) | 21 | `ABSENT` |
 | Commission à **barème progressif** par tranches de chiffre d'affaires | calcul pédagogique sur le modèle des tranches | 2 | `ABSENT` |
 | 13e mois proratisé au départ | selon contrat ou CCN | 28 | `ABSENT` |
@@ -134,13 +136,26 @@ Xenna calcule un mois isolé. Plusieurs règles se calculent pourtant **sur les 
 
 | Règle | Cas | Statut |
 |---|---|---|
-| Réduction générale **cumulée** sur les mois réels, avec régularisation (y compris **négative** : reprise d'une réduction trop versée) | 2, 3, 4, 6, 9, 13, 20, 21, 23, 28, 30, 34 | `PARTIEL` (`annee.rs` sur 12 mois identiques) |
-| SMIC de la réduction générale mois par mois (proratisé absence, majoré des heures supp.) cumulé | 2, 3, 6, 13, 20, 30 | `ABSENT` |
-| **Régularisation progressive des tranches** (plafond cumulé) : un mois exceptionnel récupère le plafond inutilisé des mois précédents | 23, 34 | `ABSENT` |
-| Régularisation de la CET sur les cumuls | 23, 34 | `ABSENT` |
+| Réduction générale **cumulée** sur les mois réels, avec régularisation (y compris **négative** : reprise d'une réduction trop versée) | 2, 3, 4, 6, 9, 13, 20, 21, 23, 28, 30, 34 | `FAIT` (18/12/2026, modalités BOSS à relire) |
+| SMIC de la réduction générale mois par mois (proratisé absence, majoré des heures supp.) cumulé | 2, 3, 6, 13, 20, 30 | `PARTIEL` (temps partiel et heures supp. ; pas d'absence dans la grille) |
+| **Régularisation progressive des tranches** (plafond cumulé) : un mois exceptionnel récupère le plafond inutilisé des mois précédents | 23, 34 | `FAIT` (18/12/2026, texte du plafond à relire) |
+| Régularisation de la CET sur les cumuls | 23, 34 | `FAIT` (18/12/2026, appréciation sur les cumuls = hypothèse) |
 | Absence à cheval sur deux mois en forfait jours (lissage) | 19, 20 | `ABSENT` |
 
 Modèle proposé : `historique: Vec<MoisAnterieur { mois, brut, brut_hors_hs, heures_sup, smic_rg, plafond }>`, facultatif. Sans historique, le comportement actuel (mois isolé) reste.
+
+**Fait le 18/12/2026 (choix de l'utilisateur : grille annuelle mois par mois, régularisation progressive et option annuelle).** La simulation annuelle reçoit 12 `MoisAnnee` (salaire de base, primes typées du lot D, heures supp. 25/50 %) et une `MethodeRegularisation`. Chaque mois est un vrai bulletin (`generer_bulletin`). La régularisation porte sur les cumuls depuis janvier :
+- réduction générale : coefficient sur (brut cumulé, SMIC de référence cumulé), moins la réduction déjà appliquée. La reprise négative n'est plus bornée à zéro ;
+- assiettes plafonnées (`TRANCHES` dans `annee.rs`) : tranche du brut cumulé dans le plafond cumulé, moins l'assiette déjà retenue, rendue ligne à ligne (`LigneRegularisation`) ;
+- CET : due sur les cumuls seulement si le brut cumulé dépasse le plafond cumulé.
+
+Un mois à 0 est hors contrat : il n'apporte ni plafond ni SMIC, et l'annuelle régularise au dernier mois payé. Sans grille, l'ancienne projection reste : salaire constant, 13e mois en décembre, régularisation progressive. Tests : `cargo test --test cumuls`.
+
+Reste à faire :
+- relire le BOSS (réduction générale : régularisation progressive/annuelle, reprise) et l'Agirc-Arrco (tranches, CET), inaccessibles depuis la machine le 18/12/2026 ;
+- absences dans la grille (SMIC proratisé) ;
+- cumuls saisis dans le bulletin du mois, pour contrôler un vrai bulletin ;
+- absence à cheval en forfait jours (lot F).
 
 ### Lot F — Le temps de travail réel
 
@@ -161,11 +176,20 @@ Modèle proposé : `historique: Vec<MoisAnterieur { mois, brut, brut_hors_hs, he
 
 | Règle | Cas | Statut |
 |---|---|---|
-| Compteurs N-1 et N distincts, avec leur salaire de référence propre | 5 | `ABSENT` |
-| Dixième sur le **salaire de référence réel** saisi (lot D), pas 13 × brut | 5, 13, 21 | `PARTIEL` |
-| Férié inclus dans la période de congé : non décompté | 13 | à vérifier dans `absence.rs` |
-| Salarié travaillant le week-end, décompte en jours ouvrables | 5 | à vérifier |
-| **Indemnité compensatrice de CP** au départ (maintien contre dixième) | 28, 31, 36 | `ABSENT` |
+| Compteurs N-1 et N distincts, avec leur salaire de référence propre | 5 | `FAIT` (18/12/2026 : panneau « Congé payé », N-1 puis N, dixième par compteur) |
+| Dixième sur le **salaire de référence réel** saisi (lot D), pas 13 × brut | 5, 13, 21 | `FAIT` (12 × éléments admis par défaut, lot D ; référence de chaque période saisissable, lot G) |
+| Férié inclus dans la période de congé : non décompté | 13 | `FAIT` (tous les fériés comptés chômés, test `ferie_exclu_du_decompte` ; fiche F682 : décompté s'il est habituellement travaillé, non modélisé) |
+| Salarié travaillant le week-end, décompte en jours ouvrables | 5 | `ABSENT` (aucune règle trouvée sur service-public ni au code du travail) |
+| **Indemnité compensatrice de CP** au départ (maintien contre dixième) | 28, 31, 36 | `FAIT` (lot H, −1 : N-1 réputé soldé, N au plus favorable) |
+
+**Fait le 18/12/2026, dans le panneau « Congé payé » (choix de l'utilisateur), N-1 consommé d'abord, estimation actuelle sans saisie.** `calculs/conges_payes.rs` (`imputer`), `CongesPayesResult::compteurs`, tests `tests/conges_payes.rs` (4 nouveaux). Sources : C. trav. L3141-3, L3141-7, L3141-24, R3141-4 ; service-public F2258, F33359, F682 (lus le 18/12/2026).
+
+Reste à faire :
+- acquisition pendant un arrêt maladie (2 jours ouvrables par mois, 24 au plus, L3141-5-1) et report de 15 mois (L3141-19-1) : non calculés, les compteurs se saisissent ;
+- jours de fractionnement (L3141-23) ;
+- arrondi du total acquis à l'entier supérieur (L3141-7) en fin de période : laissé à la saisie ;
+- férié habituellement travaillé (décompté) ;
+- compteurs dans le −1 (N-1 y est réputé soldé) et dans la grille annuelle.
 
 ### Lot H — Entrées, sorties et ruptures
 
@@ -173,27 +197,44 @@ Lot le plus riche pédagogiquement : chaque indemnité a son régime social et f
 
 | Règle | Cas | Statut |
 |---|---|---|
-| Entrée ou sortie en cours de mois : salaire et plafond au prorata | 8, 36 | `ABSENT` |
-| Indemnité de fin de CDD (**précarité**, 10 %), elle-même dans l'assiette du dixième | 31 | `ABSENT` |
-| Indemnité compensatrice de **préavis** non effectué | 34 | `ABSENT` |
-| Indemnité légale de **licenciement** (1/4 de mois par an jusqu'à 10 ans, 1/3 au-delà) | 14 | `ABSENT` |
-| Indemnité de **rupture conventionnelle** et contribution patronale spécifique (taux 2026 à sourcer, LFSS) | 36 | `ABSENT` |
-| Indemnité de **départ volontaire à la retraite** (barème légal selon l'ancienneté) : soumise à cotisations, CSG **sans abattement** | 34 | `ABSENT` |
-| Dommages-intérêts prud'homaux : régime d'exonération dans les limites légales (plafonds en PASS) | 14 | `ABSENT` |
-| **Rappel de salaire** : cotisé aux taux et plafond **de la période d'emploi** (N-1), payé en N | 14 | `PARTIEL` (on peut dater le bulletin en N-1, sans notion de rappel) |
+| Entrée ou sortie en cours de mois : salaire et plafond au prorata | 8, 36 | `PARTIEL` (18/12/2026, −1 : salaire en jours calendaires, ouvrés ou ouvrables ; plafond non proratisé, règle BOSS à relire) |
+| Indemnité de fin de CDD (**précarité**, 10 %), elle-même dans l'assiette du dixième | 31 | `FAIT` (18/12/2026, −1 ; régime social à relire) |
+| Indemnité compensatrice de **préavis** non effectué | 34 | `FAIT` (18/12/2026, −1 : dispense de l'employeur) |
+| Indemnité légale de **licenciement** (1/4 de mois par an jusqu'à 10 ans, 1/3 au-delà) | 14 | `FAIT` (−1, avec indemnité négociée ventilée) |
+| Indemnité de **rupture conventionnelle** et contribution patronale spécifique (taux 2026 à sourcer, LFSS) | 36 | `FAIT` (18/12/2026, −1 : 40 % lus sur F31539, date d'effet à relire) |
+| Indemnité de **départ volontaire à la retraite** (barème légal selon l'ancienneté) : soumise à cotisations, CSG **sans abattement** | 34 | `FAIT` (18/12/2026, −1 ; mise à la retraite aussi) |
+| Dommages-intérêts prud'homaux : régime d'exonération dans les limites légales (plafonds en PASS) | 14 | `ABSENT` (régime social non trouvé sur service-public, BOSS à lire) |
+| **Rappel de salaire** : cotisé aux taux et plafond **de la période d'emploi** (N-1), payé en N | 14 | `PARTIEL` (on peut dater le bulletin en N-1, sans notion de rappel ; règle de rattachement non trouvée hors BOSS) |
 | Net social incluant les indemnités de rupture | 14, 36 | `PARTIEL` |
 
 Modèle proposé : `sortie: Option<Sortie { date, motif, anciennete, preavis, cp_restants, salaire_reference }>`. Le moteur produit les lignes d'indemnités et leur ventilation (soumis, exonéré, CSG seule, imposable). Le régime social des indemnités de rupture mérite une table datée en base, comme les taux.
+
+**Fait le 18/12/2026 dans le −1 de Gaabrielle (choix de l'utilisateur), pas dans le bulletin du mois.** Six motifs, préavis effectué ou non, prorata au choix (calendaires, ouvrés, ouvrables, fêtes légales L3133-1 avec Pâques calculé), indemnité négociée. `fin_contrat::calcul::ventiler` rend les parts exonérées d'impôt, de cotisations et de CSG/CRDS (F987, F31539, F13965), en multiples du PASS de l'année de sortie ; la part soumise passe au moteur avec une CSG sans abattement (`Salarie::csg_sans_abattement`), la part « CSG seule » est taxée à 100 % non déductible. Tests : `tests/fin_contrat.rs`.
+
+Reste à faire :
+- relire au BOSS : prorata du plafond à l'entrée/sortie, régime social de la précarité, date d'effet des 40 %, contribution sur la mise à la retraite, abattement CSG sur licenciement et rupture conventionnelle ;
+- dommages-intérêts prud'homaux et rappel de salaire (régimes non trouvés hors BOSS) ;
+- porter ces sorties dans le bulletin du mois et dans la grille annuelle (lot E) ;
+- les seuils en PASS et le taux de 40 % sont dans le code, pas en base datée.
 
 ### Lot I — Après le net
 
 | Règle | Cas | Statut |
 |---|---|---|
-| **Titres-restaurant** : part patronale exonérée (quotité et plafond par titre, à sourcer) ; excédent réintégré au brut ; part salariale retenue sur le net | 25 | `ABSENT` |
-| Prise en charge des **transports publics** (50 % obligatoire), non soumise | 35 | `ABSENT` |
-| **Acompte** déduit du net (au plus la moitié du salaire mensuel) | 30 | `ABSENT` |
-| **Saisie sur salaire** et SATD : barème par tranches du décret annuel, majoration par personne à charge, solde insaisissable égal au RSA | 29 | `ABSENT` |
-| Frais professionnels hors IDCC 0016 : paniers, grands déplacements, barème kilométrique (barèmes Urssaf datés) | barèmes du recueil | `PARTIEL` (IDCC 0016 seulement) |
+| **Titres-restaurant** : part patronale exonérée (quotité et plafond par titre, à sourcer) ; excédent réintégré au brut ; part salariale retenue sur le net | 25 | `FAIT` (18/12/2026 : 50-60 %, 7,32 € par titre en 2026 seulement, F21059 ; régime fiscal de l'excédent à relire) |
+| Prise en charge des **transports publics** (50 % obligatoire), non soumise | 35 | `FAIT` (18/12/2026 : R3261-1, prorata sous le mi-temps ; exonération de cotisations supposée, BOSS à relire) |
+| **Acompte** déduit du net (au plus la moitié du salaire mensuel) | 30 | `FAIT` (18/12/2026 : après l'impôt, au-delà de la moitié signalé, L3242-1) |
+| **Saisie sur salaire** et SATD : barème par tranches du décret annuel, majoration par personne à charge, solde insaisissable égal au RSA | 29 | `FAIT` (18/12/2026 : barème 2026 en base, pension alimentaire comprise ; SATD non distinguée, RSA connu depuis le 01/04/2026 seulement) |
+| Frais professionnels hors IDCC 0016 : paniers, grands déplacements, barème kilométrique (barèmes Urssaf datés) | barèmes du recueil | `PARTIEL` (IDCC 0016 seulement ; montants 2026 introuvables hors Urssaf/BOSS) |
+
+**Fait le 18/12/2026, dans le menu « + » (choix de l'utilisateur), saisie et pension alimentaire comprises.** `calculs/apres_net.rs`, migration 0160 (`TITRE_RESTAURANT_EXO`, `SAISIE_SALAIRE`, `SAISIE_MAJORATION_PERSONNE`, `RSA_PERSONNE_SEULE`), tests `tests/apres_net.rs` (exemple de F115 : 1 500 € → 234,76 €). La part salariale des titres reste dans le net à payer avant impôt ; saisie, pension et acompte viennent après le PAS (`Bulletin::apres_net`, `apres_impot`). Le transport passe par les frais versés en net.
+
+Reste à faire :
+- relire au BOSS : exonération de cotisations et de CSG de la prise en charge du transport, régime fiscal de l'excédent de titres-restaurant ;
+- titres-restaurant et barème de saisie d'avant 2026 et de 2027, RSA d'avant avril 2026 : refusés faute de source ;
+- SATD, forfait mobilités durables, prise en charge au-delà de 50 % ;
+- frais professionnels hors IDCC 0016 (paniers, grands déplacements, barème kilométrique) ;
+- la DSN ne déclare pas ces lignes (lacune affichée), les liens partagés ne les portent pas.
 
 ### Lot J — Statuts particuliers
 

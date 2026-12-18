@@ -91,12 +91,13 @@ pub fn calculer(salarie: &Salarie, ctx: &ContextPaie) -> Option<HeuresSup> {
         .unwrap_or(Decimal::ONE).round_dp(6);
     let heures_contractuelles = HEURES_TEMPS_PLEIN * etp_ratio;
 
-    let salaire_base: Decimal = salarie.salaire_base.as_deref()
-        .and_then(|s| s.parse().ok())
-        .filter(|v: &Decimal| *v > Decimal::ZERO)
-        .unwrap_or(salarie.salaire_brut);
+    // Rémunération d'où se déduit le taux : salaire de base + éléments versés
+    // en contrepartie directe du travail ou inhérents à sa nature (lot D,
+    // calculs::elements ; Cass. soc. 22 juin 2017). Sans élément typé : le
+    // salaire de base, comme avant.
+    let remuneration = super::elements::assiette_taux_hs(salarie);
     let taux_horaire = if heures_contractuelles > Decimal::ZERO {
-        (salaire_base / heures_contractuelles).round_dp(4)
+        (remuneration / heures_contractuelles).round_dp(4)
     } else {
         Decimal::ZERO
     };

@@ -474,28 +474,49 @@ registre de l'effectif de Gaabrielle.
 
 Un clic sur une ligne du tableau (ou sur des initiales) sélectionne un salarié ;
 **−1** produit, à la date de sortie et pour le motif choisis à côté
-(licenciement, rupture conventionnelle, démission), un seul PDF ouvert en aperçu :
+(voir la liste ci-dessous), un seul PDF ouvert en aperçu :
 reçu pour solde de tout compte, certificat de travail, notice de portabilité santé
 et prévoyance. Chaque page porte un filigrane « SPÉCIMEN » gris clair EN FOND
 (tracé en premier : ces documents n'ont pas d'aplat qui le mangerait). Employeur
 fictif = `bpIdentite()`, le même que le bulletin PDF. Commande
 `generer_fin_contrat_pdf` (Tauri) / `POST /api/generer_fin_contrat_pdf` (web).
-Tests : `cargo test --lib fin_contrat`.
+Tests : `cargo test --lib fin_contrat` et `cargo test --test fin_contrat`.
+
+Six motifs (licenciement, rupture conventionnelle, démission, fin de CDD, départ
+volontaire et mise à la retraite) et trois sélecteurs à côté du bouton : préavis
+effectué ou non (dispense de l'employeur : indemnité compensatrice), méthode de
+prorata d'un mois incomplet (jours calendaires, ouvrés, ouvrables, hors fêtes
+légales de L3133-1), indemnité négociée au-delà du minimum légal. Un champ sans
+objet pour le motif est caché et n'est pas envoyé.
 
 1. **Tout vit côté Rust** (`calcul.rs`, `document.rs`, `mise_en_page.rs`), à
    l'inverse du contrat : ce sont des calculs de droit, et le net vient de
-   `generer_bulletin` (salaire du mois + indemnité de congés + indemnité soumise).
-2. **Ce qui ne se déduit pas de l'effectif est une hypothèse imprimée** sur le
-   reçu (salaire constant, congés N-1 soldés, rien pris sur N, préavis effectué,
-   pas de convention collective, PAS au taux par défaut).
-3. **Les cas que ces hypothèses couvrent mal sont refusés**, pas chiffrés :
+   `generer_bulletin` (salaire ou préavis du mois + précarité + indemnité de
+   congés + part de l'indemnité de rupture soumise à cotisations, celle-ci en
+   CSG sans abattement via `Salarie::csg_sans_abattement`, interne).
+2. **L'indemnité de rupture est ventilée** (`ventiler`) : parts exonérées
+   d'impôt, de cotisations et de CSG/CRDS, emboîtées, en multiples du PASS de
+   l'année de sortie (F987, F31539, F13965). La part exonérée de cotisations
+   mais soumise à la CSG/CRDS est taxée à part (100 %, non déductible) ; la
+   contribution patronale de 40 % de la rupture conventionnelle est imprimée
+   sous le net, à la charge de l'employeur.
+3. **Ce qui ne se déduit pas de l'effectif est une hypothèse imprimée** sur le
+   reçu (salaire constant, congés N-1 soldés, rien pris sur N, pas de
+   convention collective, PAS au taux par défaut, plafond non proratisé).
+4. **Les cas que ces hypothèses couvrent mal sont refusés**, pas chiffrés :
    rupture conventionnelle avant 8 mois d'ancienneté ou entre 62 et 64 ans (âge
-   légal selon la génération), indemnité exonérée au-delà de 2 PASS.
-4. **Textes vérifiés** : code.travail.gouv.fr (L1234-1, L1234-9, R1234-1/2/4,
-   L1234-19/20, D1234-6/7, L3141-24/28) et service-public F20744 (portabilité,
-   loi Évin). L'article L911-8 lui-même n'a pas été relu (Légifrance refuse les
-   robots) : rien n'est imprimé qui ne figure pas dans F20744 (ni gratuité, ni
-   arrondi de la durée, ni plafond des indemnités de prévoyance).
+   légal selon la génération), départ volontaire avant 64 ans, mise à la
+   retraite avant 67 ans, CDD de plus de 18 mois (L1242-8-1), préavis non
+   effectué dont la durée n'est pas modélisée.
+5. **Textes vérifiés** : code.travail.gouv.fr (L1234-1, L1234-9, R1234-1/2/4,
+   L1234-19/20, D1234-6/7, L3141-24/28, L3133-1, L1242-8-1, L1243-8/10,
+   L1237-5/9), service-public F20744 (portabilité, loi Évin), F987, F19030,
+   F31539, F13965, F13966, F24660, F24661, F40. L'article L911-8 lui-même n'a
+   pas été relu (Légifrance refuse les robots) : rien n'est imprimé qui ne
+   figure pas dans F20744 (ni gratuité, ni arrondi de la durée, ni plafond des
+   indemnités de prévoyance). **Non relus** (BOSS) et donc déclarés sur le
+   reçu : prorata du plafond, régime social de la précarité, date d'effet du
+   taux de 40 %, contribution sur la mise à la retraite.
 
 ## Code de conformité et prototype « Vérifhash »
 

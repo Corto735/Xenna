@@ -1856,6 +1856,17 @@
       font-size: 0.65rem; color: var(--muted-txt);
     }
     .absence-preview .retenue-val { color: #ff6b6b; font-weight: bold; font-size: 0.72rem; }
+    /* Lot G — compteurs de congés N-1 / N dans le panneau « Congé payé ». */
+    .absence-cp { border-top: 1px solid var(--border); padding-top: 0.3rem; margin-bottom: 0.35rem; font-size: 0.65rem; }
+    .absence-cp-titre { color: var(--muted-txt); margin-bottom: 0.2rem; }
+    .absence-cp-tbl { border-collapse: collapse; width: 100%; }
+    .absence-cp-tbl th { font-weight: normal; color: var(--muted-txt); text-align: left; padding: 0 0.3rem 0.15rem 0; }
+    .absence-cp-tbl td { padding: 0.1rem 0.3rem 0.1rem 0; white-space: nowrap; }
+    .absence-cp-tbl input {
+      width: 5rem; background: var(--bg3); color: var(--fg);
+      border: 1px solid var(--border); padding: 0.15rem 0.3rem; font-size: 0.65rem; text-align: right;
+    }
+    .absence-cp-note { color: var(--muted-txt); margin-top: 0.2rem; white-space: normal; }
     .absence-actions { display: flex; gap: 0.5rem; }
     .btn-absence-apply {
       padding: 0.15rem 0.6rem; font-size: 0.65rem; cursor: pointer;
@@ -2292,6 +2303,42 @@
     }
     .ann-form .field { margin: 0; min-width: 8.75rem; }
     .ann-form .btn-calc { width: auto; padding: 0.35rem 1.2rem; margin: 0; }
+    .ann-coche { font-size: 0.68rem; color: var(--muted-txt); display: flex; gap: 0.35rem; align-items: center; padding-bottom: 0.4rem; cursor: pointer; }
+
+    /* Grille des 12 mois (lot E) */
+    .ann-grille { border: 1px solid var(--border); background: var(--bg3); padding: 0.4rem 1rem; margin: -0.5rem 0 1rem; }
+    .ann-grille summary { cursor: pointer; font-size: 0.68rem; color: var(--blue); letter-spacing: 0.07em; }
+    .ann-grille-aide { font-size: 0.68rem; color: var(--muted-txt); margin: 0.5rem 0; line-height: 1.5; }
+    .ann-grille-raz { background: none; border: 1px solid var(--border); color: var(--blue); cursor: pointer;
+      font: inherit; padding: 0.1rem 0.5rem; margin-left: 0.5rem; }
+    .ann-grille-raz:hover { border-color: var(--blue); }
+    .ann-grille-tbl { border-collapse: collapse; font-size: 0.72rem; }
+    .ann-grille-tbl th { color: var(--muted-txt); font-size: 0.6rem; font-weight: normal; letter-spacing: 0.05em;
+      text-align: left; padding: 0.2rem 0.4rem; }
+    .ann-grille-tbl td { padding: 0.12rem 0.4rem; }
+    .ann-grille-tbl td:first-child { color: var(--blue); }
+    .ann-grille-tbl input { width: 6.5rem; padding: 0.15rem 0.3rem; }
+    .ann-grille-tbl input.ann-h { width: 4rem; }
+    .ann-grille-tbl select { padding: 0.15rem 0.2rem; max-width: 15rem; }
+    .ann-grille-tbl tr.ann-hc td:first-child { color: var(--dim-txt); }
+
+    /* Détail d'un mois : cumuls et régularisations */
+    .ann-tbl tr.ann-clic { cursor: pointer; }
+    .ann-tbl tr.ann-clic td:first-child::after { content: ' ▸'; color: var(--dim-txt); font-weight: normal; }
+    .ann-tbl tr.ann-clic.ouvert td:first-child::after { content: ' ▾'; }
+    .ann-tbl tr.ann-hc td { color: var(--dim-txt); }
+    .ann-tbl tr.ann-detail { display: none; }
+    .ann-tbl tr.ann-detail.ouvert { display: table-row; }
+    .ann-tbl tr.ann-detail > td { text-align: left; background: var(--bg2); padding: 0.5rem 0.9rem 0.7rem; font-weight: normal; color: var(--text); }
+    .ann-cumuls { font-size: 0.7rem; color: var(--muted-txt); line-height: 1.6; }
+    .ann-cumuls b { color: var(--text); font-weight: normal; }
+    .ann-regul-tbl { border-collapse: collapse; font-size: 0.7rem; margin-top: 0.4rem; }
+    .ann-regul-tbl th { color: var(--muted-txt); font-size: 0.6rem; font-weight: normal; padding: 0.15rem 0.5rem; text-align: right; }
+    .ann-regul-tbl th:first-child, .ann-regul-tbl td:first-child { text-align: left; }
+    .ann-regul-tbl td { padding: 0.15rem 0.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .ann-regul-tbl td:first-child { color: var(--text); font-weight: normal; }
+    .ann-tbl td.ann-reprise { color: var(--red); }
+    .ann-tranches { font-size: 0.68rem; }
 
     /* Table annuelle */
     .ann-tbl { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
@@ -2534,6 +2581,12 @@
     .fm-calc tr.fm-sep td { border-top: 1px solid var(--border); padding-top: 0.45rem; }
     .fm-calc tr.fm-result td:first-child { color: var(--text); font-weight: bold; }
     .fm-calc tr.fm-result td.fm-val { font-weight: bold; font-size: 0.88rem; }
+    /* Composition de la rémunération (lot D) : cinq colonnes, verdicts centrés. */
+    .comp-tbl td:first-child { width: 40%; }
+    .comp-tbl td.comp-v { text-align: center; width: 14%; }
+    .comp-tbl tr.comp-tete td { color: var(--dim-txt); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .comp-tbl sup { font-size: 0.6em; margin-left: 1px; }
+    .comp-notes { margin: 0.5rem 0 0.4rem 1.2rem; padding: 0; font-size: 0.7rem; color: var(--gray-txt); line-height: 1.5; }
     .fm-fillon {
       font-size: 0.71rem;
       line-height: 1.85;
@@ -3662,6 +3715,8 @@
     .gaab-fin-btn:hover { background: var(--red, #e05555); color: var(--bg); }
     .gaab-fin-champ { font-family: inherit; font-size: 0.7rem; background: var(--bg2); color: var(--white);
                       border: 1px solid var(--border); border-radius: 0.3rem; padding: 0.15rem 0.35rem; }
+    .gaab-fin-montant { width: 11.5rem; }
+    .gaab-fin-champ[hidden] { display: none; }
     .gaab-fin-etat { font-size: 0.68rem; color: var(--muted-txt); margin: -0.4rem 0 0.8rem; min-height: 1em; }
     .gaab-fin-etat.ok  { color: var(--green); }
     .gaab-fin-etat.err { color: var(--red, #e05555); }
@@ -4306,7 +4361,7 @@
     .bn-conv.err { color: var(--orange); }
   </style>
   <script src="/altcha.min.js" async defer type="module"></script>
-  <script type="module" crossorigin src="/assets/index-CcUlE-QQ.js"></script>
+  <script type="module" crossorigin src="/assets/index-CsXvPuo-.js"></script>
 </head>
 <body>
   <noscript><p style="padding:1rem;color:#d8dde6">Paye ton bulletin est un simulateur de bulletin de paie : il a besoin de JavaScript. Sans lui, vous pouvez consulter les <a href="/taux">taux de cotisations et le SMIC</a>, la <a href="/veille">veille des barèmes</a> et la <a href="/methode">méthode</a>.</p></noscript>
@@ -5553,8 +5608,31 @@
       <div class="field"><label for="a-effectif">EFFECTIF</label>
         <input type="number" id="a-effectif" value="10" min="1" max="999999" step="1" style="width:5.625rem"
                title="Nombre de salariés de l'entreprise : à partir de 50 (20 avant 2020), le coefficient de la réduction générale est majoré au titre du FNAL." /></div>
+      <div class="field"><label for="a-regul">RÉGULARISATION</label>
+        <select id="a-regul"
+                title="Progressive : chaque mois, réduction générale et tranches sont recalculées sur les cumuls depuis janvier. Annuelle : chaque mois est calculé seul, tout l'écart est porté au dernier mois payé.">
+          <option value="progressive">Progressive (chaque mois)</option>
+          <option value="annuelle">Annuelle (dernier mois payé)</option>
+        </select></div>
+      <label class="ann-coche"><input type="checkbox" id="a-13e" checked /> 13E MOIS EN DÉCEMBRE</label>
       <button class="btn-calc" id="a-calc">[ SIMULER L'ANNÉE ]</button>
     </div>
+
+    <details class="ann-grille" id="a-grille-bloc">
+      <summary>GRILLE DES 12 MOIS</summary>
+      <div class="ann-grille-aide">
+        Chaque mois se modifie à part : salaire de base, une prime typée, heures supplémentaires.
+        Un mois à 0 est hors contrat (avant l'embauche, après la sortie) : ni plafond ni SMIC dans les cumuls.
+        <button type="button" class="ann-grille-raz" id="a-grille-raz">↺ Tous les mois au brut saisi</button>
+      </div>
+      <table class="ann-grille-tbl">
+        <thead><tr>
+          <th>MOIS</th><th>SALAIRE DE BASE</th><th>PRIME</th><th>NATURE</th>
+          <th>H. SUPP. 25 %</th><th>H. SUPP. 50 %</th>
+        </tr></thead>
+        <tbody id="a-grille"></tbody>
+      </table>
+    </details>
 
     <div id="res-annuel">
       <div style="color:var(--dim-txt);font-size:0.78rem;padding:1rem">
@@ -5851,8 +5929,22 @@
           <option value="licenciement">licenciement</option>
           <option value="rupture_conventionnelle">rupture conventionnelle</option>
           <option value="demission">démission</option>
+          <option value="fin_cdd">fin de CDD</option>
+          <option value="depart_retraite">départ volontaire à la retraite</option>
+          <option value="mise_retraite">mise à la retraite</option>
         </select>
         <input type="date" id="gaab-fin-date" class="gaab-fin-champ" title="Dernier jour du contrat" aria-label="Date de sortie">
+        <select id="gaab-fin-preavis" class="gaab-fin-champ" title="Préavis effectué, ou dispense d'exécution à l'initiative de l'employeur (indemnité compensatrice)" aria-label="Préavis">
+          <option value="effectue">préavis effectué</option>
+          <option value="non_effectue">préavis non effectué (dispense)</option>
+        </select>
+        <select id="gaab-fin-prorata" class="gaab-fin-champ" title="Prorata d'un mois incomplet : jours calendaires, ouvrés (lundi-vendredi) ou ouvrables (lundi-samedi), hors fêtes légales" aria-label="Méthode de prorata">
+          <option value="calendaires">prorata : jours calendaires</option>
+          <option value="ouvres">prorata : jours ouvrés</option>
+          <option value="ouvrables">prorata : jours ouvrables</option>
+        </select>
+        <input type="number" id="gaab-fin-indemnite" class="gaab-fin-champ gaab-fin-montant" min="0" step="100"
+               placeholder="indemnité : minimum légal" title="Indemnité de rupture effectivement versée, si elle dépasse le minimum légal (montant brut, €). Vide : minimum légal." aria-label="Indemnité versée">
         <button class="gaab-add-btn" id="gaab-contrat-btn" onclick="ctDepuisGaabrielle()" title="Rédiger un contrat de travail" style="border-color:var(--blue);color:var(--blue)">
           <span style="font-size:0.95em">§</span> Contrat
         </button>

@@ -1315,7 +1315,13 @@ export function buildDsn(b, opt = {}) {
   const heuresHs = hs ? num(hs.h_supp_25) + num(hs.h_supp_50) + num(hs.h_comp_10) + num(hs.h_comp_25) : 0;
   const gainStruct = hs ? num(hs.gain_hs_struct) : 0;
   const heuresStruct = hs ? num(hs.h_struct_25) + num(hs.h_struct_50) : 0;
-  const salaireBase = +(brut - gainHs - gainStruct).toFixed(2);
+  // Primes du mois (lot D : saisies typées, prime non typée, complément SMIC),
+  // lues dans la composition renvoyée par le moteur : elles ne sont pas du
+  // salaire de base. Leur bloc S21.G00.52 est déclaré en lacune plus bas.
+  const primes = (b.assiettes?.lignes || [])
+    .filter(l => l.nature)
+    .reduce((s, l) => s + num(l.montant), 0);
+  const salaireBase = +(brut - gainHs - gainStruct - primes).toFixed(2);
 
   const remunerations = [
     { t: '001', montant: brut, heures: null,
@@ -1445,6 +1451,12 @@ export function buildDsn(b, opt = {}) {
     "**Maille agrégée approximative.** Les lignes CTP sont reconstruites à titre pédagogique. Les CTP réellement applicables dépendent de la situation de l'établissement (taux AT notifié, effectif, taux FNAL, exonérations) que le simulateur ne connaît pas. En production, l'agrégé doit se réconcilier au centime avec le nominatif.",
     "**Fonction publique.** Le bouton ne s'affiche que pour la France du secteur privé : la DSN publique passe par les rubriques marquées [FP], d'autres régimes (CNRACL 120, SRE 122, RAFP) et d'autres codes de cotisation (série 300).",
   );
+  if ((b.apres_net || []).length || (b.frais_professionnels || []).some(f => f.code === 'TRANSPORT_PUBLIC')) {
+    lacunes.push("**Après le net.** Titres-restaurant, prise en charge du transport public, saisie sur salaire, pension alimentaire et acompte changent le net payé du bulletin, mais l'extrait ne les déclare pas. Le montant net versé (S21.G00.50.004) est calculé sans elles. L'excédent de part patronale des titres-restaurant est compris dans le brut et les assiettes, sans rubrique propre.");
+  }
+  if (primes > 0) {
+    lacunes.push(`**Primes.** ${mtDsn(primes)} € de primes (et de complément différentiel SMIC le cas échéant) sont compris dans le brut et les assiettes, mais retirés du salaire de base (type 010). Une DSN réelle les déclare une à une dans le bloc « Prime, gratification et indemnité » (S21.G00.52), avec leur type et leur période de rattachement. La liste des types de prime (S21.G00.52.001) n'est pas dans les tables générées depuis le cahier technique : plutôt que de la retaper, le bloc est omis.`);
+  }
   if (!smic) {
     lacunes.push("**Composant SMIC.** Le montant du SMIC retenu pour la réduction générale (S21.G00.79, type 01) n'a pas pu être relu depuis l'explication de la ligne Fillon — il est donc omis plutôt qu'inventé. Cas attendu lorsque l'application est affichée dans une autre langue que le français.");
   }

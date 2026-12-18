@@ -12,7 +12,7 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use crate::{
     AppState,
-    calculs::{esat, generer_bulletin, generer_annee, paye_inverse},
+    calculs::{esat, generer_bulletin, generer_annee_mois, mois_constants, paye_inverse},
     db::ContextPaie,
     models::{AbsenceInput, Bulletin, Pays, Salarie, SimulationAnnuelle, Statut},
     veille::{journal, veille, veille_tous, MiseAJour, Veille, VeillePays},
@@ -105,6 +105,8 @@ pub async fn simuler_annee(
     statut: Statut,
     etp: Option<f64>,
     effectif: Option<String>,
+    mois: Option<Vec<crate::models::MoisAnnee>>,
+    regularisation: Option<crate::models::MethodeRegularisation>,
 ) -> Result<SimulationAnnuelle, String> {
     // salaire_brut est transmis en String (pas f64) pour préserver la précision
     // exacte via rust_decimal — pas de perte d'arrondi flottant.
@@ -112,9 +114,12 @@ pub async fn simuler_annee(
         .parse()
         .map_err(|_| format!("Salaire invalide : '{salaire_brut}'"))?;
 
-    // Génère 12 bulletins mensuels avec Fillon régularisé cumulé.
-    // Peut échouer si l'année n'est pas couverte en base pour certains mois.
-    generer_annee(&state.db, brut, statut, annee, etp.unwrap_or(100.0), effectif)
+    // 12 bulletins mensuels régularisés sur les cumuls (lot E). Sans grille :
+    // salaire constant et 13e mois en décembre. Peut échouer si l'année n'est
+    // pas couverte en base pour certains mois.
+    let mois = mois.unwrap_or_else(|| mois_constants(brut));
+    generer_annee_mois(&state.db, &mois, statut, annee, etp.unwrap_or(100.0), effectif,
+                       regularisation.unwrap_or_default())
         .await
         .map_err(|e| e.to_string())
 }
@@ -147,13 +152,21 @@ pub async fn generer_fin_contrat_pdf(
     motif: crate::fin_contrat::Motif,
     date_sortie: String,
     employeur: crate::fin_contrat::Employeur,
+    preavis: Option<crate::fin_contrat::Preavis>,
+    prorata: Option<crate::fin_contrat::Prorata>,
+    indemnite_versee: Option<String>,
 ) -> Result<crate::contrat::ReponsePdf, String> {
     let date = NaiveDate::parse_from_str(&date_sortie, "%Y-%m-%d")
         .map_err(|_| format!("Date invalide : '{date_sortie}' (format attendu : YYYY-MM-DD)"))?;
     let ctx = ContextPaie::charger(&state.db, date)
         .await
         .map_err(|e| e.to_string())?;
-    let req = crate::fin_contrat::FinContratReq { salarie, motif, date_sortie, employeur };
+    let req = crate::fin_contrat::FinContratReq {
+        salarie, motif, date_sortie, employeur,
+        preavis: preavis.unwrap_or_default(),
+        prorata: prorata.unwrap_or_default(),
+        indemnite_versee,
+    };
     let (pdf_base64, pages) = crate::fin_contrat::generer_base64(&req, &ctx)?;
     Ok(crate::contrat::ReponsePdf { pdf_base64, pages })
 }
