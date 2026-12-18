@@ -121,7 +121,72 @@ pub fn controler(s: &Salarie, assiettes: Option<&AssiettesResult>, ctx: &Context
             });
         }
     }
+
+    // 4. Relevé d'heures (lot F) : ce que la loi limite, et ce qu'un relevé
+    // ne retranche pas. Le bulletin paie les heures faites ; l'alerte dit.
+    alertes.extend(releve(s));
     alertes
+}
+
+/// Alertes du relevé hebdomadaire (crate::calculs::temps_travail).
+fn releve(s: &Salarie) -> Vec<Alerte> {
+    let Some(rel) = s.releve_heures.as_ref().filter(|r| !r.semaines.is_empty()) else {
+        return Vec::new();
+    };
+    let r = super::temps_travail::decouper(&rel.semaines, super::temps_travail::horaire_contrat(s));
+    let rangs = |f: fn(&super::temps_travail::SemaineReleve) -> bool| -> String {
+        r.semaines.iter().enumerate().filter(|(_, x)| f(x))
+            .map(|(i, _)| (i + 1).to_string()).collect::<Vec<_>>().join(", ")
+    };
+    let horaire = fr(r.horaire_contrat);
+    let dixieme = fr((r.horaire_contrat / dec!(10)).round_dp(2));
+    let tiers = fr((r.horaire_contrat / dec!(3)).round_dp(2));
+    let mut out = Vec::new();
+    let mut pousser = |code: &str, niveau: &str, titre: &str, texte: String, source: &str, valeurs: Vec<(&str, String)>| {
+        out.push(Alerte {
+            code: code.into(),
+            valeurs: valeurs.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            niveau: niveau.into(),
+            titre: titre.into(),
+            texte,
+            source: source.into(),
+        });
+    };
+
+    let sem = rangs(|x| x.au_dela_tiers > Decimal::ZERO);
+    if !sem.is_empty() {
+        pousser("releve_tiers", "alerte", "Heures complémentaires au-delà du tiers",
+            format!("Semaine(s) {sem} : heures complémentaires au-delà du tiers de l'horaire du contrat ({tiers} h). \
+                     Aucun accord ne permet d'aller au-delà ; elles sont comptées à +25 %."),
+            "Code du travail, art. L3123-20 et L3123-29",
+            vec![("semaines", sem), ("tiers", tiers.clone())]);
+    } else {
+        let sem = rangs(|x| x.au_dela_dixieme > Decimal::ZERO);
+        if !sem.is_empty() {
+            pousser("releve_dixieme", "info", "Heures complémentaires au-delà du dixième",
+                format!("Semaine(s) {sem} : heures complémentaires au-delà du dixième de l'horaire du contrat ({dixieme} h), \
+                         payées à +25 %. Sans accord collectif qui le prévoit, le dixième est un plafond."),
+                "Code du travail, art. L3123-28, L3123-20 et L3123-29",
+                vec![("semaines", sem), ("dixieme", dixieme)]);
+        }
+    }
+    let sem = rangs(|x| x.duree_legale_atteinte);
+    if !sem.is_empty() {
+        pousser("releve_duree_legale", "alerte", "Temps partiel porté à la durée légale",
+            format!("Semaine(s) {sem} : les heures complémentaires portent la durée du travail à 35 heures ou plus. \
+                     La loi l'interdit."),
+            "Code du travail, art. L3123-9",
+            vec![("semaines", sem)]);
+    }
+    let sem = rangs(|x| x.sous_horaire);
+    if !sem.is_empty() {
+        pousser("releve_sous_horaire", "info", "Semaine sous l'horaire du contrat",
+            format!("Semaine(s) {sem} : moins que l'horaire du contrat ({horaire} h). Le relevé ne retranche rien : \
+                     une heure non travaillée est une absence, à saisir comme telle."),
+            "Code du travail, art. L3121-35",
+            vec![("semaines", sem), ("horaire", horaire.clone())]);
+    }
+    out
 }
 
 fn minimum_conventionnel(s: &Salarie, ctx: &ContextPaie, etp: Decimal) -> Option<Alerte> {

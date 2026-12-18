@@ -3197,7 +3197,8 @@ function buildAlertes(b) {
   // d'affichage ; son texte français reste le repli d'un code inconnu.
   const cle = { smic_complement: 'al.smic_complement', smic_primes: 'al.smic_primes', temps_partiel: 'al.partiel', ccn_sous_minimum: 'al.ccn_bas',
     ccn_sous_smic: 'al.ccn_smic', ccn_conforme: 'al.ccn_ok', ccn_inconnu: 'al.ccn_inconnu',
-    sans_montant: 'al.sans_montant' };
+    sans_montant: 'al.sans_montant', releve_tiers: 'al.rel_tiers', releve_dixieme: 'al.rel_dixieme',
+    releve_duree_legale: 'al.rel_legale', releve_sous_horaire: 'al.rel_sous' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -4477,6 +4478,7 @@ async function calculate(source) {
         avantages_nature: (!paysEtranger && !isFPT) ? getAvantagesNature() : [],
         // Lot I (France privé) : titres-restaurant, transport, saisie, acompte.
         apres_net: (!paysEtranger && !isFPT) ? getApresNet() : null,
+        releve_heures: (!paysEtranger && !isFPT) ? getReleveHeures() : null,
         // Heures supplémentaires/complémentaires : France privé uniquement. Le brut
         // de base (salaire_base) sert à dériver le taux horaire côté backend.
         salaire_base: _remBase.toString(),
@@ -5306,7 +5308,7 @@ window.onTogglePays = function(pays, checked) {
     }
   });
   // Indemnités IDCC 0016 : France privé seulement.
-  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type));
+  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type));
   // ESAT : même périmètre ; en sortir rend le brut saisi avant.
   if (!isFrancePrive && document.getElementById('d-esat')?.checked) window.onToggleESAT('d', false);
   ['d-date', 'm-date'].forEach(id => {
@@ -5647,6 +5649,22 @@ const HEURE_TYPES = {
 };
 const _estHeure = type => Object.hasOwn(HEURE_TYPES, type);
 
+// Lot F — relevé d'heures : une durée par semaine civile payée ce mois-ci
+// (« 38h30 », « 38,5 »). Le moteur (calculs/temps_travail.rs) convertit en
+// centièmes, découpe +25/+50 % ou +10/+25 % et REMPLACE les heures saisies
+// par taux. Les durées vivent dans l'option de la ligne (s0 … s5).
+const RELEVE_TYPE = 'releve';
+const RELEVE_SEMAINES = 6;
+const _estReleve = type => type === RELEVE_TYPE;
+function getReleveHeures() {
+  const l = _remLines.find(x => _estReleve(x.type));
+  if (!l) return null;
+  const o = l.opt || {};
+  const semaines = Array.from({ length: RELEVE_SEMAINES }, (_, i) => String(o['s' + i] ?? '').trim());
+  while (semaines.length && !semaines[semaines.length - 1]) semaines.pop();
+  return semaines.length ? { semaines } : null;
+}
+
 // Primes typées (lot D) : la nature décide, côté moteur (calculs/elements.rs),
 // de leur entrée dans l'assiette du SMIC, du taux horaire des heures supp. et
 // du dixième des congés payés. `prime` = l'ancienne ligne non typée (liens
@@ -5823,7 +5841,9 @@ function getRemOptions(etp) {
     ? Object.entries(AN_TYPES).map(([v, t]) => ({ value: v, label: t.label })) : [];
   const apres = francePrive
     ? Object.entries(APRES_TYPES).map(([v, t]) => ({ value: v, label: t.label })) : [];
-  return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...common, ...avantages, ...frais, ...apres ];
+  // Lot F — relevé hebdomadaire : le moteur découpe les heures lui-même.
+  const releve = francePrive ? [{ value: RELEVE_TYPE, label: 'Relevé d\'heures (par semaine)' }] : [];
+  return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...releve, ...common, ...avantages, ...frais, ...apres ];
 }
 
 // Taux horaire dérivé du salaire de base : base / (151,67 × ETP/100), arrondi à
@@ -6030,6 +6050,7 @@ function _remLineHtml(l, opts, etp) {
   const isHour = _estHeure(l.type);
   if (_estAN(l.type)) return _remAnLineHtml(l, selOpts);
   if (_estApres(l.type)) return _remApresLineHtml(l, selOpts);
+  if (_estReleve(l.type)) return _remReleveLineHtml(l, selOpts);
   if (_estFrais(l.type)) {
     // Montant unitaire daté : celui du dernier bulletin calculé (backend).
     const lf = (lastBulletin?.frais_professionnels || []).find(f => f.code === FRAIS_TYPES[l.type].code);
@@ -6465,6 +6486,31 @@ function _remAnLineHtml(l, selOpts) {
                oninput="onRemAmountChange('${id}',this.value)" />
         <span class="rem-h-unit">${unite}</span>`, la ? fmt(la.montant) : '') + `
       <div class="rem-an-opts">${opts}</div>${detail ? `
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>` : ''}`;
+}
+
+// Ligne « relevé d'heures » (lot F) : six semaines au plus, en heures et
+// minutes. Le découpage affiché est celui du dernier bulletin calculé.
+function _remReleveLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const champs = Array.from({ length: RELEVE_SEMAINES }, (_, i) => `<label class="rem-an-fld">Sem. ${i + 1}
+      <input type="text" inputmode="decimal" maxlength="8" size="6" value="${esc(String(o['s' + i] ?? ''))}" placeholder="35h00"
+      oninput="onRemAnOpt('${id}','s${i}',this.value)"></label>`).join('');
+  const r = lastBulletin?.heures_sup?.releve;
+  const h = v => (parseFloat(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const parts = x => r.temps_plein
+    ? [[x.h_supp_25, '+25 %'], [x.h_supp_50, '+50 %']]
+    : [[x.h_comp_10, '+10 %'], [x.h_comp_25, '+25 %']];
+  const decoupe = x => parts(x).filter(([v]) => parseFloat(v) > 0).map(([v, t]) => `${h(v)} h à ${t}`).join(', ') || 'aucune heure en plus';
+  const detail = !r ? '' : `Horaire du contrat : ${h(r.horaire_contrat)} h par semaine (${r.temps_plein ? 'heures supplémentaires au-delà de 35 h, C. trav. L3121-36' : 'heures complémentaires, C. trav. L3123-29'}).<br>`
+    + r.semaines.map((x, i) => parseFloat(x.heures) > 0
+      ? `Sem. ${i + 1} : ${esc(x.saisie)} = <b>${h(x.heures)} h</b> → ${decoupe(x)}` : '').filter(Boolean).join('<br>')
+    + (_remLines.some(x => _estHeure(x.type)) ? '<br><span class="rem-h-base">Les heures saisies par taux sont ignorées tant que le relevé est là.</span>' : '');
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>
+        <span class="rem-h-unit">heures de travail effectif, semaine par semaine</span>`, '') + `
+      <div class="rem-an-opts">${champs}</div>${detail ? `
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>` : ''}`;
 }
 

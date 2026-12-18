@@ -78,7 +78,7 @@ fn salarie(base: &str, etp: f64) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None,
     }
 }
 
@@ -178,6 +178,48 @@ async fn heures_structurelles_distinctes() {
     // Exonérations : déduction patronale sur toutes les heures supp.
     assert_eq!(hs.deduction_patronale, (dec!(19.33) * dec!(1.50)).round_dp(2));
     assert!(hs.reduction_salariale > Decimal::ZERO);
+
+    nettoyer(&path);
+}
+
+/// Lot F — un relevé hebdomadaire donne le même bulletin que les heures
+/// saisies par taux qu'il produit, et remplace celles-ci.
+#[tokio::test]
+async fn releve_hebdomadaire_remplace_la_saisie_par_taux() {
+    use xenna_paie_lib::calculs::temps_travail::ReleveHeures;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-15")).await.unwrap();
+
+    // 46 h (8 à +25 %, 3 à +50 %) + 38h30 (3,5 à +25 %) + 35 h + 40 h (5 à +25 %).
+    let mut avec = salarie("3000.00", 100.0);
+    avec.heures_supp_25 = 99.0; // ignorée : le relevé fait foi
+    avec.releve_heures = Some(ReleveHeures {
+        semaines: ["46", "38h30", "35", "40h"].iter().map(|s| s.to_string()).collect(),
+    });
+    let mut par_taux = salarie("3000.00", 100.0);
+    par_taux.heures_supp_25 = 16.5;
+    par_taux.heures_supp_50 = 3.0;
+
+    let b1 = generer_bulletin(avec, &ctx, None);
+    let b2 = generer_bulletin(par_taux, &ctx, None);
+    let hs = b1.heures_sup.as_ref().expect("heures du relevé");
+    assert_eq!(hs.h_supp_25, 16.5);
+    assert_eq!(hs.h_supp_50, 3.0);
+    assert_eq!(b1.brut, b2.brut);
+    assert_eq!(b1.net_a_payer, b2.net_a_payer);
+    let r = hs.releve.as_ref().expect("détail du relevé renvoyé");
+    assert_eq!(r.semaines.len(), 4);
+    assert!(r.temps_plein);
+
+    // Temps partiel 80 % (28 h) : 32 h = 2,8 h à +10 % et 1,2 h à +25 %,
+    // au-delà du dixième → alerte d'information.
+    let mut tp = salarie("2000.00", 80.0);
+    tp.releve_heures = Some(ReleveHeures { semaines: vec!["32".into()] });
+    let b = generer_bulletin(tp, &ctx, None);
+    let hs = b.heures_sup.as_ref().unwrap();
+    assert_eq!(hs.h_comp_10, 2.8);
+    assert!((hs.h_comp_25 - 1.2).abs() < 1e-9);
+    assert!(b.alertes.iter().any(|a| a.code == "releve_dixieme"), "{:?}", b.alertes.iter().map(|a| &a.code).collect::<Vec<_>>());
 
     nettoyer(&path);
 }

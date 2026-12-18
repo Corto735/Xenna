@@ -161,9 +161,9 @@ Reste à faire :
 
 | Règle | Cas | Statut |
 |---|---|---|
-| **Relevé d'heures hebdomadaire** → heures supp. par semaine, 8 premières à +25 %, au-delà +50 % (le simulateur découpe à la place de l'utilisateur) | 17, 24 | `ABSENT` (saisie par taux) |
-| Relevé du temps partiel → heures compl. avec le **plafond du dixième** à +10 %, au-delà +25 % | 30 | `ABSENT` |
-| Conversion heures-minutes en centièmes | 3, 30 | `ABSENT` |
+| **Relevé d'heures hebdomadaire** → heures supp. par semaine, 8 premières à +25 %, au-delà +50 % (le simulateur découpe à la place de l'utilisateur) | 17, 24 | `FAIT` (18/12/2026, `calculs/temps_travail.rs` ; structurelles sur les premiers rangs) |
+| Relevé du temps partiel → heures compl. avec le **plafond du dixième** à +10 %, au-delà +25 % | 30 | `FAIT` (alertes dixième, tiers, durée légale) |
+| Conversion heures-minutes en centièmes | 3, 30 | `FAIT` (« 38h30 » = 38,50) |
 | **Jour férié** : chômé payé et non compté comme travail effectif (défaut), ou assimilé à du travail effectif par la CCN ; férié travaillé | 10, 15, 24 | `ABSENT` |
 | Absence la veille **et** le lendemain d'un férié (règle conventionnelle de non-paiement) | 7 | `ABSENT` |
 | **Cycle de travail** : heures supp. sur la moyenne du cycle ; heures sous 35 h payées au taux normal | 10 | `ABSENT` |

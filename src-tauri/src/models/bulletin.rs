@@ -404,6 +404,11 @@ pub struct Salarie {
     /// acompte, saisie, pension alimentaire). France privé uniquement.
     #[serde(default)]
     pub apres_net: Option<ApresNetInput>,
+    /// Lot F — relevé d'heures hebdomadaire (France privé). Présent, il
+    /// REMPLACE les heures supp. et compl. saisies par taux : le simulateur
+    /// découpe lui-même (crate::calculs::temps_travail).
+    #[serde(default)]
+    pub releve_heures: Option<crate::calculs::temps_travail::ReleveHeures>,
 }
 
 fn etp_default() -> f64 { 100.0 }
@@ -1230,6 +1235,9 @@ pub struct HeuresSupResult {
     #[serde(with = "rust_decimal::serde::str")] pub exo_fiscale: Decimal,
     /// Plafond annuel d'exonération applicable à la date (info).
     #[serde(with = "rust_decimal::serde::str")] pub exo_plafond: Decimal,
+    /// Relevé hebdomadaire découpé (lot F), quand les heures en viennent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub releve: Option<crate::calculs::temps_travail::ReleveResult>,
 }
 
 /// Contrat collectif de protection sociale complémentaire (santé ou

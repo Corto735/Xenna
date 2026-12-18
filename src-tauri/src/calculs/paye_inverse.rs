@@ -86,6 +86,7 @@ fn bulletin_pour(brut: Decimal, salarie: &Salarie, ctx: &ContextPaie) -> Bulleti
     s.heures_comp_25 = 0.0;
     s.heures_struct_25 = 0.0;
     s.heures_struct_50 = 0.0;
+    s.releve_heures = None;
     super::generer_bulletin(s, ctx, None)
 }
 

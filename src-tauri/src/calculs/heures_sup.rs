@@ -191,6 +191,7 @@ pub fn calculer(salarie: &Salarie, ctx: &ContextPaie) -> Option<HeuresSup> {
         deduction_patronale,
         exo_fiscale: Decimal::ZERO, // renseigné par bulletin.rs après le net imposable
         exo_plafond,
+        releve: None,
     };
 
     Some(HeuresSup { result, lignes, gain_total })

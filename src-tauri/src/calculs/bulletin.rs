@@ -48,8 +48,18 @@ use super::br_bulletin::generer_bulletin_br;
 use super::ae_bulletin::generer_bulletin_ae;
 use super::in_bulletin::generer_bulletin_in;
 
-pub fn generer_bulletin(salarie: Salarie, ctx: &ContextPaie, absence: Option<&AbsenceInput>) -> Bulletin {
+pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option<&AbsenceInput>) -> Bulletin {
+    // Lot F — un relevé hebdomadaire remplace les heures saisies par taux.
+    let releve = if salarie.pays == Pays::France {
+        super::temps_travail::appliquer(&mut salarie)
+    } else {
+        salarie.releve_heures = None;
+        None
+    };
     let mut bulletin = calculer_bulletin_pays(salarie, ctx, absence);
+    if let (Some(r), Some(hs)) = (releve, bulletin.heures_sup.as_mut()) {
+        hs.releve = Some(r);
+    }
     // Prélèvement à la source : France et fonction publique territoriale.
     // Les autres régimes portent leur propre impôt dans leurs cotisations.
     if matches!(bulletin.salarie.pays, Pays::France | Pays::FonctionPublique) {

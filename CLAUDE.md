@@ -154,6 +154,7 @@ Rates, ceilings (SMIC, PMSS), and employer organisations are stored in SQLite wi
 - **Fillon reduction** — calculated monthly then regularized annually; the annualization logic in `annee.rs` is intentionally non-trivial
 - **PMSS / SMIC** — historical ceiling values stored per date in the DB; always fetch from `ContextPaie`, never hardcode
 - **Cotisations** are split between salariale (employee) and patronale (employer); both appear on the bulletin
+- **Relevé d'heures (lot F)** — `calculs/temps_travail.rs` : une durée par semaine civile (« 38h30 »), convertie en centièmes et découpée (+25/+50 % au-delà de 35 h, les structurelles prenant les premiers rangs ; +10 % dans le dixième, +25 % jusqu'au tiers pour un temps partiel). Appliqué en tête de `generer_bulletin` : il REMPLACE les heures saisies par taux. Les limites légales (dixième sans accord, tiers, durée légale atteinte, semaine sous l'horaire) sont des alertes, jamais des refus. Horaire du contrat = 35 h × ETP. Pas encore dans le lien partageable (les options de ligne n'y sont pas)
 
 ## Barèmes par tranches en base — `bareme_tranche`
 
