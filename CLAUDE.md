@@ -420,8 +420,11 @@ Quatre règles à respecter en y touchant :
    convention collective imprimée est celle du CALCUL (IDCC 0016 ou « Néant —
    régime légal »), et la date d'entrée est recalée sur l'ancienneté des
    Paramètres. Ce qu'un mois isolé ignore reste vide : ligne « Annuel » des
-   cumuls, compteur de congés N-1 ; le compteur N est estimé (2,5 j ouvrables
-   par mois depuis le 1er juin). L'annexe en donne la liste, avec ce que le
+   cumuls. Les compteurs de congés N-1 / N viennent du congé payé du mois
+   (`b.conges.compteurs`, saisis dans le panneau « Congé payé » ou estimés par
+   le moteur, `calculs/conges_payes.rs`) ; sans congé payé, N est estimé
+   (2,5 j ouvrables par mois depuis le 1er juin) et N-1 reste vide. L'annexe
+   dit lesquels sont saisis ou estimés et donne la liste, avec ce que le
    simulateur ne modélise pas (FNAL, versement mobilité…). Une cotisation
    qu'aucun groupe ne reconnaît atterrit sous « Autres contributions dues par
    l'employeur » plutôt que de disparaître.
