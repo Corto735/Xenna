@@ -651,7 +651,11 @@ async fn main() {
     );
 
     // Aargo : table créée au démarrage, coffres expirés purgés toutes les 10 min.
+    // Même boucle : séquences Meliinda et données du quizz de plus de 90 jours
+    // (durées annoncées sur /confidentialite).
     xenna_paie_lib::aargo::init(&pool).await.expect("Impossible d'initialiser Aargo");
+    // La table Meliinda doit exister avant la première purge (immédiate).
+    meliinda::db::run_migrations(&pool).await.expect("Impossible d'initialiser Meliinda");
     {
         let pool = pool.clone();
         tokio::spawn(async move {
@@ -660,6 +664,12 @@ async fn main() {
                 tic.tick().await;
                 if let Err(e) = xenna_paie_lib::aargo::purger(&pool).await {
                     tracing::error!("aargo::purger : {e}");
+                }
+                if let Err(e) = meliinda::db::purger(&pool).await {
+                    tracing::error!("meliinda::purger : {e}");
+                }
+                if let Err(e) = xenna_paie_lib::quizz::purger(&pool).await {
+                    tracing::error!("quizz::purger : {e}");
                 }
             }
         });

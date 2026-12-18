@@ -151,11 +151,11 @@ pub fn confidentialite(annees_taux: Vec<i32>) -> String {
 
 <h2>Les prototypes qui conservent des données</h2>
 <h3>Quizz</h3>
-<p>Un score publié au classement est conservé avec le pseudonyme que vous choisissez ; une suggestion de question avec son texte, sa source et, si vous le donnez, un pseudonyme ; un vote avec l'identifiant tiré au hasard décrit plus haut. Ces données restent jusqu'à leur suppression par l'éditeur. Ne choisissez pas votre vrai nom comme pseudonyme.</p>
+<p>Un score publié au classement est conservé avec le pseudonyme que vous choisissez ; une suggestion de question avec son texte, sa source et, si vous le donnez, un pseudonyme ; un vote avec l'identifiant tiré au hasard décrit plus haut. Tout est effacé au bout de 90 jours : le classement porte donc sur les 90 derniers jours. Seule une suggestion retenue par l'éditeur garde sa question au-delà, sans le pseudonyme de son auteur. Ne choisissez pas votre vrai nom comme pseudonyme.</p>
 <h3>Amphipoolis</h3>
 <p>Un pseudonyme et une phrase secrète, conservée sous forme d'empreinte (Argon2id) ; aucune adresse électronique, aucune adresse IP en base. Pour limiter les créations, une empreinte de l'adresse IP est gardée en mémoire pendant 24 heures. Les sujets et messages sont lus par les modérateurs avant publication et effacés après 7 à 30 jours ; les pseudonymes restent, pour qu'un nom ne soit pas repris. L'éditeur peut lire et supprimer tout texte. N'y écrivez rien qui permette d'identifier quelqu'un.</p>
 <h3>Meliinda</h3>
-<p>Enregistrer une séquence envoie au serveur chaque touche frappée et son instant, avec le titre donné. La séquence est conservée jusqu'à sa suppression par l'éditeur ; la liste des titres et des dates est visible de tous, et chaque séquence peut être rejouée par qui connaît son identifiant. Le rythme de frappe peut être propre à une personne : n'enregistrez rien de personnel.</p>
+<p>Enregistrer une séquence envoie au serveur chaque touche frappée et son instant, avec le titre donné. La séquence est effacée au bout de 90 jours, ou plus tôt par l'éditeur ; la liste des titres et des dates est visible de tous, et chaque séquence peut être rejouée par qui connaît son identifiant. Le rythme de frappe peut être propre à une personne : n'enregistrez rien de personnel.</p>
 <h3>Aargo</h3>
 <p>Le texte est chiffré dans votre navigateur ; le serveur ne reçoit que des octets illisibles, sans adresse IP. Le coffre est détruit à la première ouverture, au cinquième essai raté ou après 48 heures.</p>
 <h3>Potiidée</h3>

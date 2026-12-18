@@ -52,6 +52,7 @@ cargo test --test i18n               # couverture des 6 langues (libellés, expl
 cargo test --test gabarits_i18n      # chaque traduction porte les mêmes {placeholders} que le gabarit français
 cargo test --test contrat_pdf        # moteur de composition du contrat de travail
 cargo test --test bulletin_pdf       # moteur de composition du bulletin de paie
+cargo test --test purge              # purges à 90 jours de Meliinda et du quizz (annoncées sur /confidentialite)
 ```
 `src-tauri/tests/contrat_pdf.rs` vérifie ce qu'un PDF ne laisse pas relire : magie
 `%PDF-`, pagination proportionnelle à la longueur, aucun titre d'article seul en
