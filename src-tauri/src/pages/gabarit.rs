@@ -117,6 +117,7 @@ pub fn rendre(p: &Page) -> String {
 </main>
 <footer class="bas">
   <a href="/mentions-legales">Mentions légales</a> ·
+  <a href="/confidentialite">Confidentialité</a> ·
   <a href="/methode">Méthode et sources</a> ·
   <a href="/veille.xml">Flux Atom de la veille</a> ·
   <a href="{depot}">Code source (GPL-3.0)</a>

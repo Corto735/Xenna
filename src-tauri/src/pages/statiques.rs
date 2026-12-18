@@ -1,4 +1,4 @@
-// Pages /methode et /mentions-legales, et plan du site /sitemap.xml.
+// Pages /methode, /mentions-legales et /confidentialite, et plan du site /sitemap.xml.
 //
 // Ce qui est affirmé ici doit rester vrai du code : la page « méthode » décrit
 // les règles que CLAUDE.md impose (valeurs datées et sourcées, tests golden,
@@ -129,6 +129,62 @@ RCS Nantes B 524 172 699</p>
     })
 }
 
+/// Politique de confidentialité. Ce qu'elle affirme doit rester vrai du code :
+/// qui ajoute un traitement (route qui écrit en base, appel à un tiers, clé de
+/// stockage navigateur) met cette page à jour dans le même commit.
+pub fn confidentialite(annees_taux: Vec<i32>) -> String {
+    let corps = format!(r#"
+<h2>En bref</h2>
+<p>Ni compte obligatoire, ni cookie, ni mesure d'audience, ni publicité, ni outil de suivi d'un tiers. Les polices et les scripts sont servis par le site lui-même. Le simulateur ne conserve rien de ce que vous saisissez. Quelques prototypes conservent des données : ils sont décrits un par un ci-dessous.</p>
+
+<h2>Le simulateur</h2>
+<p>Votre saisie (salaire, statut, options) est envoyée au serveur pour le calcul, puis le résultat vous est renvoyé ; rien n'est enregistré. Un lien partageable porte la saisie dans l'adresse elle-même, après le signe #, qui n'est pas transmis au serveur. Le code de conformité contient le bulletin chiffré : le serveur n'en garde aucune copie. Les documents PDF sont fabriqués à la demande et ne sont pas conservés.</p>
+
+<h2>Adresse IP</h2>
+<p>Pour limiter le nombre de requêtes, le serveur lit votre adresse IP et la garde en mémoire le temps de la fenêtre de comptage (de une à quinze minutes), jamais en base. Si la limite est dépassée, l'adresse et la page demandée sont inscrites dans le journal du serveur. L'hébergeur, Clever Cloud, tient ses propres journaux d'accès selon ses règles (voir les <a href="/mentions-legales">mentions légales</a>).</p>
+
+<h2>Dans votre navigateur</h2>
+<p>Le site range dans le stockage local de votre navigateur, sans jamais l'envoyer pour cela : vos préférences d'affichage (noir et blanc, police pour la dyslexie, mode Minitel, zoom, contraste, vue des cotisations), le brouillon du contrat de travail, les jetons donnés dans Potiidée, l'identifiant de session d'Amphipoolis et un identifiant tiré au hasard qui évite de voter deux fois pour une même suggestion du quizz. La partie de quizz en cours vit dans le stockage de session, effacé à la fermeture de l'onglet. Vous pouvez tout effacer depuis les réglages de votre navigateur.</p>
+
+<h2>Traduction automatique</h2>
+<p>Si vous choisissez une autre langue que le français, les textes absents du dictionnaire intégré sont envoyés par votre navigateur au service MyMemory (Translated srl, Italie). Ces textes peuvent contenir les montants affichés ; MyMemory voit aussi votre adresse IP. En français, rien ne lui est envoyé.</p>
+
+<h2>Les prototypes qui conservent des données</h2>
+<h3>Quizz</h3>
+<p>Un score publié au classement est conservé avec le pseudonyme que vous choisissez ; une suggestion de question avec son texte, sa source et, si vous le donnez, un pseudonyme ; un vote avec l'identifiant tiré au hasard décrit plus haut. Ces données restent jusqu'à leur suppression par l'éditeur. Ne choisissez pas votre vrai nom comme pseudonyme.</p>
+<h3>Amphipoolis</h3>
+<p>Un pseudonyme et une phrase secrète, conservée sous forme d'empreinte (Argon2id) ; aucune adresse électronique, aucune adresse IP en base. Pour limiter les créations, une empreinte de l'adresse IP est gardée en mémoire pendant 24 heures. Les sujets et messages sont lus par les modérateurs avant publication et effacés après 7 à 30 jours ; les pseudonymes restent, pour qu'un nom ne soit pas repris. L'éditeur peut lire et supprimer tout texte. N'y écrivez rien qui permette d'identifier quelqu'un.</p>
+<h3>Meliinda</h3>
+<p>Enregistrer une séquence envoie au serveur chaque touche frappée et son instant, avec le titre donné. La séquence est conservée jusqu'à sa suppression par l'éditeur ; la liste des titres et des dates est visible de tous, et chaque séquence peut être rejouée par qui connaît son identifiant. Le rythme de frappe peut être propre à une personne : n'enregistrez rien de personnel.</p>
+<h3>Aargo</h3>
+<p>Le texte est chiffré dans votre navigateur ; le serveur ne reçoit que des octets illisibles, sans adresse IP. Le coffre est détruit à la première ouverture, au cinquième essai raté ou après 48 heures.</p>
+<h3>Potiidée</h3>
+<p>Les jetons restent dans votre navigateur ; ils sont envoyés pour calculer le bilan, qui n'est pas conservé.</p>
+
+<h2>Courriel</h2>
+<p>Un message envoyé à <a href="mailto:{contact}">{contact}</a> reste dans la boîte de l'éditeur le temps de l'échange.</p>
+
+<h2>Vos droits</h2>
+<p>Le responsable de ces traitements est l'éditeur du site. Vous pouvez demander l'accès à vos données, leur rectification ou leur effacement (articles 15 à 17 du RGPD) en écrivant à l'adresse ci-dessus ; une donnée sous pseudonyme ne peut être retrouvée que si vous indiquez le pseudonyme, l'identifiant ou le titre concerné. Vous pouvez aussi saisir la <a href="https://www.cnil.fr/fr/plaintes">CNIL</a>.</p>
+
+<h2>Application de bureau</h2>
+<p>L'application de bureau calcule sur votre ordinateur et n'envoie rien, sauf la demande des cours de change au service Frankfurter et, si vous choisissez une autre langue, les textes à traduire à MyMemory.</p>
+"#,
+        contact = esc(CONTACT),
+    );
+
+    super::gabarit::rendre(&Page {
+        chemin: "/confidentialite".into(),
+        titre: format!("Confidentialité | {NOM_SITE}"),
+        description: format!("Ce que {NOM_SITE} reçoit, conserve et transmet, module par module."),
+        h1: "Politique de confidentialité".into(),
+        ariane: vec![("/confidentialite".into(), "Confidentialité".into())],
+        corps,
+        json_ld: vec![],
+        annees_taux,
+    })
+}
+
 /// Plan du site : l'accueil et les pages publiques. `lastmod` n'est donné que
 /// là où il est vrai (date de la dernière entrée du journal).
 pub fn sitemap() -> String {
@@ -142,6 +198,7 @@ pub fn sitemap() -> String {
     }
     urls.push((format!("{SITE}/methode"), None));
     urls.push((format!("{SITE}/mentions-legales"), None));
+    urls.push((format!("{SITE}/confidentialite"), None));
 
     let corps: String = urls.iter().map(|(loc, lastmod)| match lastmod {
         Some(d) => format!("  <url><loc>{}</loc><lastmod>{d}</lastmod></url>\n", esc(loc)),

@@ -43,6 +43,7 @@ pub fn pages_router() -> Router<Db> {
         .route("/veille.xml", get(flux_veille))
         .route("/methode", get(page_methode))
         .route("/mentions-legales", get(page_mentions))
+        .route("/confidentialite", get(page_confidentialite))
         .route("/sitemap.xml", get(plan_du_site))
         .route(cv::CHEMIN, get(page_cv))
         .route(cv::PDF_ATS, get(pdf_cv))
@@ -94,6 +95,10 @@ async fn flux_veille() -> Response {
 
 async fn page_methode(State(pool): State<Db>) -> Response {
     html(statiques::methode(&pool, taux::annees()).await)
+}
+
+async fn page_confidentialite() -> Response {
+    html(statiques::confidentialite(taux::annees()))
 }
 
 async fn page_mentions() -> Response {

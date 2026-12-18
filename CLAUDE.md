@@ -265,6 +265,11 @@ complètes, lisibles sans script, tirées des MÊMES sources que le moteur :
 - `/methode`, `/mentions-legales`, `/sitemap.xml` (`statiques.rs`). La page
   méthode décrit les règles de ce fichier (valeurs datées, golden, veille) : qui
   en change une la relit.
+- `/confidentialite` (`statiques.rs`) : ce que chaque module reçoit, conserve et
+  transmet. **Qui ajoute un traitement** (route qui écrit en base, appel à un
+  tiers, clé `localStorage`/`sessionStorage`, IP lue ou journalisée) **met cette
+  page à jour dans le même commit.** Le pied de page du simulateur y renvoie et
+  n'affirme que ce qui est vrai : ni compte, ni cookie, ni mesure d'audience.
 
 Règles :
 1. **Rien n'y est retapé.** Montrer une cotisation de plus = une ligne dans
