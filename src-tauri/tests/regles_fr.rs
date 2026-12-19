@@ -479,7 +479,7 @@ async fn prevoyance_deux_taux_et_dispense() {
     let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
     let mut s = salarie("6000", Statut::Cadre, "20");
     s.mutuelle = Some(ContratCollectif { assiette: "t1".into(), sal: "0.0100".into(), pat: "0.0100".into(), ..Default::default() });
-    s.prevoyance = Some(ContratCollectif { assiette: "t1_t2".into(), sal: "0.0100".into(), pat: "0.0100".into(),
+    s.prevoyance = Some(ContratCollectif { assiette: "t1_t2".into(), motif: String::new(), sal: "0.0100".into(), pat: "0.0100".into(),
         sal_t2: "0.0150".into(), pat_t2: "0.0150".into() });
     let b = generer_bulletin(s, &ctx, None);
     let m = ligne(&b, "MUTUELLE");
@@ -598,3 +598,54 @@ async fn rgdu_caisse_conges_payes() {
     assert!(!ligne(&b25, "REDUCTION_FILLON").explication.contains("100/90"));
     nettoyer(&path);
 }
+
+/// Mutuelle : motifs de dispense (CSS D911-2, R242-1-6), régime local
+/// d'Alsace-Moselle (D911-2 3° d : AUTRE emploi seulement ; D911-1-1),
+/// versement santé (L911-7-1, D911-8 ; forfaits 2026 22,27 € et 7,44 €).
+#[tokio::test]
+async fn mutuelle_dispenses_alsace_et_versement_sante() {
+    use xenna_paie_lib::models::ContratCollectif;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-31")).await.unwrap();
+    let dispense = |motif: &str| Some(ContratCollectif { assiette: "dispense".into(), motif: motif.into(), ..Default::default() });
+    let code = |b: &Bulletin, c: &str| b.alertes.iter().any(|a| a.code == c);
+
+    // Régime local au titre de son propre emploi : pas une dispense.
+    let mut s = salarie("2500", Statut::NonCadre, "20");
+    s.alsace_moselle = true;
+    s.mutuelle = dispense("regime_local");
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    assert!(code(&b, "mutuelle_regime_local"));
+    assert!(!code(&b, "mutuelle_dispense"));
+    assert!(b.cotisations.iter().all(|c| c.code != "MUTUELLE"));
+
+    // Autre emploi (ayant droit du conjoint) : dispense de droit.
+    s.mutuelle = dispense("autre_emploi");
+    assert!(code(&generer_bulletin(s.clone(), &ctx, None), "mutuelle_motif_autre_emploi"));
+
+    // CDD court : versement santé 22,27 × 125 % = 27,84 € ; 7,44 × 125 % = 9,30 € en Alsace-Moselle.
+    let mut c = salarie("2500", Statut::NonCadre, "20");
+    let sans = generer_bulletin(c.clone(), &ctx, None);
+    c.mutuelle = dispense("cdd_court");
+    let b = generer_bulletin(c.clone(), &ctx, None);
+    let vs = b.frais_professionnels.iter().find(|f| f.code == "VERSEMENT_SANTE").expect("versement santé");
+    assert_eq!(vs.montant, d("27.84"));
+    assert!(b.net_a_payer > sans.net_a_payer && b.net_a_payer < sans.net_a_payer + d("27.84"), "CSG/CRDS retenues");
+    assert!(b.net_imposable > sans.net_imposable);
+    assert!(b.cotisations.iter().any(|l| l.code == "FORFAIT_SOCIAL_PREV"), "forfait social dès 11 salariés");
+    c.alsace_moselle = true;
+    let b = generer_bulletin(c.clone(), &ctx, None);
+    assert_eq!(b.frais_professionnels.iter().find(|f| f.code == "VERSEMENT_SANTE").unwrap().montant, d("9.30"));
+    // Avant 2026 : forfait non versé en base, rien de calculé.
+    let ctx25 = ContextPaie::charger(&pool, date("2025-03-31")).await.unwrap();
+    assert!(generer_bulletin(c, &ctx25, None).frais_professionnels.iter().all(|f| f.code != "VERSEMENT_SANTE"));
+
+    // Part employeur sous la moitié ; tarif régime local rappelé.
+    let mut m = salarie("2500", Statut::NonCadre, "20");
+    m.alsace_moselle = true;
+    m.mutuelle = Some(ContratCollectif { assiette: "forfait".into(), sal: "40".into(), pat: "20".into(), ..Default::default() });
+    let b = generer_bulletin(m, &ctx, None);
+    assert!(code(&b, "mutuelle_part_employeur") && code(&b, "mutuelle_regime_local_tarif"));
+    nettoyer(&path);
+}
+

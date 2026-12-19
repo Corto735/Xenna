@@ -28,7 +28,7 @@ pub fn generer_bulletin_fpt(salarie: Salarie, ctx: &ContextPaie) -> Bulletin {
     cotisations.extend(fpt_csa(brut, ctx));
     cotisations.extend(fpt_cnfpt(brut, ctx));
     // Ni heures supp. exonérées ni prévoyance patronale modélisées ici.
-    cotisations.extend(csg_contributions(brut, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO, ctx.pmss, ctx));
+    cotisations.extend(csg_contributions(brut, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO, ctx.pmss, ctx));
 
     if salarie.alsace_moselle {
         if let Some(am) = maladie_alsace_moselle(brut, ctx) {

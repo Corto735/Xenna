@@ -244,21 +244,85 @@ fn commission_bareme(s: &Salarie) -> Vec<Alerte> {
 /// l'alerte rappelle les cas de dispense (service-public F20740, F33754, lus le
 /// 19/12/2026). Le versement santé n'est pas calculé.
 fn mutuelle_dispense(s: &Salarie) -> Vec<Alerte> {
-    if s.mutuelle.as_ref().map_or(true, |m| m.assiette != "dispense") { return Vec::new(); }
-    vec![Alerte {
-        code: "mutuelle_dispense".into(), valeurs: Default::default(), niveau: "info".into(),
-        titre: "Dispense d'adhésion à la complémentaire santé".into(),
-        texte: "Aucune cotisation de complémentaire santé. Le salarié peut demander une dispense notamment \
+    let Some(m) = s.mutuelle.as_ref() else { return Vec::new() };
+    let al = |code: &str, niveau: &str, titre: &str, texte: &str, source: &str| Alerte {
+        code: code.into(), valeurs: Default::default(), niveau: niveau.into(),
+        titre: titre.into(), texte: texte.into(), source: source.into(),
+    };
+    if m.assiette != "dispense" {
+        // Couverture cotisée : part employeur d'au moins la moitié (L911-7 II) ;
+        // salarié du régime local : garanties et tarif réduits (D911-1-1).
+        let mut v = Vec::new();
+        let dec = |x: &str| x.trim().parse::<Decimal>().unwrap_or_default();
+        let (sal, pat) = (dec(&m.sal) + dec(&m.sal_t2), dec(&m.pat) + dec(&m.pat_t2));
+        if sal + pat > Decimal::ZERO && pat < sal {
+            v.push(al("mutuelle_part_employeur", "alerte", "Part employeur de la mutuelle sous la moitié",
+                "La part employeur saisie est inférieure à la part salarié : l'employeur doit financer au moins la \
+                 moitié de la complémentaire santé collective obligatoire.",
+                "CSS, art. L911-7 II ; BOSS, protection sociale complémentaire §750"));
+        }
+        if s.alsace_moselle && sal + pat > Decimal::ZERO {
+            v.push(al("mutuelle_regime_local_tarif", "info", "Mutuelle d'un salarié du régime local",
+                "Pour un salarié du régime local d'Alsace-Moselle, les garanties s'entendent après déduction de celles \
+                 du régime local et la cotisation est réduite en proportion, l'employeur finançant au moins la moitié \
+                 de ce différentiel : vérifiez que le tarif saisi est celui du régime local.",
+                "CSS, art. L911-7 IV et D911-1-1"));
+        }
+        return v;
+    }
+    let (code, niveau, titre, texte, source) = match m.motif.as_str() {
+        "regime_local" => ("mutuelle_regime_local", "alerte", "Le régime local n'est pas un motif de dispense",
+            "Relever du régime local d'Alsace-Moselle au titre de son propre emploi ne permet pas de refuser la \
+             mutuelle : seul le régime local servi au titre d'un AUTRE emploi, y compris comme ayant droit (emploi du \
+             conjoint), ouvre la dispense. Le salarié adhère, à des garanties déduites de celles du régime local et à \
+             une cotisation réduite d'autant, financée au moins à moitié par l'employeur. Aucune cotisation n'est \
+             calculée ici : saisissez le tarif « régime local » du contrat.",
+            "CSS, art. D911-2 3° d, L911-7 IV et D911-1-1 ; BOSS, protection sociale complémentaire §810"),
+        "autre_emploi" => ("mutuelle_motif_autre_emploi", "info", "Dispense : couvert au titre d'un autre emploi",
+            "Dispense de droit, à la demande du salarié : il bénéficie pour les mêmes risques, y compris comme ayant \
+             droit, de prestations servies au titre d'un autre emploi (contrat collectif obligatoire, fonction publique, \
+             contrat Madelin, régime local d'Alsace-Moselle, CAMIEG). Elle dure tant que cette couverture dure ; \
+             demande à l'embauche, à la mise en place des garanties ou à la date d'effet de l'autre couverture. La \
+             prévoyance reste due.",
+            "CSS, art. D911-2 3° et D911-5 ; BOSS, protection sociale complémentaire §810"),
+        "individuel" => ("mutuelle_motif_individuel", "info", "Dispense : contrat individuel",
+            "Dispense de droit jusqu'à l'échéance du contrat individuel que le salarié avait déjà (elle prend fin à sa \
+             reconduction tacite) ; demande à l'embauche ou à la mise en place des garanties.",
+            "CSS, art. D911-2 2° ; BOSS, protection sociale complémentaire §810 et §830"),
+        "c2s" => ("mutuelle_motif_c2s", "info", "Dispense : complémentaire santé solidaire",
+            "Dispense de droit tant que le salarié bénéficie de la complémentaire santé solidaire.",
+            "CSS, art. D911-2 1° ; BOSS, protection sociale complémentaire §810"),
+        "evin" => ("mutuelle_motif_evin", "info", "Dispense : présent à la mise en place",
+            "Dispense permanente du salarié présent lors de la mise en place du régime par décision unilatérale de \
+             l'employeur, quand elle met une cotisation à sa charge.",
+            "Loi n° 89-1009 du 31/12/1989, art. 11 ; BOSS, protection sociale complémentaire §810"),
+        "cdd_court" => ("mutuelle_motif_cdd_court", "info", "Dispense : CDD ou mission courte",
+            "Dispense de droit d'un CDD ou d'une mission dont la couverture durerait moins de 3 mois, s'il est couvert \
+             par un contrat responsable ; elle ouvre droit au versement santé, versé en net à partir de 2026 (forfait \
+             légal minimum, × 125 %).",
+            "CSS, art. L911-7-1 et D911-6 ; BOSS, protection sociale complémentaire §810"),
+        "acte" => ("mutuelle_motif_acte", "info", "Dispense prévue par l'acte",
+            "Valable seulement si l'acte instituant le régime la prévoit : CDD ou apprenti de moins de 12 mois (de 12 \
+             mois et plus s'il justifie d'une couverture individuelle), temps partiel ou apprenti dont la cotisation \
+             atteindrait 10 % du brut, couverture collective à justifier chaque année.",
+            "CSS, art. R242-1-6 et D911-4 ; BOSS, protection sociale complémentaire §870"),
+        _ => ("mutuelle_dispense", "info", "Dispense d'adhésion à la complémentaire santé", "", "Service-public, fiches F20740 et F33754"),
+    };
+    let mut a = al(code, niveau, titre, texte, source);
+    if code == "mutuelle_dispense" {
+        a.texte = GENERIQUE.into();
+    }
+    vec![a]
+}
+
+const GENERIQUE: &str = "Aucune cotisation de complémentaire santé. Le salarié peut demander une dispense notamment \
                 s'il est déjà couvert par un autre contrat collectif obligatoire (y compris comme ayant droit), \
                 par un contrat individuel jusqu'à son échéance, par la complémentaire santé solidaire, s'il est \
                 en CDD ou en mission courte ou à temps partiel de 15 h au plus par semaine (versement santé \
                 possible), ou s'il était présent à la mise en place du régime par décision unilatérale avec \
                 cotisation salariale (demande écrite). D'autres cas (CDD, apprentis) supposent que l'acte \
                 fondateur le prévoie. La plupart de ces dispenses ne valent que pour la santé : la prévoyance \
-                reste due. Le versement santé n'est pas calculé.".into(),
-        source: "Service-public, fiches F20740 et F33754".into(),
-    }]
-}
+                reste due. Le versement santé n'est pas calculé.";
 
 /// Caisse de congés payés (BOSS RGDU §410-430 ; C. trav. L3141-32).
 pub fn caisse_conges(s: &Salarie, conge_pris: bool, date_paie: chrono::NaiveDate) -> Vec<Alerte> {

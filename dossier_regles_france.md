@@ -338,3 +338,7 @@ Ce que chaque cas du recueil exerce, pour que les numéros cités plus haut gard
 | 34 | Départ volontaire à la retraite avec préavis dispensé | indemnité de départ (CSG sans abattement), préavis, régularisation de la réduction et des tranches (E, H) |
 | 35 | Absence pour grève, remboursement des transports | mention interdite (J), retenue à l'horaire réel, plafond proratisé, transport au net (I) |
 | 36 | Rupture conventionnelle en début de mois | indemnité et son régime, net social, plafond proratisé (H) |
+
+## Mutuelle : dispenses et Alsace-Moselle (19/12/2026)
+
+`FAIT` : motif de dispense (D911-2, R242-1-6, loi Évin art. 11), alerte « régime local au titre du propre emploi n'est pas une dispense » (D911-2 3° d), rappel du tarif réduit du régime local (D911-1-1), part employeur ≥ 50 % (L911-7 II), versement santé du CDD court (L911-7-1, D911-8 ; forfait 2026 seulement). Non faits : versement santé des temps partiels ≤ 15 h prévu par accord (D911-7), contribution patronale de la catégorie comme montant de référence, forfaits 2016-2025 (sources secondaires seulement), thèse minoritaire d'une dispense « régime local » prévue par l'acte (arrêté du 26/03/2012, note SVP 2022 ; le BOSS §870 ne la retient pas).

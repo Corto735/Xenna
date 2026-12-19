@@ -1298,6 +1298,10 @@ pub struct HeuresSupResult {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ContratCollectif {
     pub assiette: String,
+    /// Mutuelle dispensée : motif saisi ("autre_emploi", "individuel", "c2s",
+    /// "evin", "cdd_court", "acte", "regime_local"), vide = non précisé.
+    #[serde(default)]
+    pub motif: String,
     #[serde(default)]
     pub sal: String,
     #[serde(default)]

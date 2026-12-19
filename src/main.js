@@ -2115,7 +2115,7 @@ function _fraisSectionDesktop(b) {
   const lignes = _fraisLignes(b);
   if (!lignes.length) return '';
   return `
-    <div class="tbl-section-head"><span class="sh-fl">-&gt;</span> FRAIS PROFESSIONNELS — VERSÉS EN NET <span class="sh-fl">&lt;-</span></div>
+    <div class="tbl-section-head"><span class="sh-fl">-&gt;</span> ${lignes.every(l => l.code === 'VERSEMENT_SANTE') ? 'VERSEMENT SANTÉ' : lignes.some(l => l.code === 'VERSEMENT_SANTE') ? 'FRAIS ET VERSEMENT SANTÉ' : 'FRAIS PROFESSIONNELS'} — VERSÉS EN NET <span class="sh-fl">&lt;-</span></div>
     <div class="rem-section" style="padding:0.3rem 0.9rem 0.4rem">
       ${_absenceEmbedTable(lignes.map(l => _absenceRow(_fraisLibelle(l), 'c-green', '+', l.montant, 'FRAIS_' + l.code)).join(''))}
     </div>`;
@@ -3217,7 +3217,8 @@ function buildAlertes(b) {
     solidarite_sans_releve: 'al.sol_sans_releve', solidarite_semaine: 'al.sol_semaine',
     solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela',
     mutuelle_dispense: 'al.mut_dispense', commission_bareme_invalide: 'al.com_invalide',
-    commission_hors_bareme: 'al.com_hors', caisse_cp_avant_2026: 'al.caisse_avant', caisse_cp_conge: 'al.caisse_conge' };
+    commission_hors_bareme: 'al.com_hors', caisse_cp_avant_2026: 'al.caisse_avant', caisse_cp_conge: 'al.caisse_conge',
+    mutuelle_regime_local: 'al.mut_rl', mutuelle_regime_local_tarif: 'al.mut_rl_tarif', mutuelle_part_employeur: 'al.mut_part_pat', mutuelle_motif_autre_emploi: 'al.mut_m_autre', mutuelle_motif_individuel: 'al.mut_m_indiv', mutuelle_motif_c2s: 'al.mut_m_c2s', mutuelle_motif_evin: 'al.mut_m_evin', mutuelle_motif_cdd_court: 'al.mut_m_cdd', mutuelle_motif_acte: 'al.mut_m_acte' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -4611,7 +4612,7 @@ async function calculate(source) {
 const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'ccn', 'ccn-classe', 'be-region',
   'ca-province', 'us-state', 'emirati-national', 'inde-regime', 'steuerklasse',
   'kinderlos', 'kirchenmitglied', 'land', 'assujetti-is', 'canton', 'tarif-is',
-  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'prev-sal2', 'prev-pat2', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court', 'caisse-cp'];
+  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-motif', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'prev-sal2', 'prev-pat2', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court', 'caisse-cp'];
 // Le bureau ne sert pas de lien partageable : on renvoie vers le site public.
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
@@ -5938,7 +5939,9 @@ function _paramsSaisis() {
     // Taux de l'entreprise, saisis en % ; vide = défaut (AT) ou absent (VM).
     tauxAt:     _tauxEntrepriseSaisi(val('taux-at'), 30),
     tauxVm:     _tauxEntrepriseSaisi(val('taux-vm'), 5),
-    mutuelle:   _contratSaisi(val('mut-assiette'), val('mut-sal'), val('mut-pat')),
+    mutuelle:   val('mut-assiette') === 'dispense'
+      ? { assiette: 'dispense', motif: val('mut-motif') || '' }
+      : _contratSaisi(val('mut-assiette'), val('mut-sal'), val('mut-pat')),
     prevoyance: _contratSaisi(val('prev-assiette'), val('prev-sal'), val('prev-pat'), val('prev-sal2'), val('prev-pat2')),
     pasZone:    ['grm', 'gm'].includes(val('pas-zone')) ? val('pas-zone') : 'metropole',
     contratCourt: !!document.getElementById('d-contrat-court')?.checked,
@@ -7003,6 +7006,7 @@ window.syncParam = function(paramName, value) {
   });
   if (paramName === 'mut-assiette') ['d', 'm'].forEach(p => ['mut-sal', 'mut-pat'].forEach(k => {
     const e = document.getElementById(`${p}-${k}`); if (e) e.hidden = value === 'dispense';
+    const m = document.getElementById(`${p}-mut-motif`); if (m) m.hidden = value !== 'dispense';
   }));
 };
 

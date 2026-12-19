@@ -4368,7 +4368,7 @@
     .bn-conv.err { color: var(--orange); }
   </style>
   <script src="/altcha.min.js" async defer type="module"></script>
-  <script type="module" crossorigin src="/assets/index-nPml5pq7.js"></script>
+  <script type="module" crossorigin src="/assets/index-CYKKGDUY.js"></script>
 </head>
 <body>
   <noscript><p style="padding:1rem;color:#d8dde6">Paye ton bulletin est un simulateur de bulletin de paie : il a besoin de JavaScript. Sans lui, vous pouvez consulter les <a href="/taux">taux de cotisations et le SMIC</a>, la <a href="/veille">veille des barèmes</a> et la <a href="/methode">méthode</a>.</p></noscript>
@@ -5008,6 +5008,7 @@
             <select id="d-mut-assiette" class="etp-sel" onchange="syncParam('mut-assiette', this.value)"><option value="">aucune</option><option value="forfait">forfait €</option><option value="pmss">% PMSS</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="dispense">dispensé</option></select>
             <input type="number" id="d-mut-sal" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('mut-sal', this.value)" />
             <input type="number" id="d-mut-pat" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('mut-pat', this.value)" />
+            <select id="d-mut-motif" class="etp-sel" hidden title="Motif de la dispense d'adhésion (CSS L911-7, D911-2, R242-1-6)" onchange="syncParam('mut-motif', this.value)"><option value="">motif ?</option><option value="autre_emploi">couvert par un autre emploi (y c. ayant droit, régime local)</option><option value="individuel">contrat individuel jusqu'à échéance</option><option value="c2s">complémentaire santé solidaire</option><option value="evin">présent à la mise en place par DUE</option><option value="cdd_court">CDD ou mission &lt; 3 mois</option><option value="acte">prévue par l'acte (CDD, apprenti, temps partiel)</option><option value="regime_local">régime local d'Alsace-Moselle (propre emploi)</option></select>
           </div>
           <div class="duree-row" title="Prévoyance collective (incapacité, invalidité, décès), en plus des 1,50 % cadres : assiette, part salarié, part employeur.">
             <label for="d-prev-assiette">Prévoyance</label>
@@ -5550,6 +5551,7 @@
               <select id="m-mut-assiette" class="etp-sel" onchange="syncParam('mut-assiette', this.value)"><option value="">aucune</option><option value="forfait">forfait €</option><option value="pmss">% PMSS</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="dispense">dispensé</option></select>
               <input type="number" id="m-mut-sal" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('mut-sal', this.value)" />
               <input type="number" id="m-mut-pat" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('mut-pat', this.value)" />
+            <select id="m-mut-motif" class="etp-sel" hidden title="Motif de la dispense d'adhésion (CSS L911-7, D911-2, R242-1-6)" onchange="syncParam('mut-motif', this.value)"><option value="">motif ?</option><option value="autre_emploi">couvert par un autre emploi (y c. ayant droit, régime local)</option><option value="individuel">contrat individuel jusqu'à échéance</option><option value="c2s">complémentaire santé solidaire</option><option value="evin">présent à la mise en place par DUE</option><option value="cdd_court">CDD ou mission &lt; 3 mois</option><option value="acte">prévue par l'acte (CDD, apprenti, temps partiel)</option><option value="regime_local">régime local d'Alsace-Moselle (propre emploi)</option></select>
             </div>
             <div class="duree-row" title="Prévoyance collective (incapacité, invalidité, décès), en plus des 1,50 % cadres : assiette, part salarié, part employeur.">
               <label for="m-prev-assiette">Prévoyance</label>

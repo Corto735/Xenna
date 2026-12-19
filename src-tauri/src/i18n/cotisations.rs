@@ -316,6 +316,14 @@ pub fn t_libelle(code: &str, lang: &str) -> Option<&'static str> {
             "es" => "Vales de comida — parte empresarial no exenta",
             _ => return None,
         },
+        "VERSEMENT_SANTE" => match lang {
+            "en" => "Health payment (versement santé)",
+            "de" => "Gesundheitszuschuss (versement santé)",
+            "nl" => "Zorgvergoeding (versement santé)",
+            "it" => "Contributo sanitario (versement santé)",
+            "es" => "Pago de salud (versement santé)",
+            _ => return None,
+        },
         "TRANSPORT_PUBLIC" => match lang {
             "en" => "Public transport pass reimbursement",
             "de" => "Erstattung der ÖPNV-Zeitkarte",
@@ -1588,6 +1596,51 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
                 la fracción excedente se reintegra en la base de cotización (service-public F21059). \
                 Sumada al bruto, se descuenta del neto porque se entregó en vales. También entra en el \
                 neto imponible: su régimen fiscal no se ha verificado, sigue aquí el de las cotizaciones.",
+            _ => return None,
+        },
+        // Versement santé — placeholders {ref} {am} {quotite} {montant}
+        "VERSEMENT_SANTE" => match lang {
+            "en" => "Health payment for a fixed-term or temporary employee exempted from the company health plan (cover of less than 3 months): \
+                legal flat amount {ref} €{am} × {quotite} (contract hours ÷ legal working time) × 125 % = {montant} €. \
+                This is the minimum: if the employer's monthly contribution for the category is higher, it replaces the flat amount. \
+                Exempt from contributions (responsible contract), subject to CSG/CRDS without allowance and to the forfait social from 11 employees, \
+                added to taxable net pay (MSA reading, not checked in the BOFiP).",
+            "de" => "Gesundheitszuschuss für einen befristet oder als Leiharbeitnehmer Beschäftigten, der von der Firmenkrankenversicherung befreit ist (Deckung unter 3 Monaten): \
+                gesetzlicher Pauschbetrag {ref} €{am} × {quotite} (Vertragsstunden ÷ gesetzliche Arbeitszeit) × 125 % = {montant} €. \
+                Das ist das Minimum: Ist der monatliche Arbeitgeberbeitrag der Kategorie höher, ersetzt er den Pauschbetrag. \
+                Beitragsfrei (verantwortlicher Vertrag), CSG/CRDS ohne Abschlag und Forfait social ab 11 Beschäftigten, \
+                dem steuerpflichtigen Netto zugerechnet (Lesart der MSA, im BOFiP nicht geprüft).",
+            "nl" => "Zorgvergoeding voor een werknemer met tijdelijk contract of uitzendwerk die is vrijgesteld van de bedrijfsziektekostenverzekering (dekking korter dan 3 maanden): \
+                wettelijk forfait {ref} €{am} × {quotite} (contracturen ÷ wettelijke arbeidsduur) × 125 % = {montant} €. \
+                Dit is het minimum: is de maandelijkse werkgeversbijdrage van de categorie hoger, dan vervangt die het forfait. \
+                Vrij van premies (verantwoordelijk contract), onderworpen aan CSG/CRDS zonder aftrek en aan het forfait social vanaf 11 werknemers, \
+                bij het belastbaar netto geteld (lezing van de MSA, niet nagelezen in de BOFiP).",
+            "it" => "Contributo sanitario per un dipendente a termine o in somministrazione esonerato dalla mutua aziendale (copertura inferiore a 3 mesi): \
+                forfait legale {ref} €{am} × {quotite} (ore del contratto ÷ durata legale) × 125 % = {montant} €. \
+                È il minimo: se il contributo datoriale mensile della categoria è più alto, sostituisce il forfait. \
+                Esente da contributi (contratto responsabile), soggetto a CSG/CRDS senza abbattimento e al forfait social da 11 dipendenti, \
+                aggiunto al netto imponibile (lettura della MSA, non verificata nel BOFiP).",
+            "es" => "Pago de salud para un trabajador temporal o de puesta a disposición dispensado de la mutua de empresa (cobertura inferior a 3 meses): \
+                forfait legal {ref} €{am} × {quotite} (horas del contrato ÷ jornada legal) × 125 % = {montant} €. \
+                Es el mínimo: si la contribución empresarial mensual de la categoría es mayor, sustituye al forfait. \
+                Exento de cotizaciones (contrato responsable), sujeto a CSG/CRDS sin reducción y al forfait social desde 11 trabajadores, \
+                añadido al neto imponible (lectura de la MSA, no verificada en el BOFiP).",
+            _ => return None,
+        },
+        "VERSEMENT_SANTE_AM" => match lang {
+            "en" => " (Alsace-Moselle local scheme)",
+            "de" => " (Lokalregime Elsass-Mosel)",
+            "nl" => " (lokaal stelsel Elzas-Moezel)",
+            "it" => " (regime locale Alsazia-Mosella)",
+            "es" => " (régimen local de Alsacia-Mosela)",
+            _ => return None,
+        },
+        "CSG_ASSIETTE_VS" => match lang {
+            "en" => " + {vs} € of health payment (no allowance)",
+            "de" => " + {vs} € Gesundheitszuschuss (ohne Abschlag)",
+            "nl" => " + {vs} € zorgvergoeding (zonder aftrek)",
+            "it" => " + {vs} € di contributo sanitario (senza abbattimento)",
+            "es" => " + {vs} € de pago de salud (sin reducción)",
             _ => return None,
         },
         "TRANSPORT_PUBLIC" => match lang {

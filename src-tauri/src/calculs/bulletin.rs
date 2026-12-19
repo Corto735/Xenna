@@ -362,6 +362,10 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     // Lot I : prise en charge du transport public, versée en net de même.
     let mut frais_professionnels = super::frais_ccn::lignes_frais(&salarie, ctx);
     frais_professionnels.extend(super::apres_net::transport(&salarie, ctx));
+    // Versement santé : versé en net, imposable (lecture MSA), hors brut.
+    let vs = super::versement_sante::ligne(&salarie, ctx);
+    if let Some(v) = vs.as_ref() { net_imposable = (net_imposable + v.montant).round_dp(2); }
+    frais_professionnels.extend(vs);
     let frais_net = super::frais_ccn::total(&frais_professionnels);
     // Avantages en nature : dans le brut et le net imposable, mais pas payés.
     // Part salariale des titres-restaurant : retenue avant l'impôt.
@@ -449,13 +453,16 @@ fn lignes_france(
         .filter(|c| c.code.starts_with("PREVOYANCE") || c.code == "MUTUELLE")
         .map(|c| c.montant_pat)
         .sum();
-    cotisations.extend(csg_contributions(assiette, hs_exoneree(hs, ctx), prevoyance_pat, salarie.csg_sans_abattement, plafond, ctx));
+    // Versement santé (CDD ou mission dispensé) : CSG/CRDS et forfait social.
+    let versement_sante = super::versement_sante::montant(salarie, ctx).unwrap_or(Decimal::ZERO);
+    cotisations.extend(csg_contributions(assiette, hs_exoneree(hs, ctx), prevoyance_pat, salarie.csg_sans_abattement,
+        versement_sante, plafond, ctx));
     cotisations.extend(retraite);
     // FNAL, CSA, dialogue social, formation, apprentissage, PEEC, forfait
     // social, versement mobilité. ESAT : pas de contrat de travail.
     if !salarie.esat {
         cotisations.extend(super::contributions::contributions_patronales(
-            assiette, salarie, prevoyance_pat, plafond, ctx,
+            assiette, salarie, prevoyance_pat + versement_sante, plafond, ctx,
         ));
     }
 

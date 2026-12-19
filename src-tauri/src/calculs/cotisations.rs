@@ -205,6 +205,7 @@ pub fn csg_contributions(
     hs_exoneree: Decimal,
     prevoyance_pat: Decimal,
     sans_abattement: Decimal,
+    versement_sante: Decimal,
     plafond: Decimal,
     ctx: &ContextPaie,
 ) -> Vec<LigneCotisation> {
@@ -221,9 +222,11 @@ pub fn csg_contributions(
         salaire * ABATTEMENT_CSG
     } + sans_abattement;
     let prevoyance_pat = prevoyance_pat.max(Decimal::ZERO);
+    // Versement santé : hors brut, CSG/CRDS sur la totalité (BOSS PSC §860).
+    let versement_sante = versement_sante.max(Decimal::ZERO);
     let hs = hs_exoneree.max(Decimal::ZERO).min(brut.max(Decimal::ZERO));
     let assiette_hs = (hs * ABATTEMENT_CSG).round_dp(2);
-    let assiette_totale = (assiette_brut + prevoyance_pat).round_dp(2);
+    let assiette_totale = (assiette_brut + prevoyance_pat + versement_sante).round_dp(2);
     let assiette = (assiette_totale - assiette_hs).max(Decimal::ZERO);
 
     let ts_ded     = ctx.taux_sal("CSG_DEDUCTIBLE");
@@ -232,7 +235,8 @@ pub fn csg_contributions(
 
     // Composition de l'assiette, dite seulement quand elle n'est pas le simple
     // brut × 98,25 %.
-    let note = if au_dela || prevoyance_pat > Decimal::ZERO || hs > Decimal::ZERO || sans_abattement > Decimal::ZERO {
+    let note = if au_dela || prevoyance_pat > Decimal::ZERO || hs > Decimal::ZERO || sans_abattement > Decimal::ZERO
+        || versement_sante > Decimal::ZERO {
         let mut detail = if au_dela {
             ctx.expl("CSG_ASSIETTE_4PASS",
                 "{limite} € × 98,25 % + {exces} € au-delà de 4 plafonds (sans abattement)")
@@ -250,6 +254,10 @@ pub fn csg_contributions(
             detail += &ctx.expl("CSG_ASSIETTE_PREV",
                 " + {prev} € de prévoyance patronale (sans abattement)")
                 .replace("{prev}", &num(prevoyance_pat));
+        }
+        if versement_sante > Decimal::ZERO {
+            detail += &ctx.expl("CSG_ASSIETTE_VS", " + {vs} € de versement santé (sans abattement)")
+                .replace("{vs}", &num(versement_sante));
         }
         if hs > Decimal::ZERO {
             detail += &ctx.expl("CSG_ASSIETTE_HS",

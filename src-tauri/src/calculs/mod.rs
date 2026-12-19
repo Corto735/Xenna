@@ -16,6 +16,7 @@ pub mod pas;
 pub mod droits;
 pub mod alertes;
 pub mod apres_net;
+pub mod versement_sante;
 pub mod avantages_nature;
 pub mod ea;
 pub mod effectif;

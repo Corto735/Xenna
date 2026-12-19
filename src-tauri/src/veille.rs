@@ -79,6 +79,18 @@ pub const JOURNAL: &[MiseAJour] = &[
         date: "2026-12-19",
         pays: Pays::France,
         specificite: None,
+        objet: "Mutuelle : motif de la dispense d'adhésion (autre emploi y compris ayant droit, contrat individuel, complémentaire santé solidaire, présent à la mise en place, CDD ou mission de moins de 3 mois, dispense prévue par l'acte), chacun avec sa durée et son texte. Le régime local d'Alsace-Moselle au titre de son propre emploi n'est pas un motif de dispense (D911-2 3° d exige un autre emploi) : alerte, et rappel du tarif réduit du régime local (D911-1-1). Part employeur sous la moitié signalée (L911-7 II). Versement santé du CDD court : forfait légal 2026 de 22,27 € (7,44 € au régime local) × quotité × 125 %, versé en net, CSG/CRDS sans abattement, forfait social, imposable (lecture MSA)",
+        taux: false,
+        sources: &[
+            "https://entreprendre.service-public.gouv.fr/vosdroits/F33754",
+            "https://boss.gouv.fr/portail/accueil/autres-elements-de-remuneration/protection-sociale-complementair.html",
+            "https://regime-local.fr/affiliation/",
+        ],
+    },
+    MiseAJour {
+        date: "2026-12-19",
+        pays: Pays::France,
+        specificite: None,
         objet: "Plafond de la sécurité sociale au 1er janvier 2027 : 4 075 € par mois, 48 900 € par an (+1,74 %), valeur annoncée par le BOSS le 16/10/2026 en application de l'article D. 242-17 ; l'arrêté n'a pas été relu",
         taux: true,
         sources: &["https://boss.gouv.fr/portail/accueil/actualites.html"],
