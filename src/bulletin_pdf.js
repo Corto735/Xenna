@@ -359,7 +359,8 @@ export function composerBulletinPdf(b, opt = {}) {
     const j = _n(cp.jours_pris);
     L.push({ libelle: `Congés payés pris (${j} jours)`, base: j ? _num(-j) : '',
              taux: j ? _th(_n(cp.retenue) / j) : '', a_deduire: _m(cp.retenue) });
-    L.push({ libelle: `Indemnité congés payés (${j} jours)`, a_payer: _m(cp.indemnite) });
+    // Caisse de congés payés : l'indemnité est versée par la caisse, hors bulletin.
+    if (cp.methode_indemnite !== 'caisse') L.push({ libelle: `Indemnité congés payés (${j} jours)`, a_payer: _m(cp.indemnite) });
   }
 
   // Avantages en nature : ajoutés au brut ici, retenus sur le net plus bas.

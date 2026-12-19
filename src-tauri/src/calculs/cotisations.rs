@@ -1,5 +1,6 @@
 use rust_decimal::Decimal;
 use rust_decimal_macros::dec;
+use std::ops::Mul;
 use crate::db::ContextPaie;
 use crate::models::{LigneCotisation, Statut};
 
@@ -404,6 +405,24 @@ pub fn ags(brut: Decimal, etp_pct: f64, ctx: &ContextPaie) -> Option<LigneCotisa
 ///
 /// Retourne Decimal::ZERO si le brut dépasse le seuil (aucune réduction applicable).
 pub fn fillon_coeff(smic: Decimal, brut: Decimal, tmax: Option<Decimal>, ctx: &ContextPaie) -> Decimal {
+    fillon_coeff_majore(smic, brut, tmax, Decimal::ONE, ctx)
+}
+
+/// Facteur de majoration du coefficient pour un employeur affilié à une caisse
+/// de congés payés : 100/90 (BOSS RGDU §420-430, rubrique en vigueur depuis le
+/// 01/01/2026). Avant 2026 : aucun facteur, la rubrique antérieure n'a pas été
+/// relue (alerte `caisse_cp_avant_2026`).
+pub fn facteur_caisse_cp(caisse: bool, ctx: &ContextPaie) -> Decimal {
+    if caisse && ctx.date_paie >= chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap() {
+        dec!(100) / dec!(90)
+    } else {
+        Decimal::ONE
+    }
+}
+
+/// Coefficient multiplié par `facteur` AVANT l'arrondi à quatre décimales :
+/// la formule du BOSS porte le facteur dans le coefficient (§430, §380).
+pub fn fillon_coeff_majore(smic: Decimal, brut: Decimal, tmax: Option<Decimal>, facteur: Decimal, ctx: &ContextPaie) -> Decimal {
     let tmax  = match tmax { Some(v) => v, None => return Decimal::ZERO };
     let seuil = ctx.fillon_seuil_smic.unwrap_or(dec!(1.6));
 
@@ -435,7 +454,7 @@ pub fn fillon_coeff(smic: Decimal, brut: Decimal, tmax: Option<Decimal>, ctx: &C
             .parse()
             .unwrap_or(Decimal::ZERO);
 
-        (tmin + tdelta * powered).clamp(tmin, tmax).round_dp(4)
+        ((tmin + tdelta * powered).clamp(tmin, tmax) * facteur).round_dp(4)
     } else {
         // ── Formule 2015-2018 (linéaire) ─────────────────────────────────────
         let ratio = (seuil * smic / brut).round_dp(10);
@@ -445,6 +464,7 @@ pub fn fillon_coeff(smic: Decimal, brut: Decimal, tmax: Option<Decimal>, ctx: &C
         ((tmax / dec!(0.6)) * (ratio - Decimal::ONE))
             .min(tmax)
             .max(Decimal::ZERO)
+            .mul(facteur)
             .round_dp(4)
     }
 }
@@ -531,9 +551,16 @@ pub fn reduction_fillon(
     etp_pct: f64,
     absence_ratio: Decimal,
     heures_sup: Decimal,
+    forfait_jours: Option<u32>,
     effectif: Option<&str>,
+    caisse_cp: bool,
     ctx: &ContextPaie,
 ) -> Option<LigneCotisation> {
+    // Forfait annuel en jours (BOSS RGDU §860) : SMIC × jours du forfait ÷ 218,
+    // 218 au plus ; appliqué comme une quotité.
+    let forfait_ratio = forfait_jours.map(|j| f64::from(j.min(218)) / 218.0);
+    let etp_saisi = etp_pct;
+    let etp_pct = etp_pct * forfait_ratio.unwrap_or(1.0);
     // §670 BOSS (CSS art. L241-13) : le SMIC est proratisé selon la durée contractuelle.
     // SMIC_proraté = SMIC_mensuel × (ETP / 100)
     // On utilise le SMIC de référence Fillon (gelé au 1er janvier), pas le SMIC
@@ -542,7 +569,8 @@ pub fn reduction_fillon(
     let heures_sup = heures_sup.max(Decimal::ZERO);
 
     let (tmax_effectif, majoration) = fillon_tmax(effectif, ctx);
-    let coeff = fillon_coeff(smic, brut, tmax_effectif, ctx);
+    let facteur = facteur_caisse_cp(caisse_cp, ctx);
+    let coeff = fillon_coeff_majore(smic, brut, tmax_effectif, facteur, ctx);
     if coeff == Decimal::ZERO {
         return None;
     }
@@ -558,7 +586,11 @@ pub fn reduction_fillon(
     let num = |d: Decimal| nombre_txt(d, None, &ctx.lang);
     let eur = |d: Decimal| nombre_txt(d, Some(2), &ctx.lang);
 
-    let etp_info = if (etp_pct - 100.0).abs() > 0.1 {
+    let etp_info = if let Some(j) = forfait_jours {
+        ctx.expl("REDUCTION_FILLON_FORFAIT", "\n⚠ Forfait de {jours} jours — SMIC × {jours} ÷ 218 : {smic} € (BOSS, réduction générale §860)")
+            .replace("{jours}", &j.min(218).to_string())
+            .replace("{smic}", &eur(smic_base))
+    } else if (etp_saisi - 100.0).abs() > 0.1 {
         ctx.expl("REDUCTION_FILLON_ETP", "\n⚠ Temps partiel {etp} % — SMIC proratisé : {smic} € (§670 BOSS)")
             .replace("{etp}", &format!("{:.0}", etp_pct))
             .replace("{smic}", &eur(smic_base))
@@ -584,6 +616,32 @@ pub fn reduction_fillon(
             .replace("{heures}", &num(heures_sup.round_dp(2)))
             .replace("{smic_h}", &eur(smic_horaire))
             .replace("{smic}", &eur(smic))
+    } else {
+        abs_info
+    };
+    // Imputation (BOSS RGDU §1160, rubrique en vigueur depuis le 01/01/2026) :
+    // part Urssaf = montant × (taux éligibles payés à l'Urssaf ÷ coefficient
+    // maximal) ; le reste sur l'Agirc-Arrco (part patronale T1 + CEG T1).
+    let taux_aa = ctx.taux_pat("AGIRC_ARRCO_T1") + ctx.taux_pat("AGIRC_ARRCO_CEG_T1");
+    let abs_info = if ctx.date_paie >= chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()
+        && tmax > taux_aa && taux_aa > Decimal::ZERO {
+        let urssaf = (montant * (tmax - taux_aa) / tmax).round_dp(2);
+        abs_info + &ctx.expl("REDUCTION_FILLON_IMPUTATION",
+            "\nImputation : {urssaf} € sur les cotisations Urssaf (× {taux_u} ÷ {tmax}), {aa} € sur l'Agirc-Arrco (BOSS, réduction générale §1160)")
+            .replace("{urssaf}", &eur(urssaf))
+            .replace("{aa}", &eur(montant - urssaf))
+            .replace("{taux_u}", &num(tmax - taux_aa))
+            .replace("{tmax}", &num(tmax))
+    } else {
+        abs_info
+    };
+    // Caisse de congés payés (BOSS RGDU §420-430) : coefficient × 100/90. Le
+    // plafond (cotisations éligibles) est majoré du même facteur (§330) et ne
+    // mord donc pas plus qu'ailleurs avec les taux standard.
+    let abs_info = if facteur != Decimal::ONE {
+        abs_info + &ctx.expl("REDUCTION_FILLON_CAISSE_CP",
+            "\n⚠ Employeur affilié à une caisse de congés payés : coefficient majoré de 100/90 → {coeff} (BOSS, réduction générale §420-430)")
+            .replace("{coeff}", &num(coeff))
     } else {
         abs_info
     };

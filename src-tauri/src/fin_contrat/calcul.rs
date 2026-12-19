@@ -579,6 +579,12 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
         ));
         hypotheses.push("Plafond de la sécurité sociale du dernier mois NON réduit pour la sortie en cours de mois : la règle de prorata (BOSS) n'a pas pu être relue.".into());
     }
+    if debut_mois != sortie.with_day(1).expect("1er") || sortie != fin_mois {
+        hypotheses.push(format!(
+            "Réduction générale du dernier mois : SMIC de référence multiplié par le salaire dû au titre du mois sur celui du mois entier, indemnités de rupture, congés payés, précarité et 13e mois exclus de ce rapport (BOSS, réduction générale dégressive unique, §710 et §720){}.",
+            if preavis_compense { " ; l'indemnité compensatrice de préavis y est traitée comme le salaire du mois, le BOSS ne la citant pas parmi les indemnités exclues" } else { "" }
+        ));
+    }
 
     // ── 13e mois au prorata ─────────────────────────────────────────────────
     // Aucune règle légale : le prorata et sa méthode relèvent de la
@@ -797,6 +803,16 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
     .map_err(|e| format!("Salarié invalide : {e}"))?;
     // Indemnité de rupture soumise : CSG/CRDS sans abattement (F13965).
     salarie.csg_sans_abattement = indem_cot;
+    // Réduction générale du dernier mois : SMIC de référence × salaire dû au
+    // titre du mois ÷ salaire du mois entier ; indemnités de rupture, congés
+    // payés, précarité et 13e mois hors de ce rapport (BOSS RGDU §710, §720).
+    if mensuel > Decimal::ZERO {
+        salarie.ratio_smic_rg = Some((salaire_mois / mensuel).min(Decimal::ONE));
+    }
+    // Forfait en jours : SMIC × jours ÷ 218 (BOSS RGDU §860).
+    if let Some(j) = opt.forfait_jours {
+        salarie.forfait_jours = Some(crate::calculs::forfait_jours::ForfaitJours { jours: j.to_string(), ..Default::default() });
+    }
     let b = generer_bulletin(salarie.clone(), ctx, None);
     // CSG/CRDS de la part exonérée de cotisations mais non de CSG : à 100 %,
     // sans abattement, entièrement non déductible (revenu exonéré d'impôt,

@@ -147,7 +147,7 @@ function lienPdfSecours(el, u8, nom) {
 // ── État global ──────────────────────────────────────────────────────────────
 let lastBulletin = null;
 // Paramètres figés au dernier CALCULER — voir « Paramètres appliqués ».
-const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: '10', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, tauxAt: null, tauxVm: null, mutuelle: null, prevoyance: null, pasZone: 'metropole', contratCourt: false, hsStruct: null };
+const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: '10', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, tauxAt: null, tauxVm: null, mutuelle: null, prevoyance: null, pasZone: 'metropole', contratCourt: false, caisseCp: false, hsStruct: null };
 let _params = { ...PARAMS_DEFAUT };
 let _etpPrev = 100; // ETP de référence pour le recalcul brut proportionnel
 
@@ -3217,7 +3217,7 @@ function buildAlertes(b) {
     solidarite_sans_releve: 'al.sol_sans_releve', solidarite_semaine: 'al.sol_semaine',
     solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela',
     mutuelle_dispense: 'al.mut_dispense', commission_bareme_invalide: 'al.com_invalide',
-    commission_hors_bareme: 'al.com_hors' };
+    commission_hors_bareme: 'al.com_hors', caisse_cp_avant_2026: 'al.caisse_avant', caisse_cp_conge: 'al.caisse_conge' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -4514,6 +4514,8 @@ async function calculate(source) {
         prevoyance: paysEtranger ? null : _params.prevoyance,
         pas_zone: paysEtranger ? null : _params.pasZone,
         contrat_court: !paysEtranger && _params.contratCourt,
+        // Caisse de congés payés (France privé) : indemnité versée par la caisse, RGDU × 100/90.
+        caisse_conges: !paysEtranger && !isFPT && !!_params.caisseCp,
         indemnites_repas: (!paysEtranger && !isFPT) ? getIndemnitesRepas() : null,
         // Avantages en nature (France privé) : ajoutés au brut, retenus sur le net.
         avantages_nature: (!paysEtranger && !isFPT) ? getAvantagesNature() : [],
@@ -4609,7 +4611,7 @@ async function calculate(source) {
 const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'ccn', 'ccn-classe', 'be-region',
   'ca-province', 'us-state', 'emirati-national', 'inde-regime', 'steuerklasse',
   'kinderlos', 'kirchenmitglied', 'land', 'assujetti-is', 'canton', 'tarif-is',
-  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'prev-sal2', 'prev-pat2', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court'];
+  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'prev-sal2', 'prev-pat2', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court', 'caisse-cp'];
 // Le bureau ne sert pas de lien partageable : on renvoie vers le site public.
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
@@ -5940,6 +5942,7 @@ function _paramsSaisis() {
     prevoyance: _contratSaisi(val('prev-assiette'), val('prev-sal'), val('prev-pat'), val('prev-sal2'), val('prev-pat2')),
     pasZone:    ['grm', 'gm'].includes(val('pas-zone')) ? val('pas-zone') : 'metropole',
     contratCourt: !!document.getElementById('d-contrat-court')?.checked,
+    caisseCp:   !!document.getElementById('d-caisse-cp')?.checked,
     hsStruct,
   };
 }
@@ -6537,7 +6540,7 @@ function buildRemSection() {
   }
   const cpRows = cpInfo ? [
     _absenceRow(`Retenue absence (${esc(cpInfo.libelle)})`, 'c-red', '−', cpInfo.retenue, 'CP_RETENUE'),
-    _absenceRow(`Indemnité congés payés (${cpInfo.methode_indemnite === 'dixieme' ? 'règle du 1/10e' : 'maintien de salaire'})`, 'c-green', '+', cpInfo.indemnite, 'CP_INDEMNITE'),
+    cpInfo.methode_indemnite === 'caisse' ? '' : _absenceRow(`Indemnité congés payés (${cpInfo.methode_indemnite === 'dixieme' ? 'règle du 1/10e' : 'maintien de salaire'})`, 'c-green', '+', cpInfo.indemnite, 'CP_INDEMNITE'),
   ].join('') : '';
   const absenceLine = (absRows || cpRows) ? _absenceEmbedTable(absRows + cpRows) : '';
   const total = lastBulletin ? parseFloat(lastBulletin.brut) : getRemDisplayTotal(etp);
@@ -6592,7 +6595,7 @@ function buildRemSectionMobile() {
   }
   const cpLine = cpInfo ? `
     <div class="rem-absence-line"><span style="flex:1">Retenue absence (${esc(cpInfo.libelle)})</span><span class="c-red" style="cursor:pointer" onclick="showFormula('CP_RETENUE')">− ${fmt(cpInfo.retenue)}${buildFormulaStar('CP_RETENUE')}</span></div>
-    <div class="rem-absence-line"><span style="flex:1">Indemnité congés payés (${cpInfo.methode_indemnite === 'dixieme' ? 'règle du 1/10e' : 'maintien de salaire'})</span><span class="c-green" style="cursor:pointer" onclick="showFormula('CP_INDEMNITE')">+ ${fmt(cpInfo.indemnite)}${buildFormulaStar('CP_INDEMNITE')}</span></div>` : '';
+    ${cpInfo.methode_indemnite === 'caisse' ? '' : `<div class="rem-absence-line"><span style="flex:1">Indemnité congés payés (${cpInfo.methode_indemnite === 'dixieme' ? 'règle du 1/10e' : 'maintien de salaire'})</span><span class="c-green" style="cursor:pointer" onclick="showFormula('CP_INDEMNITE')">+ ${fmt(cpInfo.indemnite)}${buildFormulaStar('CP_INDEMNITE')}</span></div>`}` : '';
   const absenceLine = (absInfo ? `
     <div class="rem-absence-line"><span style="flex:1">Retenue absence (${esc(absInfo.libelle)})</span><span class="c-red" style="cursor:pointer" onclick="showFormula('ABS_RETENUE')">− ${fmt(absInfo.retenue)}${buildFormulaStar('ABS_RETENUE')}</span></div>
     ${parseFloat(absInfo.maintien) > 0 ? `<div class="rem-absence-line"><span style="flex:1">Maintien de salaire (${esc(absInfo.convention)})</span><span class="c-green" style="cursor:pointer" onclick="showFormula('ABS_MAINTIEN')">+ ${fmt(absInfo.maintien)}${buildFormulaStar('ABS_MAINTIEN')}</span></div>` : ''}

@@ -35,6 +35,7 @@
 | Tranches T1/T2, PMSS proratisé au temps partiel | `cotisations.rs` (`pmss_proratise`) |
 | Taux réduits maladie et famille, avec les seuils historiques (2,5 puis 2,25 SMIC ; 3,5 puis 3,3 SMIC) | `cotisations.rs`, migration 0130 |
 | Réduction générale 2026 (Tmin, Tdelta, P = 1,75, seuil 3 SMIC, SMIC gelé au 1er janvier) | `fillon_coeff`, migrations 0014, 0104 |
+| Réduction générale : SMIC × jours du forfait ÷ 218 (BOSS §860) ; mois d'entrée ou de sortie, SMIC × salaire dû ÷ salaire du mois entier, indemnités de rupture et congés exclus (§710, §720) ; imputation Urssaf / Agirc-Arrco (§1160) | `reduction_fillon`, `Salarie::ratio_smic_rg` (19/12/2026) |
 | Réduction générale et tranches régularisées sur les cumuls de 12 mois saisis un à un (lot E) | `annee.rs` |
 | Heures supp. et compl. : majorations, réduction salariale 11,31 %, déduction patronale, exonération d'impôt | `heures_sup.rs` |
 | Heures supp. structurelles (horaire au-delà de 35 h) | `heures_supp_struct_*` |
@@ -77,7 +78,7 @@ Aujourd'hui le salarié porte tout. Un bulletin dépend pourtant de l'employeur 
 
 | Règle | Cas | Statut |
 |---|---|---|
-| **Effectif numérique** (pas trois tranches), avec ses seuils : 11, 50, 250. Il pilote le FNAL, la réduction générale (E5), la formation professionnelle, la PEEC, le forfait social et la déduction heures supp. | tous | `FAIT` (16/12/2026, `calculs/effectif.rs`) |
+| **Effectif numérique** (pas trois tranches), avec ses seuils : 11, 50, 250. Il pilote le FNAL, la réduction générale (E5), la formation professionnelle, la PEEC, le forfait social et la déduction heures supp. | tous | `FAIT` (16/12/2026, `calculs/effectif.rs`) ; 19/12/2026 : effectif moyen annuel décimal accepté (BOSS Effectif §110, centième inférieur), neutralisation 5 ans (L130-1) rappelée dans l'info-bulle, laissée à la saisie |
 | **Taux AT/MP saisi** (propre à chaque entreprise) | tous | `FAIT` (16/12/2026) |
 | **Taux de versement mobilité saisi** (fixé par la commune, dû à partir de 11 salariés) | tous | `FAIT` (16/12/2026) |
 | **Mutuelle** : assiette au choix (forfait €, % PMSS, % brut, % brut plafonné T1), part patronale et salariale distinctes, non proratisée en cas d'absence (option) | 1-5, 7-13, 15-22, 24, 27-36 | `FAIT` (33f40c8, `calculs/protection_sociale.rs` : forfait, PMSS, brut, T1, T2 ; choix « % tranche 1 » ajouté à la saisie le 19/12/2026). Le « plafonné à 1 % du PMSS » des cas 15 et 16 est un taux sur le PMSS, déjà couvert |
@@ -88,7 +89,7 @@ Aujourd'hui le salarié porte tout. Un bulletin dépend pourtant de l'employeur 
 
 ### Lot B — Les contributions patronales manquantes
 
-Fait le 16/12/2026 (migration 0158, `calculs/contributions.rs`) : FNAL, CSA, dialogue social, formation professionnelle, taxe d'apprentissage (Alsace-Moselle comprise), PEEC, forfait social sur la prévoyance, versement mobilité (taux saisi) ; taux AT saisi (lot A). Restent : CPF-CDD (pas de notion de CDD), contribution supplémentaire à l'apprentissage, imputation de la réduction générale, report en DSN de ces contributions.
+Fait le 16/12/2026 (migration 0158, `calculs/contributions.rs`) : FNAL, CSA, dialogue social, formation professionnelle, taxe d'apprentissage (Alsace-Moselle comprise), PEEC, forfait social sur la prévoyance, versement mobilité (taux saisi) ; taux AT saisi (lot A). Restent : CPF-CDD (pas de notion de CDD), contribution supplémentaire à l'apprentissage, report en DSN de ces contributions. Imputation de la réduction générale : FAITE le 19/12/2026 (BOSS §1160).
 
 Toutes s'imputent en part patronale ; leur absence faussait le coût employeur (E7). Statuts revus le 19/12/2026.
 
@@ -103,7 +104,7 @@ Toutes s'imputent en part patronale ; leur absence faussait le coût employeur (
 | Taxe d'apprentissage | part principale + solde (E6) ; contribution supplémentaire à partir de 250 | `FAIT` (0158), sauf la contribution supplémentaire |
 | Participation à l'effort de construction | 0,45 %, ≥ 50 salariés | `FAIT` (0158) |
 | Forfait social sur la prévoyance | 8 % des contributions patronales de prévoyance et de santé, ≥ 11 salariés | `FAIT` (0158) ; la participation du CSE à la prévoyance y entre (cas 32) : non saisissable |
-| Imputation de la réduction générale | part retraite complémentaire = réduction × (taux patronal de retraite complémentaire compris dans le coefficient ÷ paramètre T du coefficient), le reste en part Urssaf-chômage ; aussi pour une régularisation. Le recueil l'applique à tous les bulletins réduits *(précisé à la relecture 19/12 ; taux à sourcer au BOSS)* | `ABSENT` |
+| Imputation de la réduction générale | part retraite complémentaire = réduction × (taux patronal de retraite complémentaire compris dans le coefficient ÷ paramètre T du coefficient), le reste en part Urssaf-chômage ; aussi pour une régularisation. Le recueil l'applique à tous les bulletins réduits *(précisé à la relecture 19/12)* | `FAIT` (19/12/2026, BOSS RGDU §1160 : part Urssaf = réduction × taux éligibles payés à l'Urssaf ÷ (Tmin + Tdelta), soit 33,80/39,81 en 2026 sous 50 salariés ; reste sur l'Agirc-Arrco (T1 + CEG). Affichée dans l'explication de la ligne, depuis 2026 seulement (rubrique antérieure non lue) ; pas encore reportée en DSN |
 
 ### Lot C — Retraite complémentaire et cadres complets
 
@@ -139,7 +140,7 @@ Xenna calcule un mois isolé. Plusieurs règles se calculent pourtant **sur les 
 
 | Règle | Cas | Statut |
 |---|---|---|
-| Réduction générale **cumulée** sur les mois réels, avec régularisation (y compris **négative** : reprise d'une réduction trop versée) | 2, 3, 4, 6, 9, 13, 20, 21, 23, 28, 30, 34 | `FAIT` (18/12/2026, modalités BOSS à relire) |
+| Réduction générale **cumulée** sur les mois réels, avec régularisation (y compris **négative** : reprise d'une réduction trop versée) | 2, 3, 4, 6, 9, 13, 20, 21, 23, 28, 30, 34 | `FAIT` (18/12/2026 ; modalités relues le 19/12/2026 sur la rubrique RGDU : régularisation progressive §1140 ou annuelle §1150, conformes) |
 | SMIC de la réduction générale mois par mois (proratisé absence, majoré des heures supp.) cumulé | 2, 3, 6, 13, 20, 30 | `PARTIEL` (temps partiel et heures supp. ; pas d'absence dans la grille) |
 | **Régularisation progressive des tranches** (plafond cumulé) : un mois exceptionnel récupère le plafond inutilisé des mois précédents | 23, 34 | `FAIT` (18/12/2026, texte du plafond à relire) |
 | Régularisation de la CET sur les cumuls | 23, 34 | `FAIT` (18/12/2026, appréciation sur les cumuls = hypothèse) |
@@ -155,7 +156,7 @@ Modèle proposé : `historique: Vec<MoisAnterieur { mois, brut, brut_hors_hs, he
 Un mois à 0 est hors contrat : il n'apporte ni plafond ni SMIC, et l'annuelle régularise au dernier mois payé. Sans grille, l'ancienne projection reste : salaire constant, 13e mois en décembre, régularisation progressive. Tests : `cargo test --test cumuls`.
 
 Reste à faire :
-- relire le BOSS (réduction générale : régularisation progressive/annuelle, reprise) et l'Agirc-Arrco (tranches, CET), inaccessibles depuis la machine le 18/12/2026 ;
+- réduction générale relue le 19/12/2026 (rubrique RGDU du BOSS, version du 01/08/2026) ; reste l'Agirc-Arrco (tranches, CET) ;
 - absences dans la grille (SMIC proratisé) ;
 - cumuls saisis dans le bulletin du mois, pour contrôler un vrai bulletin.
 

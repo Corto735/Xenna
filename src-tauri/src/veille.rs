@@ -76,6 +76,25 @@ pub enum Specificite {
 /// barèmes y ajoute une ligne dans le même commit (voir `CLAUDE.md`).
 pub const JOURNAL: &[MiseAJour] = &[
     MiseAJour {
+        date: "2026-12-19",
+        pays: Pays::France,
+        specificite: None,
+        objet: "Plafond de la sécurité sociale au 1er janvier 2027 : 4 075 € par mois, 48 900 € par an (+1,74 %), valeur annoncée par le BOSS le 16/10/2026 en application de l'article D. 242-17 ; l'arrêté n'a pas été relu",
+        taux: true,
+        sources: &["https://boss.gouv.fr/portail/accueil/actualites.html"],
+    },
+    MiseAJour {
+        date: "2026-12-19",
+        pays: Pays::France,
+        specificite: None,
+        objet: "Réduction générale dégressive unique relue sur la rubrique du BOSS (version du 01/08/2026) : forfait en jours, SMIC × jours du forfait ÷ 218 (§860) ; entrée ou sortie en cours de mois, SMIC × salaire dû ÷ salaire du mois entier, indemnités de rupture et congés payés exclus (§710, §720), dans le −1 et au forfait jours ; imputation affichée, part Urssaf = montant × taux éligibles payés à l'Urssaf ÷ coefficient maximal, le reste sur l'Agirc-Arrco (§1160). Coefficients 2026 (2 % + 37,81 % ou 38,21 %), SMIC figé au 01/01/2026 et plafonnement vérifiés sans écart. Effectif : moyenne annuelle au centième inférieur acceptée (rubrique Effectif, §110). Case « Caisse de congés payés » : coefficient × 100/90 (§420-430), indemnité de congés versée par la caisse hors bulletin, SMIC hors jours de congé (§430, lecture à confirmer)",
+        taux: false,
+        sources: &[
+            "https://boss.gouv.fr/portail/accueil/exonerations/allegements-generaux.html",
+            "https://boss.gouv.fr/portail/accueil/regles-dassujettissement/effectif.html",
+        ],
+    },
+    MiseAJour {
         date: "2026-12-18",
         pays: Pays::France,
         specificite: None,

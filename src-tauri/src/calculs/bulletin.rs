@@ -128,6 +128,7 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
         if let (Some(a), Some(_)) = (absence_fj.as_ref(), bulletin.absence.as_ref()) {
             bulletin.alertes.extend(super::alertes::forfait_absence(a, ctx.date_paie, bulletin.salarie.alsace_moselle));
         }
+        bulletin.alertes.extend(super::alertes::caisse_conges(&bulletin.salarie, bulletin.conges.is_some(), ctx.date_paie));
     } else if bulletin.salarie.pays != Pays::FonctionPublique {
         bulletin.alertes.extend(super::alertes::lignes_sans_montant(&bulletin.cotisations));
     }
@@ -227,11 +228,29 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     // d'un mois isolé ne disent rien de l'année : écartées (hypothèse).
     let mensuel_dixieme = super::elements::assiette_dixieme(&salarie, an_saisi)
         + hs.as_ref().map(|h| h.result.gain_hs_struct).unwrap_or(Decimal::ZERO);
-    let conges_res = if est_conge {
+    let mut conges_res = if est_conge {
         absence.and_then(|a| super::conges_payes::compute_conges(base_ref, mensuel_dixieme, a))
     } else {
         None
     };
+    // Caisse de congés payés : l'indemnité est versée par la caisse, pas par
+    // l'employeur (C. trav. L3141-32) ; seule la retenue reste sur le
+    // bulletin. Le SMIC de la réduction générale exclut alors les périodes de
+    // congés (BOSS RGDU §430) : rapport salaire versé ÷ salaire du mois entier.
+    let mut salarie = salarie;
+    if salarie.caisse_conges {
+        if let Some(c) = conges_res.as_mut() {
+            c.indemnite = Decimal::ZERO;
+            c.methode_indemnite = "caisse".into();
+            let manque = salarie.forfait_jours.as_ref()
+                .and_then(|f| f.hors_contrat.as_ref())
+                .map_or(Decimal::ZERO, |h| h.montant);
+            if salarie.ratio_smic_rg.is_none() && base_ref + manque > Decimal::ZERO {
+                salarie.ratio_smic_rg = Some(((base_ref - c.retenue) / (base_ref + manque))
+                    .clamp(Decimal::ZERO, Decimal::ONE));
+            }
+        }
+    }
     let mut absence_res = if est_conge { None } else {
         absence.and_then(|a| super::absence::compute_absence(base_ref, a, anciennete, salarie.alsace_moselle, ctx))
     };
@@ -452,17 +471,30 @@ fn lignes_france(
     // à cotisations) entre au numérateur, les IJSS non ; maintien intégral → ratio 1.
     // Calculé depuis absence_res (retenue/maintien figés) → constant pendant la dichotomie
     // de la garantie du net. Congés payés : absence_res = None → ratio 1 (rémunéré).
-    let absence_ratio = match absence_res {
-        Some(r) if base_ref > Decimal::ZERO =>
-            ((base_ref - r.retenue + r.maintien) / base_ref).clamp(Decimal::ZERO, Decimal::ONE),
+    // Forfait jours, entrée ou sortie dans le mois : la retenue des jours hors
+    // contrat a déjà réduit le brut (base_ref) ; la rémunération « si présent
+    // tout le mois » la réintègre au dénominateur (BOSS RGDU §710).
+    let manque = salarie.forfait_jours.as_ref()
+        .and_then(|f| f.hors_contrat.as_ref())
+        .map_or(Decimal::ZERO, |h| h.montant);
+    let absence_ratio = match (salarie.ratio_smic_rg, absence_res) {
+        (Some(r), _) => r.clamp(Decimal::ZERO, Decimal::ONE),
+        (None, Some(r)) if base_ref + manque > Decimal::ZERO =>
+            ((base_ref - r.retenue + r.maintien) / (base_ref + manque)).clamp(Decimal::ZERO, Decimal::ONE),
+        (None, None) if manque > Decimal::ZERO && base_ref + manque > Decimal::ZERO =>
+            (base_ref / (base_ref + manque)).clamp(Decimal::ZERO, Decimal::ONE),
         _ => Decimal::ONE,
     };
+    // Forfait en jours : SMIC annuel × jours du forfait ÷ 218, sans majoration
+    // pour les jours de repos rachetés (BOSS RGDU §860).
+    let forfait_rg = salarie.forfait_jours.as_ref().and_then(|f| f.jours());
     // ESAT : hors du champ de la réduction générale (employeur non soumis à
     // l'assurance chômage pour ces travailleurs, CSS art. L241-13).
     if !salarie.esat {
         let heures = hs.as_ref().map(|h| h.heures_total()).unwrap_or(Decimal::ZERO);
         if let Some(fillon) = reduction_fillon(
-            assiette, salarie.etp, absence_ratio, heures, salarie.effectif.as_deref(), ctx,
+            assiette, salarie.etp, absence_ratio, heures, forfait_rg, salarie.effectif.as_deref(),
+            salarie.caisse_conges && !salarie.esat, ctx,
         ) {
             cotisations.push(fillon);
         }

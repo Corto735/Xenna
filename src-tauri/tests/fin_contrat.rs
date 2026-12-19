@@ -227,6 +227,7 @@ async fn forfait_jours_sortie() {
     let attendu = mensuel - (mensuel * Decimal::from(12) * Decimal::from(12) / Decimal::from(252)).round_dp(2);
     assert_eq!(r.salaire_mois, attendu);
     assert!(r.hypotheses.iter().any(|h| h.contains("Forfait annuel de 218 jours")));
+    assert!(r.hypotheses.iter().any(|h| h.contains("§710 et §720")), "SMIC de la réduction générale corrigé");
     let trop = Options { forfait_jours: Some(230), ..Default::default() };
     assert!(solde(&s, Motif::Demission, "2026-03-13", trop).await.is_err());
 }

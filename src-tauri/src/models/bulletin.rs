@@ -308,6 +308,12 @@ pub struct Salarie {
     /// uniquement ; incompatible avec l'entreprise adaptée.
     #[serde(default)]
     pub esat: bool,
+    /// Employeur affilié à une caisse de congés payés pour ce salarié (BTP,
+    /// transport routier, spectacle, manutention portuaire, ou affiliation
+    /// volontaire) : la caisse verse l'indemnité de congés, pas l'employeur ;
+    /// coefficient de la réduction générale × 100/90 (BOSS RGDU §410-430).
+    #[serde(default)]
+    pub caisse_conges: bool,
     /// Convention collective appliquée (code IDCC sur 4 chiffres, ex. "0016").
     /// None = aucune (régime légal). France privé uniquement.
     #[serde(default)]
@@ -400,6 +406,13 @@ pub struct Salarie {
     /// de 1,75 % »). Interne, posée par la fin de contrat (lot H).
     #[serde(skip)]
     pub csg_sans_abattement: Decimal,
+    /// Rapport « rémunération due au titre du mois ÷ rémunération due si le
+    /// salarié avait été présent tout le mois » imposé au SMIC de référence de
+    /// la réduction générale, quand le mois est incomplet (entrée ou sortie,
+    /// BOSS RGDU §710) ; remplace la correction d'absence. Interne, posé par
+    /// la fin de contrat (lot H).
+    #[serde(skip)]
+    pub ratio_smic_rg: Option<Decimal>,
     /// Lot I — ce qui se règle après le net (titres-restaurant, transport,
     /// acompte, saisie, pension alimentaire). France privé uniquement.
     #[serde(default)]

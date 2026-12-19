@@ -260,6 +260,33 @@ fn mutuelle_dispense(s: &Salarie) -> Vec<Alerte> {
     }]
 }
 
+/// Caisse de congés payés (BOSS RGDU §410-430 ; C. trav. L3141-32).
+pub fn caisse_conges(s: &Salarie, conge_pris: bool, date_paie: chrono::NaiveDate) -> Vec<Alerte> {
+    if !s.caisse_conges || s.esat { return Vec::new(); }
+    let mut v = Vec::new();
+    let mut pousser = |code: &str, niveau: &str, titre: &str, texte: &str, source: &str| v.push(Alerte {
+        code: code.into(), valeurs: Default::default(), niveau: niveau.into(),
+        titre: titre.into(), texte: texte.into(), source: source.into(),
+    });
+    if date_paie < chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap() {
+        pousser("caisse_cp_avant_2026", "alerte", "Caisse de congés payés : majoration non appliquée",
+            "La majoration de la réduction générale pour un employeur affilié à une caisse de congés payés n'a été \
+             relue que dans la rubrique du BOSS en vigueur depuis 2026 (× 100/90). Pour une paie antérieure, \
+             la réduction est calculée sans majoration.",
+            "BOSS, réduction générale §420-430 (version du 01/08/2026)");
+    }
+    if conge_pris {
+        pousser("caisse_cp_conge", "info", "Congés payés versés par la caisse",
+            "L'employeur est affilié à une caisse de congés payés : les jours de congé sont retenus sur le \
+             salaire, l'indemnité est versée au salarié par la caisse et n'apparaît pas sur ce bulletin. Le \
+             SMIC de la réduction générale exclut ces jours (rapport salaire versé ÷ salaire du mois entier), \
+             le coefficient est majoré de 100/90. Lecture du BOSS (« sans prendre en compte les périodes de \
+             congés payés ») à confirmer.",
+            "C. trav., art. L3141-32 ; BOSS, réduction générale §430");
+    }
+    v
+}
+
 /// Alertes de la journée de solidarité (crate::calculs::solidarite).
 fn solidarite(s: &Salarie) -> Vec<Alerte> {
     use super::solidarite::{limite, Traitement};
@@ -420,8 +447,8 @@ fn forfait_jours(s: &Salarie) -> Vec<Alerte> {
         pousser("forfait_hors_contrat", "info", "Entrée ou sortie en cours de mois",
             format!("{} jour(s) ouvré(s) du mois hors contrat, retenus au salaire journalier du forfait : salaire × 12 ÷ {} \
                      (jours du forfait + 25 jours de congés + fériés tombant en semaine), soit {} €. La loi ne fixe pas ce \
-                     décompte, l'accord collectif le fait (L3121-64) : méthode choisie à l'écran. Le plafond de la \
-                     sécurité sociale et le SMIC de la réduction générale ne sont pas proratisés (règle du BOSS non relue).",
+                     décompte, l'accord collectif le fait (L3121-64) : méthode choisie à l'écran. SMIC de la réduction \
+                     générale corrigé du même rapport (BOSS, §710) ; plafond de la sécurité sociale non proratisé (règle non relue).",
                 h.jours, h.diviseur, fr(h.montant)),
             "Code du travail, art. L3121-64",
             vec![("jours", h.jours.to_string()), ("diviseur", h.diviseur.to_string()), ("montant", fr(h.montant))]);

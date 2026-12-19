@@ -1190,6 +1190,33 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
             "es" => "\n\nRef.: CSS art. L241-13 y D241-7.",
             _ => return None,
         },
+        // Imputation de la réduction — placeholders {urssaf} {aa} {taux_u} {tmax}
+        "REDUCTION_FILLON_IMPUTATION" => match lang {
+            "en" => "\nAllocation: {urssaf} € against Urssaf contributions (× {taux_u} ÷ {tmax}), {aa} € against Agirc-Arrco (BOSS, general reduction §1160)",
+            "de" => "\nAnrechnung: {urssaf} € auf die Urssaf-Beiträge (× {taux_u} ÷ {tmax}), {aa} € auf Agirc-Arrco (BOSS, allgemeine Ermäßigung §1160)",
+            "nl" => "\nToerekening: {urssaf} € op de Urssaf-bijdragen (× {taux_u} ÷ {tmax}), {aa} € op Agirc-Arrco (BOSS, algemene vermindering §1160)",
+            "it" => "\nImputazione: {urssaf} € sui contributi Urssaf (× {taux_u} ÷ {tmax}), {aa} € su Agirc-Arrco (BOSS, riduzione generale §1160)",
+            "es" => "\nImputación: {urssaf} € sobre las cotizaciones Urssaf (× {taux_u} ÷ {tmax}), {aa} € sobre Agirc-Arrco (BOSS, reducción general §1160)",
+            _ => return None,
+        },
+        // Fragment forfait jours — placeholders {jours} {smic}
+        // Caisse de congés payés — placeholder {coeff}
+        "REDUCTION_FILLON_CAISSE_CP" => match lang {
+            "en" => "\n⚠ Employer affiliated to a paid-leave fund: coefficient increased by 100/90 → {coeff} (BOSS, general reduction §420-430)",
+            "de" => "\n⚠ Arbeitgeber einer Urlaubskasse angeschlossen: Koeffizient um 100/90 erhöht → {coeff} (BOSS, allgemeine Ermäßigung §420-430)",
+            "nl" => "\n⚠ Werkgever aangesloten bij een vakantiekas: coëfficiënt verhoogd met 100/90 → {coeff} (BOSS, algemene vermindering §420-430)",
+            "it" => "\n⚠ Datore di lavoro affiliato a una cassa ferie: coefficiente maggiorato di 100/90 → {coeff} (BOSS, riduzione generale §420-430)",
+            "es" => "\n⚠ Empleador afiliado a una caja de vacaciones: coeficiente incrementado en 100/90 → {coeff} (BOSS, reducción general §420-430)",
+            _ => return None,
+        },
+        "REDUCTION_FILLON_FORFAIT" => match lang {
+            "en" => "\n⚠ {jours}-day agreement — SMIC × {jours} ÷ 218: {smic} € (BOSS, general reduction §860)",
+            "de" => "\n⚠ Pauschale von {jours} Tagen — SMIC × {jours} ÷ 218: {smic} € (BOSS, allgemeine Ermäßigung §860)",
+            "nl" => "\n⚠ Forfait van {jours} dagen — SMIC × {jours} ÷ 218: {smic} € (BOSS, algemene vermindering §860)",
+            "it" => "\n⚠ Forfait di {jours} giorni — SMIC × {jours} ÷ 218: {smic} € (BOSS, riduzione generale §860)",
+            "es" => "\n⚠ Forfait de {jours} días — SMIC × {jours} ÷ 218: {smic} € (BOSS, reducción general §860)",
+            _ => return None,
+        },
         // Fragment temps partiel — placeholders {etp} {smic}
         "REDUCTION_FILLON_ETP" => match lang {
             "en" => "\n⚠ Part-time {etp} % — prorated SMIC: {smic} € (§670 BOSS)",

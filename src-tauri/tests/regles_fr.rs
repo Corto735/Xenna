@@ -71,7 +71,7 @@ fn salarie(brut: &str, statut: Statut, effectif: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, ratio_smic_rg: None, caisse_conges: false, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
     }
 }
 
@@ -499,5 +499,102 @@ async fn prevoyance_deux_taux_et_dispense() {
     let b = generer_bulletin(s, &ctx, None);
     assert!(b.cotisations.iter().all(|l| l.code != "MUTUELLE"));
     assert!(b.alertes.iter().any(|a| a.code == "mutuelle_dispense"));
+    nettoyer(&path);
+}
+
+// ── Réduction générale dégressive unique (BOSS, rubrique en vigueur au
+//    01/08/2026) ─────────────────────────────────────────────────────────────
+
+/// §1160 : 20 salariés, 1,3 SMIC (valeur du 01/01/2026, 1 823,03 €) →
+/// coefficient 0,1998 ; imputation 33,80 / 39,81 sur l'Urssaf, le reste sur
+/// l'Agirc-Arrco. Le SMIC reste figé en décembre malgré la hausse du 01/12.
+#[tokio::test]
+async fn rgdu_exemple_imputation_1160() {
+    let (pool, path) = base_test().await;
+    for mois in ["2026-03-31", "2026-12-31"] {
+        let ctx = ContextPaie::charger(&pool, date(mois)).await.unwrap();
+        let brut = (d("1823.03") * d("1.3")).round_dp(2);
+        let b = generer_bulletin(salarie(&brut.to_string(), Statut::NonCadre, "20"), &ctx, None);
+        let l = ligne(&b, "REDUCTION_FILLON");
+        assert_eq!(l.taux_pat, d("-0.1998"), "{mois}");
+        assert!(l.explication.contains("× 0,338 ÷ 0,3981"), "{}", l.explication);
+        let urssaf = (-l.montant_pat * d("0.338") / d("0.3981")).round_dp(2);
+        assert!(l.explication.contains(&format!("{} €", urssaf.to_string().replace('.', ","))), "{}", l.explication);
+    }
+    nettoyer(&path);
+}
+
+/// §860 : forfait de 215 jours → SMIC × 215 ÷ 218 ; §710 : entrée en cours
+/// de mois au forfait → SMIC corrigé du rapport salaire dû ÷ salaire du mois
+/// entier, d'où le MÊME coefficient qu'un mois complet (brut et SMIC réduits
+/// dans la même proportion).
+#[tokio::test]
+async fn rgdu_forfait_jours_860_et_entree_710() {
+    use xenna_paie_lib::calculs::forfait_jours::ForfaitJours;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-31")).await.unwrap();
+    let fj = |jours: &str, entree: Option<&str>| ForfaitJours { jours: jours.into(), entree: entree.map(Into::into), ..Default::default() };
+    let avec = |f: ForfaitJours| {
+        let mut s = salarie("2600", Statut::Cadre, "20");
+        s.salaire_base = Some("2600".into());
+        s.forfait_jours = Some(f);
+        generer_bulletin(s, &ctx, None)
+    };
+    // 215 jours : SMIC de référence 1 823,03 × 215 / 218 = 1 797,94.
+    let b = avec(fj("215", None));
+    let l = ligne(&b, "REDUCTION_FILLON");
+    assert!(l.explication.contains("215 ÷ 218") && l.explication.contains("1\u{a0}797,94"), "{}", l.explication);
+    // 218 jours, mois complet puis entrée le 16 mars.
+    let plein = ligne(&avec(fj("218", None)), "REDUCTION_FILLON").taux_pat;
+    let b = avec(fj("218", Some("2026-03-16")));
+    assert!(b.brut < d("2600"));
+    assert_eq!(ligne(&b, "REDUCTION_FILLON").taux_pat, plein);
+    nettoyer(&path);
+}
+
+/// BOSS RGDU §420-430 : employeur affilié à une caisse de congés payés →
+/// coefficient × 100/90 avant l'arrondi ; congé pris : retenue seule,
+/// indemnité versée par la caisse, SMIC hors jours de congé.
+#[tokio::test]
+async fn rgdu_caisse_conges_payes() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-31")).await.unwrap();
+    let brut = (d("1823.03") * d("1.3")).round_dp(2).to_string();
+    let sans = generer_bulletin(salarie(&brut, Statut::NonCadre, "20"), &ctx, None);
+    let mut s = salarie(&brut, Statut::NonCadre, "20");
+    s.caisse_conges = true;
+    let avec = generer_bulletin(s.clone(), &ctx, None);
+    // 0,1998 sans caisse ; avec : coefficient non arrondi × 100/90, arrondi à 4 dp.
+    assert_eq!(ligne(&sans, "REDUCTION_FILLON").taux_pat, d("-0.1998"));
+    let c = -ligne(&avec, "REDUCTION_FILLON").taux_pat;
+    assert!(c > d("0.2219") && c < d("0.2222"), "{c}");
+    assert!(ligne(&avec, "REDUCTION_FILLON").explication.contains("100/90"));
+    assert_eq!(avec.net_a_payer, sans.net_a_payer, "la majoration ne touche pas le net");
+
+    // Congé pris du 9 au 13 mars (5 jours ouvrés) : retenue sans indemnité.
+    let mut s2 = s.clone();
+    s2.salaire_base = Some(brut.clone());
+    let abs = xenna_paie_lib::models::AbsenceInput {
+        type_arret: "conge".into(), date_debut: "2026-03-09".into(), date_fin: "2026-03-13".into(),
+        methode: "moyens".into(), jours_type: "ouvres".into(), heures_mois: None,
+        convention_idcc: None, compteurs: None, jours_forfait: None,
+    };
+    let b = generer_bulletin(s2, &ctx, Some(&abs));
+    let cp = b.conges.as_ref().expect("congé");
+    assert_eq!(cp.indemnite, Decimal::ZERO);
+    assert_eq!(cp.methode_indemnite, "caisse");
+    assert!(b.brut < avec.brut);
+    assert!(b.alertes.iter().any(|a| a.code == "caisse_cp_conge"));
+    // SMIC corrigé du rapport salaire versé ÷ salaire du mois : le coefficient
+    // reste celui du mois complet (brut et SMIC réduits ensemble).
+    let l = ligne(&b, "REDUCTION_FILLON");
+    assert!(l.explication.contains("Absence"), "{}", l.explication);
+    assert_eq!(-l.taux_pat, c);
+
+    // Avant 2026 : pas de majoration, alerte.
+    let ctx25 = ContextPaie::charger(&pool, date("2025-03-31")).await.unwrap();
+    let b25 = generer_bulletin(s, &ctx25, None);
+    assert!(b25.alertes.iter().any(|a| a.code == "caisse_cp_avant_2026"));
+    assert!(!ligne(&b25, "REDUCTION_FILLON").explication.contains("100/90"));
     nettoyer(&path);
 }

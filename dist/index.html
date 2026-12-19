@@ -4368,7 +4368,7 @@
     .bn-conv.err { color: var(--orange); }
   </style>
   <script src="/altcha.min.js" async defer type="module"></script>
-  <script type="module" crossorigin src="/assets/index-B9ysFEqY.js"></script>
+  <script type="module" crossorigin src="/assets/index-nPml5pq7.js"></script>
 </head>
 <body>
   <noscript><p style="padding:1rem;color:#d8dde6">Paye ton bulletin est un simulateur de bulletin de paie : il a besoin de JavaScript. Sans lui, vous pouvez consulter les <a href="/taux">taux de cotisations et le SMIC</a>, la <a href="/veille">veille des barèmes</a> et la <a href="/methode">méthode</a>.</p></noscript>
@@ -4990,8 +4990,8 @@
           </div>
           <div class="param-group-title">Entreprise</div>
           <div class="duree-row">
-            <label for="d-effectif" title="Nombre de salariés de l'entreprise. Il fixe la déduction forfaitaire patronale sur les heures supplémentaires (seuils 20 et 250) et le coefficient de la réduction générale (FNAL au taux plein à partir de 50 salariés, 20 avant 2020).">Effectif</label>
-            <input type="number" id="d-effectif" value="10" min="1" max="999999" step="1" onchange="syncParam('effectif', this.value)" />
+            <label for="d-effectif" title="Effectif de l'année : moyenne des effectifs mensuels de l'année civile précédente, arrondie au centième inférieur (49,99 reste sous le seuil de 50). Un seuil franchi à la hausse ne produit ses effets qu'après 5 années civiles consécutives : saisissez l'effectif après cette neutralisation (CSS L130-1, BOSS rubrique Effectif). Il fixe la déduction forfaitaire patronale sur les heures supplémentaires (seuils 20 et 250), le forfait social sur la prévoyance (11) et le coefficient de la réduction générale (FNAL au taux plein à partir de 50 salariés, 20 avant 2020).">Effectif</label>
+            <input type="number" id="d-effectif" value="10" min="1" max="999999" step="0.01" onchange="syncParam('effectif', this.value)" />
           </div>
           <div class="duree-row">
             <label for="d-taux-at" title="Taux accidents du travail notifié à l'établissement par la Carsat (compte AT/MP sur net-entreprises). Vide : taux moyen par défaut.">Taux AT/MP</label>
@@ -5032,6 +5032,10 @@
             <select id="d-ccn-classe" onchange="syncParam('ccn-classe', this.value)" class="etp-sel" style="flex:1">
               <option value="">— non précisé —</option>
             </select>
+          </div>
+          <div class="duree-row" title="Employeur affilié à une caisse de congés payés pour ce salarié : obligatoire dans le BTP, la manutention portuaire, le spectacle et, pour leurs salariés intermittents, les transports routiers (IDCC 0016) ; volontaire ailleurs. La caisse verse l'indemnité de congés (seule la retenue reste sur le bulletin) et le coefficient de la réduction générale est majoré de 100/90 (BOSS, réduction générale §410-430 ; C. trav. L3141-32).">
+            <label for="d-caisse-cp">Caisse de congés payés</label>
+            <input type="checkbox" id="d-caisse-cp" onchange="syncParam('caisse-cp', this.checked)" />
           </div>
           <label class="chk-apply-brut">
             <input type="checkbox" id="d-apply-brut-chk" onchange="onApplyBrutChk('d')" />
@@ -5528,8 +5532,8 @@
             </div>
             <div class="param-group-title">Entreprise</div>
             <div class="duree-row">
-              <label for="m-effectif" title="Nombre de salariés de l'entreprise. Il fixe la déduction forfaitaire patronale sur les heures supplémentaires (seuils 20 et 250) et le coefficient de la réduction générale (FNAL au taux plein à partir de 50 salariés, 20 avant 2020).">Effectif</label>
-              <input type="number" id="m-effectif" value="10" min="1" max="999999" step="1" onchange="syncParam('effectif', this.value)" />
+              <label for="m-effectif" title="Effectif de l'année : moyenne des effectifs mensuels de l'année civile précédente, arrondie au centième inférieur (49,99 reste sous le seuil de 50). Un seuil franchi à la hausse ne produit ses effets qu'après 5 années civiles consécutives : saisissez l'effectif après cette neutralisation (CSS L130-1, BOSS rubrique Effectif). Il fixe la déduction forfaitaire patronale sur les heures supplémentaires (seuils 20 et 250), le forfait social sur la prévoyance (11) et le coefficient de la réduction générale (FNAL au taux plein à partir de 50 salariés, 20 avant 2020).">Effectif</label>
+              <input type="number" id="m-effectif" value="10" min="1" max="999999" step="0.01" onchange="syncParam('effectif', this.value)" />
             </div>
             <div class="duree-row">
               <label for="m-taux-at" title="Taux accidents du travail notifié à l'établissement par la Carsat (compte AT/MP sur net-entreprises). Vide : taux moyen par défaut.">Taux AT/MP</label>
@@ -5570,6 +5574,10 @@
               <select id="m-ccn-classe" onchange="syncParam('ccn-classe', this.value)" class="etp-sel" style="flex:1">
                 <option value="">— non précisé —</option>
               </select>
+            </div>
+            <div class="duree-row" title="Employeur affilié à une caisse de congés payés pour ce salarié : obligatoire dans le BTP, la manutention portuaire, le spectacle et, pour leurs salariés intermittents, les transports routiers (IDCC 0016) ; volontaire ailleurs. La caisse verse l'indemnité de congés (seule la retenue reste sur le bulletin) et le coefficient de la réduction générale est majoré de 100/90 (BOSS, réduction générale §410-430 ; C. trav. L3141-32).">
+              <label for="m-caisse-cp">Caisse de congés payés</label>
+              <input type="checkbox" id="m-caisse-cp" onchange="syncParam('caisse-cp', this.checked)" />
             </div>
             <label class="chk-apply-brut" style="grid-column:1/-1">
               <input type="checkbox" id="m-apply-brut-chk" onchange="onApplyBrutChk('m')" />
@@ -5623,7 +5631,7 @@
         <input type="number" id="a-etp" value="100" min="1" max="100" step="1" style="width:5rem"
                title="Quotité de travail — proratise le PMSS et le SMIC du Fillon (100 % = temps plein)." /></div>
       <div class="field"><label for="a-effectif">EFFECTIF</label>
-        <input type="number" id="a-effectif" value="10" min="1" max="999999" step="1" style="width:5.625rem"
+        <input type="number" id="a-effectif" value="10" min="1" max="999999" step="0.01" style="width:5.625rem"
                title="Nombre de salariés de l'entreprise : à partir de 50 (20 avant 2020), le coefficient de la réduction générale est majoré au titre du FNAL." /></div>
       <div class="field"><label for="a-regul">RÉGULARISATION</label>
         <select id="a-regul"
