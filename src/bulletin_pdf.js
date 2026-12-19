@@ -313,6 +313,10 @@ export function composerBulletinPdf(b, opt = {}) {
   for (const e of (b.salarie?.elements || []).filter(x => ['FORFAIT_RACHAT', 'ASTREINTE', 'COMMISSION_BAREME'].includes(x.code))) {
     L.push({ libelle: e.libelle, a_payer: _m(_n(e.montant)) });
   }
+  // Forfait jours, entrée ou sortie dans le mois : jours hors contrat retenus.
+  for (const e of (b.salarie?.elements || []).filter(x => x.code === 'FORFAIT_HORS_CONTRAT')) {
+    L.push({ libelle: e.libelle, a_deduire: _m(-_n(e.montant)) });
+  }
   // Journée de solidarité (lot F7) : mention sans montant (L3133-8).
   if (b.salarie?.solidarite?.mention) L.push({ libelle: b.salarie.solidarite.mention });
 

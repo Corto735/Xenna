@@ -41,6 +41,9 @@ pub struct FinContratReq {
     /// Montant annuel du 13e mois dû au prorata, en euros.
     #[serde(default)]
     pub treizieme: Option<String>,
+    /// Jours du forfait annuel, si le salarié est au forfait jours.
+    #[serde(default, rename = "forfaitJours")]
+    pub forfait_jours: Option<String>,
 }
 
 impl FinContratReq {
@@ -67,7 +70,11 @@ impl FinContratReq {
                 Some(v.round_dp(2))
             }
         };
-        Ok(Options { preavis: self.preavis, prorata: self.prorata, indemnite_versee, treizieme })
+        let forfait_jours = match self.forfait_jours.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(t) => Some(t.parse::<u32>().map_err(|_| format!("Forfait jours invalide : « {t} »."))?),
+        };
+        Ok(Options { preavis: self.preavis, prorata: self.prorata, indemnite_versee, treizieme, forfait_jours })
     }
 }
 
@@ -106,6 +113,7 @@ mod tests {
             prorata: calcul::Prorata::Calendaires,
             precarite: None,
             treizieme: None,
+            forfait: None,
             conges: calcul::Conges {
                 debut_periode: d("2026-06-01"),
                 jours: 18,

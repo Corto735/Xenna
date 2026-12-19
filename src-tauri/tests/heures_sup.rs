@@ -271,7 +271,7 @@ async fn forfait_jours() {
     let ctx = ContextPaie::charger(&pool, date("2026-06-30")).await.unwrap();
     let fj = |jours: &str, rach: &str, maj: Option<&str>| ForfaitJours {
         jours: jours.into(), rachetes: rach.into(), majoration: maj.map(Into::into),
-        valeur_jour: None, heures_ecartees: false,
+        valeur_jour: None, heures_ecartees: false, ..Default::default()
     };
 
     // Heures saisies : écartées, une alerte le dit.
@@ -543,5 +543,33 @@ async fn releve_au_dela_de_48_heures() {
     let b = generer_bulletin(s, &ctx, None);
     let a = b.alertes.iter().find(|a| a.code == "releve_48h").expect("alerte 48 h");
     assert!(format!("{:?}", a.valeurs).contains("\"2\""), "{:?}", a.valeurs);
+    nettoyer(&path);
+}
+
+/// Forfait jours, entrée le 16 mars 2026 : 10 jours ouvrés hors contrat
+/// (2 au 13 mars) retenus à 4 360 × 12 ÷ 252 (218 + 25 + 9 fériés en
+/// semaine) = 2 076,19 €. Choix de l'utilisateur, la loi renvoyant à l'accord.
+#[tokio::test]
+async fn forfait_jours_entree_en_cours_de_mois() {
+    use xenna_paie_lib::calculs::forfait_jours::ForfaitJours;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-31")).await.unwrap();
+    let mut s = salarie("4360.00", 100.0);
+    s.salaire_base = Some("4360".into());
+    s.forfait_jours = Some(ForfaitJours { jours: "218".into(), entree: Some("2026-03-16".into()), ..Default::default() });
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, dec!(2283.81));
+    let e = b.salarie.elements.iter().find(|e| e.code == "FORFAIT_HORS_CONTRAT").expect("élément");
+    assert_eq!(e.montant, dec!(-2076.19));
+    assert!(e.libelle.contains("entrée le 16/03/2026") && e.libelle.contains("10 jours"), "{}", e.libelle);
+    assert!(b.alertes.iter().any(|a| a.code == "forfait_hors_contrat"));
+    // Rejouer ne retient pas deux fois.
+    assert_eq!(generer_bulletin(b.salarie.clone(), &ctx, None).brut, dec!(2283.81));
+    // Date hors du mois : ignorée, alerte.
+    let mut s = salarie("4360.00", 100.0);
+    s.forfait_jours = Some(ForfaitJours { jours: "218".into(), sortie: Some("2026-04-03".into()), ..Default::default() });
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, dec!(4360));
+    assert!(b.alertes.iter().any(|a| a.code == "forfait_dates"));
     nettoyer(&path);
 }

@@ -410,6 +410,22 @@ fn forfait_jours(s: &Salarie) -> Vec<Alerte> {
             source: source.into(),
         });
     };
+    if f.dates_invalides {
+        pousser("forfait_dates", "alerte", "Dates d'entrée ou de sortie ignorées",
+            "Les dates d'entrée et de sortie du forfait doivent tomber dans le mois de paie, l'entrée avant la \
+             sortie : rien n'est retenu.".into(),
+            "Saisie", vec![]);
+    }
+    if let Some(h) = f.hors_contrat.as_ref() {
+        pousser("forfait_hors_contrat", "info", "Entrée ou sortie en cours de mois",
+            format!("{} jour(s) ouvré(s) du mois hors contrat, retenus au salaire journalier du forfait : salaire × 12 ÷ {} \
+                     (jours du forfait + 25 jours de congés + fériés tombant en semaine), soit {} €. La loi ne fixe pas ce \
+                     décompte, l'accord collectif le fait (L3121-64) : méthode choisie à l'écran. Le plafond de la \
+                     sécurité sociale et le SMIC de la réduction générale ne sont pas proratisés (règle du BOSS non relue).",
+                h.jours, h.diviseur, fr(h.montant)),
+            "Code du travail, art. L3121-64",
+            vec![("jours", h.jours.to_string()), ("diviseur", h.diviseur.to_string()), ("montant", fr(h.montant))]);
+    }
     let jours = f.jours();
     match jours {
         None => pousser("forfait_sans_jours", "alerte", "Forfait jours sans nombre de jours",

@@ -5963,6 +5963,8 @@
                placeholder="indemnité : minimum légal" title="Indemnité de rupture effectivement versée, si elle dépasse le minimum légal (montant brut, €). Vide : minimum légal." aria-label="Indemnité versée">
         <input type="number" id="gaab-fin-treizieme" class="gaab-fin-champ gaab-fin-montant" min="0" step="10"
                placeholder="13e mois annuel : aucun" title="Montant annuel du 13e mois, s'il est dû au prorata en cas de départ (convention, contrat ou usage : la loi ne le prévoit pas). Proratisé en jours calendaires de présence dans l'année. Vide : pas de 13e mois." aria-label="13e mois annuel">
+        <input type="number" id="gaab-fin-forfait" class="gaab-fin-champ gaab-fin-montant" min="1" max="218" step="1"
+               placeholder="forfait jours : non" title="Jours du forfait annuel (218 au plus), si le cadre est au forfait jours : un mois incomplet perd ses jours ouvrés hors contrat au salaire × 12 ÷ (jours du forfait + 25 + fériés en semaine). Vide : salarié à l'heure." aria-label="Forfait jours">
         <button class="gaab-add-btn" id="gaab-contrat-btn" onclick="ctDepuisGaabrielle()" title="Rédiger un contrat de travail" style="border-color:var(--blue);color:var(--blue)">
           <span style="font-size:0.95em">§</span> Contrat
         </button>

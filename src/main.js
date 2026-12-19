@@ -3203,7 +3203,7 @@ function buildAlertes(b) {
     sans_montant: 'al.sans_montant', releve_tiers: 'al.rel_tiers', releve_dixieme: 'al.rel_dixieme',
     releve_duree_legale: 'al.rel_legale', releve_sous_horaire: 'al.rel_sous', releve_48h: 'al.rel_48h',
     ferie_date: 'al.ferie_date', ferie_sans_majoration: 'al.ferie_sans_maj',
-    forfait_sans_jours: 'al.fj_sans_jours', forfait_218: 'al.fj_218', forfait_235: 'al.fj_235',
+    forfait_sans_jours: 'al.fj_sans_jours', forfait_218: 'al.fj_218', forfait_dates: 'al.fj_dates', forfait_hors_contrat: 'al.fj_hors', forfait_235: 'al.fj_235',
     forfait_majoration: 'al.fj_maj', forfait_majoration_defaut: 'al.fj_maj_defaut',
     forfait_valeur_jour: 'al.fj_valeur', forfait_heures: 'al.fj_heures',
     forfait_temps_partiel: 'al.fj_partiel', forfait_absence: 'al.fj_absence',
@@ -5773,7 +5773,8 @@ function getForfaitJours() {
   if (!l) return null;
   const o = l.opt || {};
   const v = k => String(o[k] ?? '').trim();
-  return { jours: v('jours'), rachetes: v('rachetes'), majoration: v('maj') || null, valeur_jour: v('valeur') || null };
+  return { jours: v('jours'), rachetes: v('rachetes'), majoration: v('maj') || null, valeur_jour: v('valeur') || null,
+           entree: v('entree') || null, sortie: v('sortie') || null };
 }
 // Lot F4 — astreintes : heures d'astreinte, contrepartie financière (€) ou en
 // repos (h), interventions par semaine (i0 … i5). Le moteur
@@ -6853,13 +6854,18 @@ function _remForfaitLineHtml(l, selOpts) {
     + fld('rachetes', 'Jours de repos rachetés ce mois', '0')
     + fld('maj', 'Majoration de l\'avenant (%)', '10')
     + fld('valeur', 'Valeur d\'une journée (€)', 'auto');
+  const date = (k, lbl) => `<label class="rem-an-fld">${lbl}
+      <input type="date" value="${esc(String(o[k] ?? ''))}" oninput="onRemAnOpt('${id}','${k}',this.value)" onchange="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  const dates = date('entree', 'Entrée dans le mois (1er jour)') + date('sortie', 'Sortie dans le mois (dernier jour)');
   const el = (lastBulletin?.salarie?.elements || []).find(e => e.code === 'FORFAIT_RACHAT');
+  const hc = (lastBulletin?.salarie?.elements || []).find(e => e.code === 'FORFAIT_HORS_CONTRAT');
   const jours = parseInt(o.jours, 10);
   const mention = jours > 0 ? `Mention du bulletin : forfait annuel en jours, ${jours} jours (C. trav. R3243-1). ` : '';
-  const detail = `${el ? `${esc(el.libelle)} = <b>${fmt(el.montant)}</b><br>` : ''}<span class="rem-h-base">${mention}Pas d'heures supplémentaires ni complémentaires en forfait jours (L3121-62) ; rachat de repos majoré d'au moins 10 % (L3121-59). Valeur d'une journée vide : salaire de base × 12 ÷ jours du forfait (usage, la loi ne la fixe pas). Absence (hors congés payés) : retenue par jour ouvré au salaire × 12 ÷ (jours du forfait + 25 + fériés en semaine), méthode d'usage.</span>`;
+  const detail = `${el ? `${esc(el.libelle)} = <b>${fmt(el.montant)}</b><br>` : ''}${hc ? `${esc(hc.libelle)} = <b>− ${fmt(-hc.montant)}</b><br>` : ''}<span class="rem-h-base">${mention}Pas d'heures supplémentaires ni complémentaires en forfait jours (L3121-62) ; rachat de repos majoré d'au moins 10 % (L3121-59). Valeur d'une journée vide : salaire de base × 12 ÷ jours du forfait (usage, la loi ne la fixe pas). Absence (hors congés payés) : retenue par jour ouvré au salaire × 12 ÷ (jours du forfait + 25 + fériés en semaine), méthode d'usage. Entrée ou sortie dans le mois : les jours ouvrés hors contrat sont retenus de la même façon (méthode choisie, la loi renvoie à l'accord).</span>`;
   return _remLineRow(id, `
         <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, el ? fmt(el.montant) : '') + `
       <div class="rem-an-opts">${champs}</div>
+      <div class="rem-an-opts">${dates}</div>
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
 }
 
@@ -8014,6 +8020,7 @@ window.gaabSelect = function (mat) {
     tr.classList.toggle('gaab-row-sel', tr.dataset.mat === _gaabSelMat));
   gaabRenderEffectifInitiales();
   _gaabMajFin();
+  _gaabFinChamps();
 };
 
 function gaabRenderEffectifInitiales() {
@@ -8047,6 +8054,10 @@ function _gaabFinChamps() {
   const indem = document.getElementById('gaab-fin-indemnite');
   if (preavis) preavis.hidden = !['licenciement', 'depart_retraite', 'mise_retraite'].includes(motif);
   if (indem) indem.hidden = ['demission', 'fin_cdd'].includes(motif);
+  // Forfait jours : cadres seulement (l'effectif ne dit pas qui est autonome).
+  const fj = document.getElementById('gaab-fin-forfait');
+  const e = GAAB_EMPLOYES.find(x => x.mat === _gaabSelMat);
+  if (fj) fj.hidden = !(e && POSTE_CADRE.test(e.poste));
 }
 document.getElementById('gaab-fin-motif')?.addEventListener('change', _gaabFinChamps);
 _gaabFinChamps();
@@ -8083,6 +8094,7 @@ window.gaabFinContrat = async function () {
       prorata: champ('gaab-fin-prorata') || 'calendaires',
       indemniteVersee: champ('gaab-fin-indemnite').trim() || null,
       treizieme: champ('gaab-fin-treizieme').trim() || null,
+      forfaitJours: champ('gaab-fin-forfait').trim() || null,
       employeur: {
         raison_sociale: id.emp_raison_sociale, forme: id.emp_forme,
         adresse: id.emp_adresse_etab, ville: _gaabVille(id.emp_adresse_etab),

@@ -57,7 +57,7 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
         // Lot D — commission à barème progressif : élément posé d'abord, il
         // compte pour le SMIC et le dixième comme toute commission.
         super::commission::appliquer(&mut salarie);
-        super::forfait_jours::appliquer(&mut salarie);
+        super::forfait_jours::appliquer(&mut salarie, ctx.date_paie);
         // Lot F4 — astreintes : interventions versées au relevé, indemnité.
         super::astreintes::appliquer(&mut salarie);
         // Lot F7 — journée de solidarité : heures non payées retirées du

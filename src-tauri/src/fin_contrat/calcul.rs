@@ -156,6 +156,18 @@ pub struct Options {
     /// Montant annuel du 13e mois, s'il est dû au prorata en cas de départ
     /// (convention, contrat ou usage : la loi ne le prévoit pas).
     pub treizieme: Option<Decimal>,
+    /// Jours du forfait annuel si le salarié est au forfait jours : un mois
+    /// incomplet perd alors ses jours ouvrés hors contrat au salaire
+    /// journalier du forfait (choix de l'utilisateur, L3121-64).
+    pub forfait_jours: Option<u32>,
+}
+
+/// Forfait jours du −1 : jours du forfait et retenue du dernier mois.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct ForfaitSortie {
+    pub jours: u32,
+    pub hors_contrat: i64,
+    pub diviseur: i64,
 }
 
 /// 13e mois au prorata des jours calendaires de présence dans l'année civile
@@ -262,6 +274,7 @@ pub struct Solde {
     /// Indemnité de fin de CDD (précarité) et la rémunération dont elle est le dixième.
     pub precarite: Option<(Decimal, Decimal)>,
     pub treizieme: Option<Treizieme>,
+    pub forfait: Option<ForfaitSortie>,
     pub conges: Conges,
     pub indemnite: Option<Indemnite>,
     pub preavis: String,
@@ -380,6 +393,35 @@ fn brut_sur(debut: NaiveDate, fin: NaiveDate, mensuel: Decimal, methode: Prorata
     total
 }
 
+/// Jours ouvrés du mois de `cur` hors de [cur, jusqu], et diviseur annuel du
+/// forfait : (jours du forfait + 25 + fériés en semaine), comme l'absence du
+/// bulletin mensuel (crate::calculs::absence::jours_payes_forfait).
+fn hors_contrat_forfait(cur: NaiveDate, jusqu: NaiveDate, jours_forfait: u32) -> (i64, i64) {
+    use crate::calculs::absence::{compter, jours_payes_forfait, TypeJour};
+    let premier = cur.with_day(1).expect("1er");
+    let fin_mois = cur.with_day(jours_du_mois(cur)).expect("dernier jour");
+    let avant = cur.pred_opt().filter(|d| *d >= premier).map_or(0, |d| compter(premier, d, TypeJour::Ouvres));
+    let apres = jusqu.succ_opt().filter(|d| *d <= fin_mois).map_or(0, |d| compter(d, fin_mois, TypeJour::Ouvres));
+    (avant + apres, jours_payes_forfait(jours_forfait, cur.year(), false))
+}
+
+/// Brut de la période en forfait jours : mois entiers au salaire mensuel,
+/// mois incomplets moins leurs jours ouvrés hors contrat × salaire × 12 ÷
+/// diviseur du forfait.
+fn brut_sur_forfait(debut: NaiveDate, fin: NaiveDate, mensuel: Decimal, jours_forfait: u32) -> Decimal {
+    let mut total = Decimal::ZERO;
+    let mut cur = debut;
+    while cur <= fin {
+        let fin_mois = cur.with_day(jours_du_mois(cur)).expect("dernier jour");
+        let jusqu = fin_mois.min(fin);
+        let (hors, div) = hors_contrat_forfait(cur, jusqu, jours_forfait);
+        let retenue = if div > 0 { arrondi(mensuel * dec!(12) * Decimal::from(hors) / Decimal::from(div)) } else { Decimal::ZERO };
+        total += (mensuel - retenue).max(Decimal::ZERO);
+        cur = jusqu.succ_opt().expect("lendemain");
+    }
+    total
+}
+
 /// Durée du préavis de licenciement en mois (L1234-1), appréciée sur
 /// l'ancienneté à la notification : la sortie moins la durée du préavis.
 /// None sous six mois d'ancienneté (convention collective ou usages).
@@ -452,6 +494,15 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
         return Err("Quotité hors limites.".into());
     }
     let methode = opt.prorata;
+    if let Some(j) = opt.forfait_jours {
+        if !(1..=crate::calculs::forfait_jours::JOURS_MAX).contains(&j) {
+            return Err("Forfait jours : de 1 à 218 jours par an (art. L3121-64).".into());
+        }
+    }
+    let brut_periode_de = |debut: NaiveDate, fin: NaiveDate, mensuel: Decimal| match opt.forfait_jours {
+        Some(j) => brut_sur_forfait(debut, fin, mensuel, j),
+        None => brut_sur(debut, fin, mensuel, methode),
+    };
 
     let etp = Decimal::try_from(s.etp).map_err(|_| "Quotité invalide.")?;
     let mensuel = arrondi(s.bh * HEURES_MOIS * etp / dec!(100));
@@ -503,8 +554,20 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
     let fin_mois = sortie.with_day(jours_du_mois(sortie)).expect("dernier jour");
     let jours_mois = jours(sortie.with_day(1).expect("1er"), fin_mois, methode);
     let jours_presence_mois = jours(debut_mois, sortie, methode);
-    let salaire_mois = arrondi(brut_sur(debut_mois, sortie, mensuel, methode));
-    if debut_mois != sortie.with_day(1).expect("1er") || sortie != fin_mois {
+    let salaire_mois = arrondi(brut_periode_de(debut_mois, sortie, mensuel));
+    let forfait = opt.forfait_jours.map(|j| {
+        let (hors_contrat, diviseur) = hors_contrat_forfait(debut_mois, sortie, j);
+        ForfaitSortie { jours: j, hors_contrat, diviseur }
+    });
+    if let Some(f) = forfait {
+        hypotheses.push(format!(
+            "Forfait annuel de {} jours. Mois incomplet : les jours ouvrés du mois hors contrat sont retenus au salaire journalier du forfait, salaire × 12 ÷ {} (jours du forfait + 25 jours de congés + fériés tombant en semaine) ; même règle pour les mois incomplets des périodes de référence. La loi ne fixe pas ce décompte, l'accord collectif le fait (art. L3121-64) : méthode choisie à l'écran. Pas de régularisation sur les jours réellement travaillés dans l'année.",
+            f.jours, f.diviseur
+        ));
+        if debut_mois != sortie.with_day(1).expect("1er") || sortie != fin_mois {
+            hypotheses.push("Plafond de la sécurité sociale du dernier mois NON réduit pour la sortie en cours de mois : la règle de prorata (BOSS) n'a pas pu être relue.".into());
+        }
+    } else if debut_mois != sortie.with_day(1).expect("1er") || sortie != fin_mois {
         hypotheses.push(format!(
             "Mois incomplet payé au prorata des jours {} de présence sur ceux du mois{} : méthode choisie à l'écran, aucune n'est imposée par un texte lu.",
             methode.nom(),
@@ -539,7 +602,7 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
         if m > 18 || (m == 18 && j > 0) {
             return Err("Fin de CDD : la durée totale d'un CDD ne peut excéder 18 mois, renouvellements compris, hors accord de branche et cas à 9 ou 24 mois (art. L1242-8-1). Choisissez un salarié embauché depuis moins de 18 mois (+1).".into());
         }
-        let remuneration = arrondi(brut_sur(embauche, sortie, mensuel, methode)) + treizieme_montant;
+        let remuneration = arrondi(brut_periode_de(embauche, sortie, mensuel)) + treizieme_montant;
         if treizieme.is_some() {
             hypotheses.push("Assiette de la précarité : le 13e mois proratisé y entre (rémunération brute totale, art. L1243-8) ; un 13e mois versé une année précédente du contrat n'y est pas compté.".into());
         }
@@ -557,7 +620,7 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
     // fraction portée à l'entier supérieur ; 30 jours au plus.
     let mois_retenus = mois_cp + u32::from(reste_cp >= 28);
     let jours_cp = ((Decimal::from(mois_retenus) * dec!(2.5)).ceil().to_string().parse::<u32>().unwrap_or(0)).min(30);
-    let brut_periode = arrondi(brut_sur(debut_periode, sortie, mensuel, methode));
+    let brut_periode = arrondi(brut_periode_de(debut_periode, sortie, mensuel));
     // Précarité dans l'assiette du 1/10e (F24661) : la part afférente à la
     // période, soit le dixième de son brut.
     let precarite_periode = if precarite.is_some() { arrondi(brut_periode / dec!(10)) } else { Decimal::ZERO };
@@ -773,6 +836,7 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
         prorata: methode,
         precarite,
         treizieme,
+        forfait,
         conges,
         brut_total: brut_soumis + indem_exo,
         indemnite,

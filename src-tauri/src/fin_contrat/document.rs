@@ -137,6 +137,8 @@ fn fait_a(e: &Employeur, s: &Solde) -> String {
     format!("Fait à {}, le {}.", ou(&e.ville, "…"), date_longue(s.sortie))
 }
 
+fn pl(n: i64) -> &'static str { if n > 1 { "s" } else { "" } }
+
 // ── 1. Reçu pour solde de tout compte ─────────────────────────────────────────
 fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Solde) -> Document {
     let nom = format!("{} {}", sal.prenom, sal.nom);
@@ -149,7 +151,12 @@ fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Sold
         format!("Salaire du mois de {mois}")
     };
     let mut elements = vec![(
-        if s.jours_presence_mois == s.jours_mois {
+        if let Some(f) = s.forfait.filter(|f| f.hors_contrat > 0) {
+            format!("{ligne_mois}, forfait de {} jours : {} jour{} ouvré{} hors contrat retenu{} au salaire journalier ({} € × 12 ÷ {})",
+                f.jours, f.hors_contrat, pl(f.hors_contrat), pl(f.hors_contrat), pl(f.hors_contrat), euros(s.brut_mensuel), f.diviseur)
+        } else if s.forfait.is_some() {
+            format!("{ligne_mois}, forfait de {} jours", s.forfait.map_or(0, |f| f.jours))
+        } else if s.jours_presence_mois == s.jours_mois {
             ligne_mois
         } else {
             format!("{ligne_mois}, au prorata : {} jours {} sur {}", s.jours_presence_mois, s.prorata.nom(), s.jours_mois)

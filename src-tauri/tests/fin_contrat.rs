@@ -213,3 +213,20 @@ async fn treizieme_mois_au_prorata() {
     assert_eq!(base - sans.precarite.unwrap().1, t.montant);
     assert!(prec > sans.precarite.unwrap().0);
 }
+
+/// Forfait jours dans le −1 : démission au 13 mars 2026, 12 jours ouvrés hors
+/// contrat (16 au 31 mars) retenus au salaire × 12 ÷ 252.
+#[tokio::test]
+async fn forfait_jours_sortie() {
+    let s = salarie("1980-01-01", "2020-01-06", "30");
+    let opt = Options { forfait_jours: Some(218), ..Default::default() };
+    let r = solde(&s, Motif::Demission, "2026-03-13", opt).await.unwrap();
+    let f = r.forfait.unwrap();
+    assert_eq!((f.hors_contrat, f.diviseur), (12, 252));
+    let mensuel = r.brut_mensuel;
+    let attendu = mensuel - (mensuel * Decimal::from(12) * Decimal::from(12) / Decimal::from(252)).round_dp(2);
+    assert_eq!(r.salaire_mois, attendu);
+    assert!(r.hypotheses.iter().any(|h| h.contains("Forfait annuel de 218 jours")));
+    let trop = Options { forfait_jours: Some(230), ..Default::default() };
+    assert!(solde(&s, Motif::Demission, "2026-03-13", trop).await.is_err());
+}
