@@ -78,7 +78,7 @@ fn salarie(base: &str, etp: f64) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
     }
 }
 
@@ -527,5 +527,21 @@ async fn journee_de_solidarite() {
     let b = generer_bulletin(s, &ctx, None);
     assert_eq!(b.brut, dec!(4360));
     assert!(b.salarie.solidarite.as_ref().unwrap().mention.as_deref().unwrap().contains("1 jour"));
+    nettoyer(&path);
+}
+
+/// Plus de 48 h dans une semaine (L3121-20) : payées, mais signalées.
+#[tokio::test]
+async fn releve_au_dela_de_48_heures() {
+    use xenna_paie_lib::calculs::temps_travail::ReleveHeures;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-15")).await.unwrap();
+    let mut s = salarie("3000.00", 100.0);
+    s.releve_heures = Some(ReleveHeures {
+        semaines: ["48", "48h30", "35", "35"].iter().map(|s| s.to_string()).collect(),
+    });
+    let b = generer_bulletin(s, &ctx, None);
+    let a = b.alertes.iter().find(|a| a.code == "releve_48h").expect("alerte 48 h");
+    assert!(format!("{:?}", a.valeurs).contains("\"2\""), "{:?}", a.valeurs);
     nettoyer(&path);
 }

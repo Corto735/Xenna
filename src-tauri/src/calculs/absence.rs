@@ -6,6 +6,7 @@
 //     (60 % du SJR j1-28 puis 80 %, SJR = brut ÷ 30,42 plafonné à 0,834 % du
 //     PASS), maintien sans carence (D1226-3), imposables à 50 % ;
 //   - "sans_solde" : retenue sèche, ni maintien ni IJSS ;
+//   - "greve" : idem, libellé neutre « non rémunérée » (R3243-4) ;
 //   - "conge" : traité par crate::calculs::conges_payes (retourne None ici).
 //
 // Calcul purement synchrone à partir du ContextPaie (SMIC + PMSS + date de
@@ -242,7 +243,11 @@ pub fn compute_absence(base_brut: Decimal, abs: &AbsenceInput, anciennete: i64, 
     // ── Congé sans solde : retenue sèche, sans maintien ni IJSS ──
     // Stricte proportionnalité (Cass. soc. 11 févr. 1982 ; 24 juin 1992 — la
     // méthode des heures réelles est la seule exacte, les autres sont tolérées).
-    if abs.type_arret == "sans_solde" {
+    // Grève : même retenue strictement proportionnelle ; le libellé reste
+    // neutre, le bulletin ne pouvant mentionner l'exercice du droit de grève
+    // (C. trav. R3243-4).
+    let greve = abs.type_arret == "greve";
+    if abs.type_arret == "sans_solde" || greve {
         return Some(AbsenceResult {
             retenue,
             maintien: Decimal::ZERO,
@@ -279,7 +284,7 @@ pub fn compute_absence(base_brut: Decimal, abs: &AbsenceInput, anciennete: i64, 
             frise_ijss: Vec::new(),
             net_reference: Decimal::ZERO,
             cout_reference: Decimal::ZERO,
-            libelle: format!("congé sans solde · {}", libelle_methode(methode, kind)),
+            libelle: format!("{} · {}", if greve { "non rémunérée" } else { "congé sans solde" }, libelle_methode(methode, kind)),
             convention: String::new(),
         });
     }

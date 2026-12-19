@@ -78,7 +78,7 @@ fn salarie(base: &str, elements: Vec<ElementRemuneration>) -> Salarie {
         inde_regime: None,
         emirati_national: None,
         taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
-        elements, sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None,
+        elements, sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
     }
 }
 
@@ -259,4 +259,35 @@ async fn paye_inverse_sous_le_smic() {
     assert!(b.net_a_payer > d("1000"));
     let base: Decimal = b.salarie.salaire_base.as_deref().unwrap().parse().unwrap();
     assert!(base < d("1867.02"), "la base trouvée reste celle de la cible : {base}");
+}
+
+/// Lot D — commission à barème progressif : 19 000 € de chiffre d'affaires,
+/// 2 % jusqu'à 10 000, 4 % jusqu'à 15 000, 6 % au-delà = 640 €, élément de
+/// nature commission ajouté au brut, sous le SMIC complété. Rejouer ne double
+/// rien ; une dernière borne fixée laisse le surplus hors barème (alerte).
+#[tokio::test]
+async fn commission_bareme_progressif() {
+    use xenna_paie_lib::calculs::commission::{CommissionBareme, Tranche};
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, NaiveDate::from_ymd_opt(2026, 3, 31).unwrap()).await.unwrap();
+    let t = |j: &str, x: &str| Tranche { jusqua: j.into(), taux: x.into() };
+    let mut s = salarie("2000", vec![]);
+    s.commission_bareme = Some(CommissionBareme { ca: "19000".into(),
+        tranches: vec![t("10000", "2"), t("15000", "4"), t("", "6")], ..Default::default() });
+    let b = generer_bulletin(s, &ctx, None);
+    let e = b.salarie.elements.iter().find(|e| e.code == "COMMISSION_BAREME").expect("élément");
+    assert_eq!(e.montant, d("640"));
+    assert!(matches!(e.nature, NatureElement::Commission));
+    assert_eq!(b.brut, d("2640"));
+    assert_eq!(b.salarie.commission_bareme.as_ref().unwrap().detail.len(), 3);
+    let b2 = generer_bulletin(b.salarie.clone(), &ctx, None);
+    assert_eq!(b2.brut, b.brut);
+
+    let mut s = salarie("2000", vec![]);
+    s.commission_bareme = Some(CommissionBareme { ca: "20000".into(),
+        tranches: vec![t("10000", "2"), t("15000", "4")], ..Default::default() });
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, d("2400"));
+    assert!(b.alertes.iter().any(|a| a.code == "commission_hors_bareme"));
+    nettoyer(&path);
 }

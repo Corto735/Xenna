@@ -3201,7 +3201,7 @@ function buildAlertes(b) {
   const cle = { smic_complement: 'al.smic_complement', smic_primes: 'al.smic_primes', temps_partiel: 'al.partiel', ccn_sous_minimum: 'al.ccn_bas',
     ccn_sous_smic: 'al.ccn_smic', ccn_conforme: 'al.ccn_ok', ccn_inconnu: 'al.ccn_inconnu',
     sans_montant: 'al.sans_montant', releve_tiers: 'al.rel_tiers', releve_dixieme: 'al.rel_dixieme',
-    releve_duree_legale: 'al.rel_legale', releve_sous_horaire: 'al.rel_sous',
+    releve_duree_legale: 'al.rel_legale', releve_sous_horaire: 'al.rel_sous', releve_48h: 'al.rel_48h',
     ferie_date: 'al.ferie_date', ferie_sans_majoration: 'al.ferie_sans_maj',
     forfait_sans_jours: 'al.fj_sans_jours', forfait_218: 'al.fj_218', forfait_235: 'al.fj_235',
     forfait_majoration: 'al.fj_maj', forfait_majoration_defaut: 'al.fj_maj_defaut',
@@ -3216,7 +3216,8 @@ function buildAlertes(b) {
     solidarite_deja: 'al.sol_deja', solidarite_releve: 'al.sol_releve', solidarite_amenagement: 'al.sol_amen',
     solidarite_sans_releve: 'al.sol_sans_releve', solidarite_semaine: 'al.sol_semaine',
     solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela',
-    mutuelle_dispense: 'al.mut_dispense' };
+    mutuelle_dispense: 'al.mut_dispense', commission_bareme_invalide: 'al.com_invalide',
+    commission_hors_bareme: 'al.com_hors' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -3390,6 +3391,7 @@ window.cfGenerer = async function (id) {
         <button type="button" class="dsn-btn" onclick="setView('verifhash')">VÉRIFIER DANS VÉRIFHASH</button>
         <span class="cf-etat" id="cf-etat-${id}"></span>
       </div>
+      ${cfQrHtml(r.qr)}
       <div class="cf-note">Ce code atteste que ce bulletin a été calculé par Xenna Paie ${esc(r.version)}, avec ces paramètres, à cet instant. Il n'atteste pas que le bulletin soit juste. Il contient le bulletin, chiffré : rien n'est conservé sur le serveur. Le même code figure en annexe du PDF.</div>`;
   } catch (e) {
     zone.textContent = 'échec du scellement : ' + errToStr(e);
@@ -3397,6 +3399,27 @@ window.cfGenerer = async function (id) {
     if (btn) btn.disabled = false;
   }
 };
+
+/** QR codes du code de conformité : combien, de quelle taille (plan calculé
+ *  par le serveur, src-tauri/src/qr.rs). Les SVG viennent du serveur. */
+function cfQrHtml(qr) {
+  if (!qr || !qr.dessin?.length) return '';
+  // Taille imprimée : 0,5 mm par module, ordre de grandeur courant pour une
+  // lecture au téléphone — pas une norme. Marge de 4 modules comprise.
+  const cm = m => ((m + 8) * 0.05).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  const lignes = qr.niveaux.map(n => `<tr><td>${esc(n.niveau)} (${esc(n.restauration)})</td><td>${n.symboles}</td>
+      <td>version ${n.version}, ${n.modules} × ${n.modules} modules</td><td>≈ ${cm(n.modules)} cm</td></tr>`).join('');
+  const d = qr.dessin;
+  const symboles = d.map((q, i) => `<figure class="cf-qr-fig">${q.svg}
+      <figcaption>${d.length > 1 ? `${i + 1}/${d.length} · ` : ''}${q.octets} octets · version ${q.version} · ${q.modules} modules</figcaption></figure>`).join('');
+  return `<div class="cf-qr">
+      <div class="cf-titre">EN QR CODE — ${qr.octets} octets</div>
+      <div class="cf-qr-symboles">${symboles}</div>
+      <table class="cf-qr-tab"><thead><tr><th>Correction d'erreur</th><th>QR codes</th><th>Le plus grand</th><th>Côté imprimé</th></tr></thead>
+      <tbody>${lignes}</tbody></table>
+      <div class="cf-note">Un QR code porte au plus 2 953 octets (version 40, correction L). Au-delà, le code est coupé en parts égales, un QR par part, à relire dans l'ordre. Dessin en correction L, la plus compacte. Côté imprimé à 0,5 mm par module, marge comprise : ordre de grandeur pour une lecture au téléphone, pas une norme. Ces QR ne sont pas encore lus par Vérifhash.</div>
+    </div>`;
+}
 
 window.cfCopier = async function (id) {
   const zone = document.getElementById('cf-zone-' + id);
@@ -4502,6 +4525,7 @@ async function calculate(source) {
         astreinte: (!paysEtranger && !isFPT) ? getAstreinte() : null,
         amenagement: (!paysEtranger && !isFPT) ? getAmenagement() : null,
         solidarite: (!paysEtranger && !isFPT) ? getSolidarite() : null,
+        commission_bareme: (!paysEtranger && !isFPT) ? getCommissionBareme() : null,
         // Heures supplémentaires/complémentaires : France privé uniquement. Le brut
         // de base (salaire_base) sert à dériver le taux horaire côté backend.
         salaire_base: _remBase.toString(),
@@ -4591,7 +4615,7 @@ const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
 // Fonction et non constante : HEURE_TYPES est déclaré plus bas dans le module.
 const _lienRemTypeValide = t => _estPrime(t) || _estHeure(t) || _estFrais(t) || _estAN(t) || _estApres(t)
-  || _estReleve(t) || _estFerie(t) || _estForfait(t) || _estAstreinte(t) || _estAmenagement(t) || _estSolidarite(t);
+  || _estReleve(t) || _estFerie(t) || _estForfait(t) || _estAstreinte(t) || _estAmenagement(t) || _estSolidarite(t) || _estCommissionBareme(t);
 
 // Options d'une ligne du menu « + » (semaines d'un relevé, date d'un férié,
 // jours d'un forfait…) : « type:montant:clé=valeur;clé=valeur ». Dans une
@@ -5380,7 +5404,7 @@ window.onTogglePays = function(pays, checked) {
     }
   });
   // Indemnités IDCC 0016 : France privé seulement.
-  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type) && !_estForfait(l.type) && !_estAstreinte(l.type) && !_estAmenagement(l.type) && !_estSolidarite(l.type));
+  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type) && !_estForfait(l.type) && !_estAstreinte(l.type) && !_estAmenagement(l.type) && !_estSolidarite(l.type) && !_estCommissionBareme(l.type));
   // ESAT : même périmètre ; en sortir rend le brut saisi avant.
   if (!isFrancePrive && document.getElementById('d-esat')?.checked) window.onToggleESAT('d', false);
   ['d-date', 'm-date'].forEach(id => {
@@ -5796,6 +5820,20 @@ function getSolidarite() {
   const v = k => String(o[k] ?? '').trim();
   return { date: v('date'), heures: v('heures') || null, semaine: v('semaine') || null, deja_accomplie: o.deja === true };
 }
+// Lot D — commission à barème progressif : chiffre d'affaires du mois et
+// tranches du contrat (borne haute jN, taux tN en %). Le moteur
+// (calculs/commission.rs) commissionne chaque part du chiffre à son taux et
+// pose l'élément « COMMISSION_BAREME » de nature commission.
+const COMMISSION_BAREME_TYPE = 'commission_bareme';
+const COMMISSION_TRANCHES = 6;
+const _estCommissionBareme = type => type === COMMISSION_BAREME_TYPE;
+function getCommissionBareme() {
+  const l = _remLines.find(x => _estCommissionBareme(x.type));
+  if (!l) return null;
+  const o = l.opt || {};
+  const v = k => String(o[k] ?? '').trim();
+  return { ca: v('ca'), tranches: Array.from({ length: COMMISSION_TRANCHES }, (_, i) => ({ jusqua: v('j' + i), taux: v('t' + i) })) };
+}
 function getReleveHeures() {
   const l = _remLines.find(x => _estReleve(x.type));
   if (!l) return null;
@@ -5994,7 +6032,8 @@ function getRemOptions(etp) {
     { value: FORFAIT_TYPE, label: 'Forfait jours (convention annuelle)' },
     { value: ASTREINTE_TYPE, label: 'Astreinte' },
     { value: AMENAGEMENT_TYPE, label: 'Aménagement sur plusieurs semaines (cycle, annualisation)' },
-    { value: SOLIDARITE_TYPE, label: 'Journée de solidarité' }] : [];
+    { value: SOLIDARITE_TYPE, label: 'Journée de solidarité' },
+    { value: COMMISSION_BAREME_TYPE, label: 'Commission sur chiffre d\'affaires (barème progressif)' }] : [];
   return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...releve, ...common, ...avantages, ...frais, ...apres ];
 }
 
@@ -6208,6 +6247,7 @@ function _remLineHtml(l, opts, etp) {
   if (_estAstreinte(l.type)) return _remAstreinteLineHtml(l, selOpts);
   if (_estAmenagement(l.type)) return _remAmenagementLineHtml(l, selOpts);
   if (_estSolidarite(l.type)) return _remSolidariteLineHtml(l, selOpts);
+  if (_estCommissionBareme(l.type)) return _remCommissionLineHtml(l, selOpts);
   if (_estFrais(l.type)) {
     // Montant unitaire daté : celui du dernier bulletin calculé (backend).
     const lf = (lastBulletin?.frais_professionnels || []).find(f => f.code === FRAIS_TYPES[l.type].code);
@@ -6758,6 +6798,28 @@ function _remSolidariteLineHtml(l, selOpts) {
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
 }
 
+// Ligne « Commission sur chiffre d'affaires » (lot D). Montant et détail
+// viennent du dernier bulletin (élément COMMISSION_BAREME, salarie.commission_bareme).
+function _remCommissionLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const fld = (k, lbl, ph) => `<label class="rem-an-fld">${lbl}
+      <input type="text" inputmode="decimal" maxlength="12" size="8" value="${esc(String(o[k] ?? ''))}" placeholder="${ph}"
+      oninput="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  const tranches = Array.from({ length: COMMISSION_TRANCHES }, (_, i) =>
+    fld('j' + i, `Tranche ${i + 1} : jusqu'à (€)`, i === COMMISSION_TRANCHES - 1 ? 'sans limite' : '') + fld('t' + i, 'taux (%)', '')).join('');
+  const el = (lastBulletin?.salarie?.elements || []).find(e => e.code === 'COMMISSION_BAREME');
+  const det = lastBulletin?.salarie?.commission_bareme?.detail || [];
+  const pct = v => (parseFloat(v) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+  const detail = (det.length ? det.map(p => `${fmt(p.assiette)} de ${fmt(p.de)} à ${p.a == null ? 'au-delà' : fmt(p.a)} × ${pct(p.taux)} % = <b>${fmt(p.montant)}</b>`).join('<br>') + '<br>' : '')
+    + '<span class="rem-h-base">Barème du contrat, progressif : chaque part du chiffre d\'affaires prend le taux de sa tranche. Dernière borne vide = tranche sans limite.</span>';
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, el ? fmt(el.montant) : '') + `
+      <div class="rem-an-opts">${fld('ca', 'Chiffre d\'affaires du mois (€)', '19 000')}</div>
+      <div class="rem-an-opts">${tranches}</div>
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
+}
+
 // Ligne « Astreinte » (lot F4). Montant = indemnité rendue par le dernier
 // bulletin (élément ASTREINTE) ; les interventions passent par le relevé.
 function _remAstreinteLineHtml(l, selOpts) {
@@ -7146,7 +7208,7 @@ function _coutAbsencePeriode(b) {
 // Bloc complet inséré avant la ligne « Retenue absence » : en-tête daté, frise du
 // maintien, frise des IJSS, puis perte salarié (net avant impôt) et coût employeur.
 function _buildAbsenceViz(absInfo, absState) {
-  if (!absInfo || absInfo.type_arret === 'sans_solde') return '';
+  if (!absInfo || absInfo.type_arret === 'sans_solde' || absInfo.type_arret === 'greve') return '';
   const fm = Array.isArray(absInfo.frise_maintien) ? absInfo.frise_maintien : [];
   const fi = Array.isArray(absInfo.frise_ijss) ? absInfo.frise_ijss : [];
   const startDate = absState?.dateDebut;
@@ -7286,7 +7348,7 @@ function _absenceStats(abs) {
 
 function _absenceLibelle(abs) {
   if (!abs) return '';
-  const prefixe = { maladie: 'maladie', conge: 'congés payés', sans_solde: 'congé sans solde', pro: 'AT/MP' }[abs.type] || 'maladie';
+  const prefixe = { maladie: 'maladie', conge: 'congés payés', sans_solde: 'congé sans solde', greve: 'non rémunérée', pro: 'AT/MP' }[abs.type] || 'maladie';
   if (abs.methode === 'moyens') {
     return `${prefixe} · ${abs.joursType === 'ouvrables' ? '÷26 ouvrables' : '÷21,67 ouvrés'}`;
   }
@@ -7367,6 +7429,7 @@ function _buildAbsencePanel(isMob) {
       ${cpPrev ? `<span>Indemnité CP estimée : <b class="c-green">+ ${fmt(cpPrev.indemnite)}</b> (${cpPrev.methode === 'dixieme' ? 'règle du 1/10e' : 'maintien de salaire'})</span>` : ''}
       ${cpSaisis && stats ? `<span>Indemnité CP : calculée avec les compteurs saisis</span>` : ''}
       ${type === 'sans_solde' ? `<span>Aucune indemnité — retenue sèche (ni maintien, ni IJSS)</span>` : ''}
+      ${type === 'greve' ? `<span>Retenue strictement proportionnelle, sans maintien ni IJSS. Le bulletin dit « absence non rémunérée » : il ne peut mentionner l'exercice du droit de grève (C. trav. R3243-4).</span>` : ''}
       ${type === 'pro' ? `<span>IJSS AT/MP (60 %/80 % sans carence) et maintien calculés avec le bulletin</span>` : ''}
     </div>` : '';
 
@@ -7384,6 +7447,7 @@ function _buildAbsencePanel(isMob) {
         <label><input type="radio" name="abs-type-${p}" value="maladie" ${type==='maladie'?'checked':''} onchange="onAbsenceTypeChange('${p}','maladie')"> Absence maladie ordinaire</label>
         <label><input type="radio" name="abs-type-${p}" value="conge" ${type==='conge'?'checked':''} onchange="onAbsenceTypeChange('${p}','conge')"> Congé payé</label>
         <label><input type="radio" name="abs-type-${p}" value="sans_solde" ${type==='sans_solde'?'checked':''} onchange="onAbsenceTypeChange('${p}','sans_solde')"> Congé sans solde</label>
+        <label><input type="radio" name="abs-type-${p}" value="greve" ${type==='greve'?'checked':''} onchange="onAbsenceTypeChange('${p}','greve')"> Grève</label>
         <label><input type="radio" name="abs-type-${p}" value="pro" ${type==='pro'?'checked':''} onchange="onAbsenceTypeChange('${p}','pro')"> Accident du travail / MP</label>
       </div>
       <div class="absence-dates">

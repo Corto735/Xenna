@@ -66,6 +66,7 @@ export const STATIC_DICT = {
 
   // Congé sans solde + accident du travail / maladie professionnelle
   'Congé sans solde':          ['Unpaid leave', 'Unbezahlter Urlaub', 'Onbetaald verlof', 'Congedo non retribuito', 'Permiso sin sueldo'],
+  'Grève':                     ['Strike', 'Streik', 'Staking', 'Sciopero', 'Huelga'],
   'Accident du travail / MP':  ['Work accident / occupational disease', 'Arbeitsunfall / Berufskrankheit', 'Arbeidsongeval / beroepsziekte', 'Infortunio sul lavoro / malattia professionale', 'Accidente laboral / enfermedad profesional'],
   'Aucune indemnité — retenue sèche (ni maintien, ni IJSS)': ['No allowance — plain deduction (no maintenance, no IJSS)', 'Keine Leistung — reiner Abzug (weder Fortzahlung noch IJSS)', 'Geen uitkering — droge inhouding (geen doorbetaling, geen IJSS)', 'Nessuna indennità — sola trattenuta (né mantenimento né IJSS)', 'Sin indemnización — retención seca (ni mantenimiento ni IJSS)'],
   'IJSS AT/MP (60 %/80 % sans carence) et maintien calculés avec le bulletin': ['Work-accident IJSS (60 %/80 %, no waiting period) and maintenance computed with the payslip', 'AT/MP-IJSS (60 %/80 %, ohne Karenz) und Fortzahlung mit der Abrechnung berechnet', 'AT/MP-IJSS (60 %/80 %, zonder wachttijd) en doorbetaling berekend met de loonbrief', 'IJSS infortunio (60 %/80 %, senza carenza) e mantenimento calcolati con la busta paga', 'IJSS accidente (60 %/80 %, sin carencia) y mantenimiento calculados con la nómina'],

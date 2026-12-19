@@ -91,6 +91,7 @@ fn bulletin_pour(brut: Decimal, salarie: &Salarie, ctx: &ContextPaie) -> Bulleti
     if let Some(f) = s.forfait_jours.as_mut() { f.rachetes = String::new(); }
     s.astreinte = None;
     s.amenagement = None;
+    s.commission_bareme = None;
     super::generer_bulletin(s, ctx, None)
 }
 

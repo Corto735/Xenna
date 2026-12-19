@@ -431,6 +431,10 @@ pub struct Salarie {
     /// rémunérées retirées du relevé (crate::calculs::solidarite).
     #[serde(default)]
     pub solidarite: Option<crate::calculs::solidarite::Solidarite>,
+    /// Lot D — commission à barème progressif sur le chiffre d'affaires
+    /// (France privé, crate::calculs::commission).
+    #[serde(default)]
+    pub commission_bareme: Option<crate::calculs::commission::CommissionBareme>,
 }
 
 fn etp_default() -> f64 { 100.0 }
@@ -519,7 +523,8 @@ pub struct LigneVerdict {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AbsenceInput {
     /// Type d'arrêt : "maladie" (non professionnelle) | "conge" (congés payés)
-    /// | "sans_solde" (congé sans solde) | "pro" (accident du travail / MP).
+    /// | "sans_solde" (congé sans solde) | "greve" (retenue au libellé neutre,
+    /// R3243-4) | "pro" (accident du travail / MP).
     #[serde(default)]
     pub type_arret: String,
     /// Dates ISO YYYY-MM-DD.

@@ -80,7 +80,7 @@ fn salarie_france(brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
     }
 }
 
@@ -303,5 +303,23 @@ async fn at_neutralite_garantie_du_net() {
         b.net_a_payer, reference.net_a_payer, ecart
     );
 
+    nettoyer(&path);
+}
+
+/// Grève : même retenue que le congé sans solde, mais libellé neutre — le
+/// bulletin ne peut mentionner l'exercice du droit de grève (R3243-4).
+#[tokio::test]
+async fn greve_retenue_au_libelle_neutre() {
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-31")).await.unwrap();
+    let mut abs = arret("greve", "2026-03-02", "2026-03-06", "moyens");
+    abs.jours_type = "ouvres".into();
+    let b = generer_bulletin(salarie_france("3000.00"), &ctx, Some(&abs));
+    let a = b.absence.as_ref().expect("absence calculée");
+    assert_eq!(a.retenue, d("692.20"));
+    assert_eq!((a.maintien, a.ijss_brut), (Decimal::ZERO, Decimal::ZERO));
+    assert!(a.libelle.starts_with("non rémunérée"), "libellé : {}", a.libelle);
+    assert!(!a.libelle.to_lowercase().contains("grève"));
+    assert_eq!(b.brut, d("2307.80"));
     nettoyer(&path);
 }

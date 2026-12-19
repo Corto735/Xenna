@@ -576,6 +576,8 @@ async fn handle_conformite_sceller(
         "code": code,
         "produit_le": scelle.produit_le,
         "version": scelle.version,
+        // Combien de QR codes porteraient ce code, et de quelle taille.
+        "qr": xenna_paie_lib::qr::plan(&code),
     })))
 }
 

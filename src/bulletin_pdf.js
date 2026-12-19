@@ -308,8 +308,9 @@ export function composerBulletinPdf(b, opt = {}) {
   for (const e of (b.salarie?.elements || []).filter(x => (x.code || '').startsWith('FERIE_'))) {
     L.push({ libelle: e.libelle, a_payer: _m(_n(e.montant)) });
   }
-  // Rachat de jours de repos du forfait jours (lot F3) et indemnité d'astreinte (lot F4).
-  for (const e of (b.salarie?.elements || []).filter(x => x.code === 'FORFAIT_RACHAT' || x.code === 'ASTREINTE')) {
+  // Rachat de jours de repos du forfait jours (lot F3), indemnité d'astreinte
+  // (lot F4), commission à barème progressif (lot D).
+  for (const e of (b.salarie?.elements || []).filter(x => ['FORFAIT_RACHAT', 'ASTREINTE', 'COMMISSION_BAREME'].includes(x.code))) {
     L.push({ libelle: e.libelle, a_payer: _m(_n(e.montant)) });
   }
   // Journée de solidarité (lot F7) : mention sans montant (L3133-8).

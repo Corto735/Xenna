@@ -54,6 +54,9 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
     // Lot F3 — forfait jours : d'abord, il écarte les heures et le relevé.
     let mut amenagement = None;
     let releve = if salarie.pays == Pays::France {
+        // Lot D — commission à barème progressif : élément posé d'abord, il
+        // compte pour le SMIC et le dixième comme toute commission.
+        super::commission::appliquer(&mut salarie);
         super::forfait_jours::appliquer(&mut salarie);
         // Lot F4 — astreintes : interventions versées au relevé, indemnité.
         super::astreintes::appliquer(&mut salarie);
@@ -73,6 +76,7 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
         salarie.astreinte = None;
         salarie.amenagement = None;
         salarie.solidarite = None;
+        salarie.commission_bareme = None;
         None
     };
     // Lot F3 — forfait jours : une absence (hors congés payés) se retient au

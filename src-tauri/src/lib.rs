@@ -17,6 +17,7 @@ pub mod anecdotes;
 pub mod potiidee;
 pub mod pages;
 pub mod conformite;
+pub mod qr;
 pub mod fin_contrat;
 pub mod aargo;
 

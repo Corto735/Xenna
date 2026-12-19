@@ -131,6 +131,7 @@ pub fn controler(s: &Salarie, assiettes: Option<&AssiettesResult>, ctx: &Context
     alertes.extend(amenagement(s));
     alertes.extend(solidarite(s));
     alertes.extend(mutuelle_dispense(s));
+    alertes.extend(commission_bareme(s));
     alertes
 }
 
@@ -210,6 +211,31 @@ fn amenagement(s: &Salarie) -> Vec<Alerte> {
                 "Code du travail, art. L3121-44 et L3121-45",
                 vec![("max", max_sans_accord.to_string()), ("semaines", n.to_string())]);
         }
+    }
+    out
+}
+
+/// Lot D — commission à barème progressif (crate::calculs::commission).
+fn commission_bareme(s: &Salarie) -> Vec<Alerte> {
+    let Some(c) = s.commission_bareme.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    let a = |code: &str, niveau: &str, titre: &str, texte: String, valeurs: Vec<(&str, String)>| Alerte {
+        code: code.into(), niveau: niveau.into(), titre: titre.into(), texte,
+        valeurs: valeurs.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+        source: "Contrat de travail (barème saisi)".into(),
+    };
+    let saisi = c.tranches.iter().any(|t| !t.taux.trim().is_empty());
+    if saisi && c.bareme().is_none() {
+        out.push(a("commission_bareme_invalide", "alerte", "Barème de commission incohérent",
+            "Les bornes des tranches doivent croître et les taux rester entre 0 et 100 % : aucune commission \
+             n'est calculée.".into(), vec![]));
+    }
+    let h = c.hors_bareme();
+    if h > Decimal::ZERO {
+        out.push(a("commission_hors_bareme", "info", "Chiffre d'affaires au-delà du barème",
+            format!("{} € de chiffre d'affaires dépassent la dernière borne du barème : ils ne sont pas \
+                     commissionnés. Laissez la dernière borne vide pour une tranche sans limite.", fr(h)),
+            vec![("montant", fr(h))]));
     }
     out
 }
@@ -536,6 +562,15 @@ fn releve(s: &Salarie) -> Vec<Alerte> {
             format!("Semaine(s) {sem} : les heures complémentaires portent la durée du travail à 35 heures ou plus. \
                      La loi l'interdit."),
             "Code du travail, art. L3123-9",
+            vec![("semaines", sem)]);
+    }
+    let sem = rangs(|x| x.heures > dec!(48));
+    if !sem.is_empty() {
+        pousser("releve_48h", "alerte", "Durée maximale hebdomadaire dépassée",
+            format!("Semaine(s) {sem} : plus de 48 heures de travail. C'est la durée maximale d'une même semaine ; \
+                     les heures sont payées, mais leur accomplissement est illégal. La moyenne de 44 heures sur \
+                     12 semaines consécutives ne se vérifie pas sur un seul mois."),
+            "Code du travail, art. L3121-20 et L3121-22",
             vec![("semaines", sem)]);
     }
     let sem = rangs(|x| x.sous_horaire);
