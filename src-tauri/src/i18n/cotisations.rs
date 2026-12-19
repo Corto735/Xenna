@@ -204,6 +204,14 @@ pub fn t_libelle(code: &str, lang: &str) -> Option<&'static str> {
             "es" => "Seguro médico complementario (de empresa)",
             _ => return None,
         },
+        "PREVOYANCE_CONV_T2" => match lang {
+            "en" => "Supplementary provident cover, tranche B",
+            "de" => "Zusatzvorsorge, Tranche B",
+            "nl" => "Aanvullende voorzorg, schijf B",
+            "it" => "Previdenza integrativa, fascia B",
+            "es" => "Previsión complementaria, tramo B",
+            _ => return None,
+        },
         "PREVOYANCE_CONV" => match lang {
             "en" => "Supplementary provident cover (incapacity, invalidity, death)",
             "de" => "Zusatzvorsorge (Arbeitsunfähigkeit, Invalidität, Tod)",

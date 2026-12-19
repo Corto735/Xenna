@@ -4361,7 +4361,7 @@
     .bn-conv.err { color: var(--orange); }
   </style>
   <script src="/altcha.min.js" async defer type="module"></script>
-  <script type="module" crossorigin src="/assets/index-DCI11929.js"></script>
+  <script type="module" crossorigin src="/assets/index-CWA1k0q2.js"></script>
 </head>
 <body>
   <noscript><p style="padding:1rem;color:#d8dde6">Paye ton bulletin est un simulateur de bulletin de paie : il a besoin de JavaScript. Sans lui, vous pouvez consulter les <a href="/taux">taux de cotisations et le SMIC</a>, la <a href="/veille">veille des barèmes</a> et la <a href="/methode">méthode</a>.</p></noscript>
@@ -4998,16 +4998,21 @@
           </div>
           <div class="duree-row" title="Complémentaire santé collective : assiette, puis part salarié et part employeur (en € pour un forfait, sinon en %).">
             <label for="d-mut-assiette">Mutuelle</label>
-            <select id="d-mut-assiette" class="etp-sel" onchange="syncParam('mut-assiette', this.value)"><option value="">aucune</option><option value="forfait">forfait €</option><option value="pmss">% PMSS</option><option value="brut">% brut</option></select>
+            <select id="d-mut-assiette" class="etp-sel" onchange="syncParam('mut-assiette', this.value)"><option value="">aucune</option><option value="forfait">forfait €</option><option value="pmss">% PMSS</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="dispense">dispensé</option></select>
             <input type="number" id="d-mut-sal" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('mut-sal', this.value)" />
             <input type="number" id="d-mut-pat" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('mut-pat', this.value)" />
           </div>
           <div class="duree-row" title="Prévoyance collective (incapacité, invalidité, décès), en plus des 1,50 % cadres : assiette, part salarié, part employeur.">
             <label for="d-prev-assiette">Prévoyance</label>
-            <select id="d-prev-assiette" class="etp-sel" onchange="syncParam('prev-assiette', this.value)"><option value="">aucune</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="t2">% tranche B</option><option value="forfait">forfait €</option></select>
+            <select id="d-prev-assiette" class="etp-sel" onchange="syncParam('prev-assiette', this.value)"><option value="">aucune</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="t2">% tranche B</option><option value="t1_t2">% T1 + % T B</option><option value="forfait">forfait €</option></select>
             <input type="number" id="d-prev-sal" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('prev-sal', this.value)" />
             <input type="number" id="d-prev-pat" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('prev-pat', this.value)" />
           </div>
+            <div class="duree-row" id="d-prev-t2-row" hidden title="Prévoyance à deux taux : part salarié et part employeur sur la tranche B (1 à 4 PMSS), en %. Les cases du dessus portent la tranche 1.">
+              <label for="d-prev-sal2">… tranche B</label>
+              <input type="number" id="d-prev-sal2" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('prev-sal2', this.value)" />
+              <input type="number" id="d-prev-pat2" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('prev-pat2', this.value)" />
+            </div>
           <div class="duree-row" id="d-ccn-row" title="Convention collective appliquée au bulletin (France privé) : grilles, maintien de salaire, indemnités propres">
             <label>Convention</label>
             <select id="d-ccn" onchange="syncParam('ccn', this.value)" class="etp-sel" style="flex:1">
@@ -5531,16 +5536,21 @@
             </div>
             <div class="duree-row" title="Complémentaire santé collective : assiette, puis part salarié et part employeur (en € pour un forfait, sinon en %).">
               <label for="m-mut-assiette">Mutuelle</label>
-              <select id="m-mut-assiette" class="etp-sel" onchange="syncParam('mut-assiette', this.value)"><option value="">aucune</option><option value="forfait">forfait €</option><option value="pmss">% PMSS</option><option value="brut">% brut</option></select>
+              <select id="m-mut-assiette" class="etp-sel" onchange="syncParam('mut-assiette', this.value)"><option value="">aucune</option><option value="forfait">forfait €</option><option value="pmss">% PMSS</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="dispense">dispensé</option></select>
               <input type="number" id="m-mut-sal" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('mut-sal', this.value)" />
               <input type="number" id="m-mut-pat" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('mut-pat', this.value)" />
             </div>
             <div class="duree-row" title="Prévoyance collective (incapacité, invalidité, décès), en plus des 1,50 % cadres : assiette, part salarié, part employeur.">
               <label for="m-prev-assiette">Prévoyance</label>
-              <select id="m-prev-assiette" class="etp-sel" onchange="syncParam('prev-assiette', this.value)"><option value="">aucune</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="t2">% tranche B</option><option value="forfait">forfait €</option></select>
+              <select id="m-prev-assiette" class="etp-sel" onchange="syncParam('prev-assiette', this.value)"><option value="">aucune</option><option value="brut">% brut</option><option value="t1">% tranche 1</option><option value="t2">% tranche B</option><option value="t1_t2">% T1 + % T B</option><option value="forfait">forfait €</option></select>
               <input type="number" id="m-prev-sal" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('prev-sal', this.value)" />
               <input type="number" id="m-prev-pat" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('prev-pat', this.value)" />
             </div>
+              <div class="duree-row" id="m-prev-t2-row" hidden title="Prévoyance à deux taux : part salarié et part employeur sur la tranche B (1 à 4 PMSS), en %. Les cases du dessus portent la tranche 1.">
+                <label for="m-prev-sal2">… tranche B</label>
+                <input type="number" id="m-prev-sal2" value="" min="0" step="0.01" placeholder="sal." style="width:4.5rem" onchange="syncParam('prev-sal2', this.value)" />
+                <input type="number" id="m-prev-pat2" value="" min="0" step="0.01" placeholder="empl." style="width:4.5rem" onchange="syncParam('prev-pat2', this.value)" />
+              </div>
             <div class="duree-row" id="m-ccn-row" title="Convention collective appliquée au bulletin (France privé) : grilles, maintien de salaire, indemnités propres">
               <label>Convention</label>
               <select id="m-ccn" onchange="syncParam('ccn', this.value)" class="etp-sel" style="flex:1">

@@ -130,6 +130,7 @@ pub fn controler(s: &Salarie, assiettes: Option<&AssiettesResult>, ctx: &Context
     alertes.extend(astreinte(s));
     alertes.extend(amenagement(s));
     alertes.extend(solidarite(s));
+    alertes.extend(mutuelle_dispense(s));
     alertes
 }
 
@@ -211,6 +212,26 @@ fn amenagement(s: &Salarie) -> Vec<Alerte> {
         }
     }
     out
+}
+
+/// Lot A — dispense d'adhésion à la complémentaire santé : rien n'est cotisé ;
+/// l'alerte rappelle les cas de dispense (service-public F20740, F33754, lus le
+/// 19/12/2026). Le versement santé n'est pas calculé.
+fn mutuelle_dispense(s: &Salarie) -> Vec<Alerte> {
+    if s.mutuelle.as_ref().map_or(true, |m| m.assiette != "dispense") { return Vec::new(); }
+    vec![Alerte {
+        code: "mutuelle_dispense".into(), valeurs: Default::default(), niveau: "info".into(),
+        titre: "Dispense d'adhésion à la complémentaire santé".into(),
+        texte: "Aucune cotisation de complémentaire santé. Le salarié peut demander une dispense notamment \
+                s'il est déjà couvert par un autre contrat collectif obligatoire (y compris comme ayant droit), \
+                par un contrat individuel jusqu'à son échéance, par la complémentaire santé solidaire, s'il est \
+                en CDD ou en mission courte ou à temps partiel de 15 h au plus par semaine (versement santé \
+                possible), ou s'il était présent à la mise en place du régime par décision unilatérale avec \
+                cotisation salariale (demande écrite). D'autres cas (CDD, apprentis) supposent que l'acte \
+                fondateur le prévoie. La plupart de ces dispenses ne valent que pour la santé : la prévoyance \
+                reste due. Le versement santé n'est pas calculé.".into(),
+        source: "Service-public, fiches F20740 et F33754".into(),
+    }]
 }
 
 /// Alertes de la journée de solidarité (crate::calculs::solidarite).

@@ -452,8 +452,8 @@ async fn mutuelle_et_prevoyance() {
     let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
     let sans = generer_bulletin(salarie("2500", Statut::NonCadre, "20"), &ctx, None);
     let mut s = salarie("2500", Statut::NonCadre, "20");
-    s.mutuelle = Some(ContratCollectif { assiette: "forfait".into(), sal: "30".into(), pat: "45".into() });
-    s.prevoyance = Some(ContratCollectif { assiette: "brut".into(), sal: "0.0040".into(), pat: "0.0060".into() });
+    s.mutuelle = Some(ContratCollectif { assiette: "forfait".into(), sal: "30".into(), pat: "45".into(), ..Default::default() });
+    s.prevoyance = Some(ContratCollectif { assiette: "brut".into(), sal: "0.0040".into(), pat: "0.0060".into(), ..Default::default() });
     let b = generer_bulletin(s, &ctx, None);
     let m = ligne(&b, "MUTUELLE");
     assert_eq!((m.montant_sal, m.montant_pat), (d("30"), d("45")));
@@ -466,5 +466,38 @@ async fn mutuelle_et_prevoyance() {
     // 60 € ajoutés à l'assiette, + 1,74 € de CSG non déductible et CRDS
     // réintégrées, + 45 € de part patronale santé = + 0,92 €.
     assert_eq!(b.net_imposable - sans.net_imposable, d("0.92"));
+    nettoyer(&path);
+}
+
+/// Lot A — prévoyance à deux taux (2 % / 3 % sur T1 et T B, répartis 50/50 :
+/// 1 % + 1 % puis 1,5 % + 1,5 %) et mutuelle sur la tranche 1. Cadre à 6 000 €,
+/// 03/2026, 20 salariés : T1 = 4 005, T B = 1 995. Dispense : aucune ligne.
+#[tokio::test]
+async fn prevoyance_deux_taux_et_dispense() {
+    use xenna_paie_lib::models::ContratCollectif;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-01")).await.unwrap();
+    let mut s = salarie("6000", Statut::Cadre, "20");
+    s.mutuelle = Some(ContratCollectif { assiette: "t1".into(), sal: "0.0100".into(), pat: "0.0100".into(), ..Default::default() });
+    s.prevoyance = Some(ContratCollectif { assiette: "t1_t2".into(), sal: "0.0100".into(), pat: "0.0100".into(),
+        sal_t2: "0.0150".into(), pat_t2: "0.0150".into() });
+    let b = generer_bulletin(s, &ctx, None);
+    let m = ligne(&b, "MUTUELLE");
+    assert_eq!((m.base, m.montant_pat), (d("4005"), d("40.05")));
+    let t1 = ligne(&b, "PREVOYANCE_CONV");
+    assert_eq!((t1.base, t1.montant_sal, t1.montant_pat), (d("4005"), d("40.05"), d("40.05")));
+    let t2 = ligne(&b, "PREVOYANCE_CONV_T2");
+    // 1 995 × 1,5 % = 29,925 : arrondi au pair, comme tout le moteur.
+    assert_eq!((t2.base, t2.montant_sal, t2.montant_pat), (d("1995"), d("29.92"), d("29.92")));
+    // Forfait social : mutuelle + deux tranches + prévoyance cadre 1,50 % T1 (60,08).
+    let f = ligne(&b, "FORFAIT_SOCIAL_PREV");
+    let cadre = ligne(&b, "PREVOYANCE_CADRE_MIN").montant_pat;
+    assert_eq!(f.base, d("40.05") + d("40.05") + d("29.92") + cadre);
+
+    let mut s = salarie("2500", Statut::NonCadre, "20");
+    s.mutuelle = Some(ContratCollectif { assiette: "dispense".into(), ..Default::default() });
+    let b = generer_bulletin(s, &ctx, None);
+    assert!(b.cotisations.iter().all(|l| l.code != "MUTUELLE"));
+    assert!(b.alertes.iter().any(|a| a.code == "mutuelle_dispense"));
     nettoyer(&path);
 }

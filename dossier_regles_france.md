@@ -1,11 +1,14 @@
 # Xenna Paie — Dossier des règles de paie France à couvrir
 
 > Inventaire des règles de paie françaises **appliquées dans un recueil de
-> 36 bulletins d'exercice corrigés (édition 2026)** et **absentes ou incomplètes**
-> dans le moteur France de Xenna. Phase de **documentation préalable** : aucune
-> migration ni code Rust n'est encore modifié.
+> 36 bulletins d'exercice corrigés (édition 2026)**, avec leur état dans le
+> moteur France de Xenna. Établi le 16/12/2026 ; tenu à jour lot après lot.
 >
-> Établi le 16/12/2026.
+> **Relu en entier le 19/12/2026 pour se passer du recueil**, qui doit quitter
+> le dossier de travail. Ce document doit donc se suffire : les numéros de cas
+> (1 à 36) renvoient à l'annexe « Situations types », qui décrit chaque cas
+> sans en reprendre l'énoncé ni les chiffres. Les règles relevées à la
+> relecture et absentes jusque-là sont marquées *(relecture 19/12)*.
 >
 > **Le recueil sert à détecter des cas, pas de source.** Ce n'est ni un texte
 > officiel ni un barème publié. Chaque valeur citée ici devra être reprise du
@@ -74,33 +77,33 @@ Aujourd'hui le salarié porte tout. Un bulletin dépend pourtant de l'employeur 
 
 | Règle | Cas | Statut |
 |---|---|---|
-| **Effectif numérique** (pas trois tranches), avec ses seuils : 11, 50, 250. Il pilote le FNAL, la réduction générale (E5), la formation professionnelle, la PEEC, le forfait social et la déduction heures supp. | tous | `PARTIEL` (tranches HS seulement) |
-| **Taux AT/MP saisi** (propre à chaque entreprise ; aujourd'hui fixe à 2,35 %) | tous | `ABSENT` |
-| **Taux de versement mobilité saisi** (fixé par la commune, dû à partir de 11 salariés) | tous | `ABSENT` |
-| **Mutuelle** : assiette au choix (forfait €, % PMSS, % brut, % brut plafonné T1), part patronale et salariale distinctes, non proratisée en cas d'absence (option) | 1-5, 7-13, 15-22, 24, 27-36 | `ABSENT` |
-| **Prévoyance complémentaire** : T1, T2 ou brut, répartition paramétrable (50/50, 55/45, taux distincts) | 1, 2, 4, 5, 7-13, 15-22, 24, 25, 28-30, 32, 34 | `ABSENT` |
-| Participation du **CSE** à la part patronale de prévoyance (entre dans le forfait social et l'assiette CSG) | 32 | `ABSENT` |
-| Dispense d'adhésion à la mutuelle | 6, 23, 25, 26 | `ABSENT` |
-| Contrats en entrée de l'assiette CSG (E3) et du forfait social (lot B) | tous | `ABSENT` |
+| **Effectif numérique** (pas trois tranches), avec ses seuils : 11, 50, 250. Il pilote le FNAL, la réduction générale (E5), la formation professionnelle, la PEEC, le forfait social et la déduction heures supp. | tous | `FAIT` (16/12/2026, `calculs/effectif.rs`) |
+| **Taux AT/MP saisi** (propre à chaque entreprise) | tous | `FAIT` (16/12/2026) |
+| **Taux de versement mobilité saisi** (fixé par la commune, dû à partir de 11 salariés) | tous | `FAIT` (16/12/2026) |
+| **Mutuelle** : assiette au choix (forfait €, % PMSS, % brut, % brut plafonné T1), part patronale et salariale distinctes, non proratisée en cas d'absence (option) | 1-5, 7-13, 15-22, 24, 27-36 | `FAIT` (33f40c8, `calculs/protection_sociale.rs` : forfait, PMSS, brut, T1, T2 ; choix « % tranche 1 » ajouté à la saisie le 19/12/2026). Le « plafonné à 1 % du PMSS » des cas 15 et 16 est un taux sur le PMSS, déjà couvert |
+| **Prévoyance complémentaire** : T1, T2 ou brut, répartition paramétrable (50/50, 55/45, taux distincts) | 1, 2, 4, 5, 7-13, 15-22, 24, 25, 28-30, 32, 34 | `FAIT` (19/12/2026 : assiette « % T1 + % T B », deux taux, lignes `PREVOYANCE_CONV` et `PREVOYANCE_CONV_T2`). Hors de la grille annuelle : ni mutuelle ni prévoyance n'y sont régularisées |
+| Participation du **CSE** à la part patronale de prévoyance (entre dans le forfait social et l'assiette CSG) | 32 | `ABSENT` — en attente du BOSS (choix de l'utilisateur, 19/12/2026 : pas de méthode du recueil sans source) |
+| Dispense d'adhésion à la mutuelle | 6, 23, 25, 26 | `FAIT` (19/12/2026 : choix « dispensé », aucune cotisation, mention au PDF, alerte `mutuelle_dispense` listant les cas de dispense d'après service-public F20740 et F33754). Versement santé non calculé |
+| Contrats en entrée de l'assiette CSG (E3) et du forfait social (lot B) | tous | `FAIT` (E3, lot B) |
 
 ### Lot B — Les contributions patronales manquantes
 
 Fait le 16/12/2026 (migration 0158, `calculs/contributions.rs`) : FNAL, CSA, dialogue social, formation professionnelle, taxe d'apprentissage (Alsace-Moselle comprise), PEEC, forfait social sur la prévoyance, versement mobilité (taux saisi) ; taux AT saisi (lot A). Restent : CPF-CDD (pas de notion de CDD), contribution supplémentaire à l'apprentissage, imputation de la réduction générale, report en DSN de ces contributions.
 
-Toutes s'imputent en part patronale ; leur absence fausse le coût employeur (E7).
+Toutes s'imputent en part patronale ; leur absence faussait le coût employeur (E7). Statuts revus le 19/12/2026.
 
 | Ligne | Règle (à sourcer) | Statut |
 |---|---|---|
-| FNAL | 0,10 % plafonné (< 50) ; 0,50 % déplafonné (≥ 50) | `ABSENT` (FPT seulement) |
-| Contribution solidarité autonomie | 0,30 % | `ABSENT` |
-| Contribution au dialogue social | 0,016 % | `ABSENT` |
-| Versement mobilité | taux saisi, ≥ 11 salariés | `ABSENT` |
-| Formation professionnelle | 0,55 % (< 11) ; 1 % (≥ 11) | `ABSENT` (en base, non câblée) |
+| FNAL | 0,10 % plafonné (< 50) ; 0,50 % déplafonné (≥ 50) | `FAIT` (0158) |
+| Contribution solidarité autonomie | 0,30 % | `FAIT` (0158) |
+| Contribution au dialogue social | 0,016 % | `FAIT` (0158) |
+| Versement mobilité | taux saisi, ≥ 11 salariés | `FAIT` (0158) |
+| Formation professionnelle | 0,55 % (< 11) ; 1 % (≥ 11) | `FAIT` (0158) |
 | CPF-CDD | 1 % du brut des CDD | `ABSENT` |
-| Taxe d'apprentissage | part principale + solde (E6) ; contribution supplémentaire à partir de 250 | `ABSENT` (en base, fausse) |
-| Participation à l'effort de construction | 0,45 %, ≥ 50 salariés | `ABSENT` |
-| Forfait social sur la prévoyance | 8 % des contributions patronales de prévoyance et de santé, ≥ 11 salariés | `ABSENT` |
-| Imputation de la réduction générale | part retraite complémentaire / part Urssaf-chômage (au prorata des taux) : utile pour la DSN et la lecture | `ABSENT` |
+| Taxe d'apprentissage | part principale + solde (E6) ; contribution supplémentaire à partir de 250 | `FAIT` (0158), sauf la contribution supplémentaire |
+| Participation à l'effort de construction | 0,45 %, ≥ 50 salariés | `FAIT` (0158) |
+| Forfait social sur la prévoyance | 8 % des contributions patronales de prévoyance et de santé, ≥ 11 salariés | `FAIT` (0158) ; la participation du CSE à la prévoyance y entre (cas 32) : non saisissable |
+| Imputation de la réduction générale | part retraite complémentaire = réduction × (taux patronal de retraite complémentaire compris dans le coefficient ÷ paramètre T du coefficient), le reste en part Urssaf-chômage ; aussi pour une régularisation. Le recueil l'applique à tous les bulletins réduits *(précisé à la relecture 19/12 ; taux à sourcer au BOSS)* | `ABSENT` |
 
 ### Lot C — Retraite complémentaire et cadres complets
 
@@ -111,7 +114,7 @@ Fait le 16/12/2026 (migration 0157) : CEG T2, CET et APEC câblées ; taux patro
 | CEG T2 | 1,08 % / 1,62 % sur T2 | 12, 14, 27, 29, 34, 36 | `COUVERT` (16/12/2026) |
 | CET | 0,14 % / 0,21 % sur T1 + T2, seulement si brut > PMSS ; régularisée sur les cumuls | 12, 14, 23, 27, 29, 34, 36 | `FAIT` (16/12/2026 : au mois, une ligne par tranche ; 18/12/2026 : régularisée sur les cumuls dans la simulation annuelle, lot E) |
 | APEC | 0,024 % / 0,036 %, cadres, jusqu'à 4 PMSS (E6) | 2, 7, 8, 12, 19, 20, 22, 27, 29 | `COUVERT` (16/12/2026) |
-| Prévoyance cadre 1,50 % | déjà calculée, dans l'assiette CSG depuis E3 ; manque le forfait social (lot B) | 2, 7, 8, 12, 19, 20, 22, 27, 29, 33 | `PARTIEL` |
+| Prévoyance cadre 1,50 % | sur la T1, dans l'assiette CSG (E3) et le forfait social (lot B) ; due aussi pour le mandataire social affilié à l'Agirc-Arrco (cas 33) | 2, 7, 8, 12, 19, 20, 22, 27, 29, 33 | `COUVERT` (mandataire : lot J) |
 
 ### Lot D — Les éléments de rémunération typés (brique fondatrice)
 
@@ -126,7 +129,7 @@ Aujourd'hui le moteur reçoit un brut et un salaire de base. Or chaque assiette 
 | **Dixième des congés payés** | Inclut base, heures supp., primes de rendement individuel, ancienneté (selon accord) ; exclut 13e mois et primes annuelles qui rémunèrent indistinctement travail et congés | 5, 13, 21, 31 | `FAIT` (12 × éléments admis, salaire constant) |
 | Maintien de salaire des CP | peut exclure les commissions (selon accord) | 21 | `ABSENT` |
 | Commission à **barème progressif** par tranches de chiffre d'affaires | calcul pédagogique sur le modèle des tranches | 2 | `ABSENT` |
-| 13e mois proratisé au départ | selon contrat ou CCN | 28 | `ABSENT` |
+| 13e mois proratisé au départ | selon contrat ou CCN ; le recueil prend 13e × mois de présence ÷ 12 | 28 | `ABSENT` |
 
 Modèle proposé : `ElementRemuneration { code, libelle, montant, nature }`, où `nature` décide des inclusions par défaut (`Base`, `PrimeIndividuelle`, `PrimeCollective`, `Anciennete`, `ConditionsTravail`, `Annuelle`, `Exceptionnelle`, `Commission`, `AvantageNature`…). Un réglage d'entreprise peut forcer une inclusion (cas 13 : « l'entreprise retient l'ancienneté »). Le panneau f(x) de chaque assiette dit quels éléments il a pris et pourquoi.
 
@@ -154,8 +157,7 @@ Un mois à 0 est hors contrat : il n'apporte ni plafond ni SMIC, et l'annuelle r
 Reste à faire :
 - relire le BOSS (réduction générale : régularisation progressive/annuelle, reprise) et l'Agirc-Arrco (tranches, CET), inaccessibles depuis la machine le 18/12/2026 ;
 - absences dans la grille (SMIC proratisé) ;
-- cumuls saisis dans le bulletin du mois, pour contrôler un vrai bulletin ;
-- absence à cheval en forfait jours (lot F).
+- cumuls saisis dans le bulletin du mois, pour contrôler un vrai bulletin.
 
 ### Lot F — Le temps de travail réel
 
@@ -169,6 +171,9 @@ Reste à faire :
 | **Cycle de travail** : heures supp. sur la moyenne du cycle ; heures sous 35 h payées au taux normal | 10 | `FAIT` (temps plein) — F5 (19/12/2026), `calculs/amenagement.rs` : cycle ≤ 12 semaines ou période annuelle ; HS à l'issue de la période au-delà de 35 h de moyenne ou de 1 607 h (L3121-41, limite d'accord inférieure admise, L3121-44) ; limite hebdomadaire d'accord payée dans le mois et sortie du décompte (L3121-44) ; salaire lissé (D3121-28) ; majoration de fin de période 8 h × semaines à +25 %, reste à +50 % (analogie L3121-36, choix de l'utilisateur) ; alertes 4/9 semaines sans accord (L3121-45). Temps partiel aménagé, absences et entrées/sorties en cours de période : non faits (accord, L3121-44 3°) |
 | **Forfait jours** : salaire journalier (forfait + CP + fériés), retenue d'absence, départ au prorata des jours travaillés | 8, 19, 20 | `PARTIEL` — F3 (19/12/2026) : convention (jours ≤ 218, L3121-64), heures écartées (L3121-62), rachat de repos majoré ≥ 10 % (L3121-59), alerte 235 j (L3121-66), mention du bulletin (R3243-1). Valeur du jour rachetée = base × 12 ÷ jours (choix de l'utilisateur, la loi ne la fixe pas). Retenue d'absence FAITE (19/12/2026) : jours ouvrés × salaire mensuel × 12 ÷ (jours du forfait + 25 CP + fériés en semaine de l'année), méthode du recueil choisie par l'utilisateur, la loi renvoyant à l'accord (L3121-64 I 4°) ; congés payés hors de cette règle. Entrée/sortie au prorata : non faite (le −1 n'a pas de salarié en forfait) ; régime social du rachat non relu |
 | Salaire forfaitaire incluant des heures supp. (taux = salaire ÷ (151,67 + heures × 1,25)) | 16 | `PARTIEL` |
+| Forfait jours, **plafond conventionnel de la retenue** : un accord de lissage limite la retenue du mois au nombre moyen de jours travaillés par semaine (jours du forfait ÷ semaines travaillées dans l'année) × semaines d'absence ; l'excédent passe au mois suivant *(relecture 19/12)* | 19, 20 | `ABSENT` (conventionnel : Xenna retient les jours ouvrés de chaque mois, sans plafond) |
+| Forfait jours, **départ en cours d'année** : salaire dû = salaire annuel × jours travaillés depuis janvier ÷ jours du forfait, moins les salaires déjà versés (sans compter congés ni fériés) *(précisé à la relecture 19/12)* | 8 | `ABSENT` (méthode du recueil, à sourcer) |
+| **Durées maximales et repos** : 10 h par jour, 48 h sur une semaine, 44 h en moyenne sur 12 semaines ; repos quotidien de 11 h, hebdomadaire de 24 h ; pause de 20 min dès 6 h *(relecture 19/12, notions de base du recueil)* | — | `ABSENT` (une alerte « semaine > 48 h » sur le relevé est possible ; articles du code du travail à relire) |
 | **Astreinte** : compensation ; interventions, déplacements et permanences = travail effectif, majorés comme des heures supp. | 22 | `PARTIEL` — F4 (19/12/2026) : contrepartie financière saisie (accord, L3121-11/12) ou repos, alerte sans contrepartie (L3121-9), libellé récapitulatif heures + compensation (R3121-2) ; interventions = travail effectif ajouté à leur semaine du relevé (sans relevé : horaire du contrat + intervention, alerte), puis HS/HC du lot F1 ; écartées en forfait jours. Trajets d'intervention et régime social propre de l'indemnité : non relus |
 | **Journée de solidarité** : 7 h non rémunérées (prorata temps partiel), hors HS et contingent | — | `FAIT` — F7 (19/12/2026), `calculs/solidarite.rs` : ligne du menu « + » (date, heures du jour, semaine, déjà accomplie) ; min(heures, 7 h × quotité) retiré de la semaine du relevé ou de l'aménagement (L3133-8, L3133-9), surplus payé normalement ; sans relevé, brut inchangé ; forfait jours : un jour, brut inchangé ; déjà accomplie chez un autre employeur : rien de retiré (L3133-10) ; 1er mai refusé (L3133-11) ; férié travaillé le même jour : heures retirées de la majoration (lecture de L3133-8, choix de l'utilisateur) ; mention sans montant au bulletin (choix de l'utilisateur). Absence ce jour-là et non-mensualisés : non faits. Textes lus sur code.travail.gouv.fr (Légifrance inaccessible) |
 | Proratisation du plafond pour entrée, sortie ou absence non rémunérée (jours calendaires ou heures : **règle à sourcer au BOSS**, le recueil emploie les deux) | 3, 7, 8, 11, 19, 35, 36 | `ABSENT` (temps partiel seulement) |
@@ -204,8 +209,8 @@ Lot le plus riche pédagogiquement : chaque indemnité a son régime social et f
 | Indemnité légale de **licenciement** (1/4 de mois par an jusqu'à 10 ans, 1/3 au-delà) | 14 | `FAIT` (−1, avec indemnité négociée ventilée) |
 | Indemnité de **rupture conventionnelle** et contribution patronale spécifique (taux 2026 à sourcer, LFSS) | 36 | `FAIT` (18/12/2026, −1 : 40 % lus sur F31539, date d'effet à relire) |
 | Indemnité de **départ volontaire à la retraite** (barème légal selon l'ancienneté) : soumise à cotisations, CSG **sans abattement** | 34 | `FAIT` (18/12/2026, −1 ; mise à la retraite aussi) |
-| Dommages-intérêts prud'homaux : régime d'exonération dans les limites légales (plafonds en PASS) | 14 | `ABSENT` (régime social non trouvé sur service-public, BOSS à lire) |
-| **Rappel de salaire** : cotisé aux taux et plafond **de la période d'emploi** (N-1), payé en N | 14 | `PARTIEL` (on peut dater le bulletin en N-1, sans notion de rappel ; règle de rattachement non trouvée hors BOSS) |
+| Dommages-intérêts prud'homaux : régime d'exonération dans les limites légales (plafonds en PASS). Le recueil les exonère parce que leur total avec l'indemnité de licenciement reste sous 2 PASS, les verse au net et les compte dans le net social et le coût employeur | 14 | `ABSENT` (régime social non trouvé sur service-public, BOSS à lire ; la règle des 2 PASS du recueil est une simplification à vérifier) |
+| **Rappel de salaire** : cotisé aux taux et plafond **de la période d'emploi** (N-1), payé en N ; PAS au taux neutre faute de taux transmis | 14 | `PARTIEL` (on peut dater le bulletin en N-1, sans notion de rappel ; règle de rattachement non trouvée hors BOSS) |
 | Net social incluant les indemnités de rupture | 14, 36 | `PARTIEL` |
 
 Modèle proposé : `sortie: Option<Sortie { date, motif, anciennete, preavis, cp_restants, salaire_reference }>`. Le moteur produit les lignes d'indemnités et leur ventilation (soumis, exonéré, CSG seule, imposable). Le régime social des indemnités de rupture mérite une table datée en base, comme les taux.
@@ -235,7 +240,7 @@ Reste à faire :
 - titres-restaurant et barème de saisie d'avant 2026 et de 2027, RSA d'avant avril 2026 : refusés faute de source ;
 - SATD, forfait mobilités durables, prise en charge au-delà de 50 % ;
 - frais professionnels hors IDCC 0016 (paniers, grands déplacements, barème kilométrique) ;
-- la DSN ne déclare pas ces lignes (lacune affichée), les liens partagés ne les portent pas.
+- la DSN ne déclare pas ces lignes (lacune affichée). Les liens partagés les portent depuis le 19/12/2026 (836ae72).
 
 ### Lot J — Statuts particuliers
 
@@ -245,6 +250,20 @@ Reste à faire :
 | CDD : CPF-CDD, précarité (lot H) | 7, 23, 25, 26, 31 | `ABSENT` |
 | Grève : retenue sans motif sur le bulletin (mention interdite) | 35 | `PARTIEL` (sans solde existe ; libellé à neutraliser) |
 | Remise sur les produits de l'entreprise : tolérance de 30 % ; au-delà, **toute** la remise devient avantage en nature | 9 | `ABSENT` |
+
+### Lot K — Notions générales du bulletin *(relecture 19/12)*
+
+Ce que le recueil pose en tête, avant les cas. Pédagogique plus que calculatoire : à verser au glossaire et aux alertes.
+
+| Règle | Statut |
+|---|---|
+| Mentions obligatoires du bulletin (salarié, employeur avec Siret et code NAF, heures, corps du bulletin) ; présentation par risque | `COUVERT` (bulletin PDF) |
+| Mentions **interdites** : grève, heures de délégation (« retenue pour absence » sans motif) | `PARTIEL` (lot J) |
+| Conservation : par l'employeur, sous forme électronique, 50 ans ou jusqu'aux 75 ans du salarié ; par le salarié, sans limite | `ABSENT` (glossaire ; texte à relire) |
+| Durée mensuelle = horaire hebdomadaire × 52 ÷ 12 (151,67 h à 35 h ; 1 607 h par an) | `COUVERT` |
+| Base plafonnée = min(brut, plafond) ; base CSG/CRDS = brut × 98,25 % (dans la limite de 4 PASS) + parts patronales de prévoyance et santé | `COUVERT` (E3, E4) |
+| Formules des nets : net imposable = brut − cotisations salariales déductibles − heures supp. exonérées + part patronale santé + IJSS subrogées imposables ; net social = brut − cotisations salariales + IJSS subrogées + indemnités de rupture + prime de partage de la valeur | `PARTIEL` (la prime de partage de la valeur n'est pas modélisée) |
+| Coût employeur = brut (hors avantages en nature) + cotisations patronales − réductions | `COUVERT` |
 
 ---
 
@@ -258,6 +277,9 @@ Reste à faire :
 | Acompte estimé par un « taux moyen de cotisations » (bulletin 30) | Méthode de praticien, pas une règle. Xenna peut la montrer comme telle. |
 | Maintien du net par un taux moyen de cotisations (bulletin 6) | Xenna résout exactement par dichotomie (garantie du net) : plus juste. |
 | SMIC à 12,02 € sur toute l'année | Le recueil fige janvier 2026. Xenna suit les revalorisations datées (juin, décembre) et le SMIC gelé de la réduction générale. |
+| Cycle : heures d'une semaine sous 35 h au-delà du planning payées au taux normal **en plus** des heures supp. calculées sur la moyenne du cycle (bulletin 10) *(relecture 19/12)* | Avec un salaire lissé (D3121-28), ces heures sont déjà comprises dans la moyenne du cycle : les payer aussi revient à les payer deux fois. Xenna ne le fait pas (F5). À trancher sur le texte de l'accord. |
+| Dommages-intérêts exonérés « parce que, avec l'indemnité de licenciement, ils restent sous 2 PASS » (bulletin 14) *(relecture 19/12)* | Raccourci : le régime des sommes versées à la rupture combine plusieurs plafonds. À établir au BOSS. |
+| Imputation de la réduction générale avec un taux de retraite figé (bulletins réduits) *(relecture 19/12)* | Le rapport dépend des taux de l'année et de l'effectif : il vient de la base, pas d'une constante. |
 
 ---
 
@@ -271,3 +293,47 @@ Reste à faire :
 6. **Lots F, G, I, J** au fil de l'eau.
 
 Après chaque lot : un golden par cas emblématique, recalculé à la main sur la source officielle, comme le veut `tests/golden.rs`.
+
+---
+
+## Annexe — Situations types du recueil
+
+Ce que chaque cas du recueil exerce, pour que les numéros cités plus haut gardent un sens une fois le recueil retiré. Ni énoncé, ni montant, ni corrigé : la situation et les règles qu'elle met en jeu. Ces situations peuvent servir de trame à des cas d'école écrits avec nos propres chiffres, recalculés sur les sources officielles (voir `tests/golden.rs`).
+
+| Cas | Situation | Règles en jeu (lots) |
+|---|---|---|
+| 1 | Non-cadre à temps plein, primes de natures mêlées (ancienneté, résultat collectif, productivité individuelle, insalubrité) et avantage en nature ; brut sous le SMIC | complément différentiel SMIC (D), mutuelle forfaitaire, prévoyance sur le brut, forfait social (A, B), imputation de la réduction (B) |
+| 2 | Commercial payé par une commission à barème progressif sur le chiffre d'affaires | commission par tranches (D), mutuelle en % du PMSS, réduction cumulée (E) |
+| 3 | Absences autorisées non payées, relevées en heures et minutes | conversion en centièmes (F), retenue à l'horaire réel, mutuelle non proratisée (A), plafond proratisé (F6) |
+| 4 | Logement de fonction attribué en cours d'année, avec un loyer payé par le salarié | avantage en nature logement : pièces principales seules, valeur forfaitaire moins le loyer, reprise sur le net |
+| 5 | Temps partiel travaillant le samedi, congés payés posés sur N-1 et N | décompte en jours ouvrables, compteurs N-1 / N, dixième contre maintien (G) |
+| 6 | Arrêt maladie avec subrogation et maintien du net habituel | IJSS, subrogation, garantie du net, régularisation du brut |
+| 7 | CDD, absence non rémunérée encadrant un jour férié | non-paiement du férié (conventionnel, hors champ), plafond proratisé en jours calendaires (F6), prévoyance T1 / T2 |
+| 8 | Cadre au forfait jours qui démissionne en cours de mois | salaire au prorata des jours du forfait, régularisation des salaires versés (F), plafond proratisé |
+| 9 | Vente au salarié d'un produit de l'entreprise avec une forte remise | tolérance de 30 % sur la remise (J), régularisation positive de la réduction (E) |
+| 10 | Horaire en cycle de quatre semaines, avec un férié chômé | heures supp. sur la moyenne du cycle, férié chômé hors travail effectif (F5) |
+| 11 | Une journée d'absence non rémunérée | retenue à l'horaire réel, plafond proratisé (F6) |
+| 12 | Cadre payé au-delà de 3 SMIC et du plafond | tranches T1 / T2, CET, prévoyance cadre, pas de réduction générale (C) |
+| 13 | Congés d'été, prime d'ancienneté retenue par l'entreprise, 13e mois exclu, férié dans la période | dixième sur la référence admise, férié non décompté (D, G) |
+| 14 | Rappel de salaire d'une année précédente et dommages-intérêts fixés par les prud'hommes | taux et plafond de la période d'emploi, régime des dommages-intérêts, taux neutre (H) |
+| 15 | Repas à la cantine, ordinateur fourni, 1er mai travaillé | avantages en nature repas et outils numériques, férié travaillé (F2), mutuelle plafonnée en % du PMSS (A) |
+| 16 | Contrat de 38 heures par semaine | heures supp. structurelles, taux horaire d'un salaire forfaitaire (F) |
+| 17 | Heures supp. variables selon les semaines, véhicule de fonction | relevé hebdomadaire +25 / +50 % (F1), avantage en nature véhicule, CSG sur heures supp. (E2) |
+| 18 | Heures supp. avec prime de dimanche, prime d'ancienneté et prime exceptionnelle | assiette du taux des heures supp. (D) |
+| 19-20 | Cadre au forfait jours, absence non rémunérée à cheval sur deux mois, accord de lissage | salaire journalier du forfait, plafond conventionnel de la retenue (F3) |
+| 21 | Congés payés d'un commercial payé à la commission | commissions exclues du maintien selon l'accord, dixième (D, G) |
+| 22 | Astreinte avec intervention, déplacement et permanence | travail effectif majoré comme des heures supp. (F4) |
+| 23 | Mois exceptionnel après un mois faible | régularisation progressive des tranches et de la CET (E) |
+| 24 | Semaine avec un férié que la convention assimile à du travail effectif | férié compté dans le décompte hebdomadaire des heures supp. (F2) |
+| 25 | Salarié au SMIC avec titres-restaurant, taux de PAS non transmis | part patronale exonérée et excédent, part salariale sur le net, taux neutre (I) |
+| 26 | CDD de moins de deux mois, dispense de mutuelle | abattement du PAS d'un demi-SMIC (contrat court), dispense (A) |
+| 27 | Cadre au-delà du plafond, mutuelle en % du brut plafonné à la T1 | T1 / T2, CET (C), assiette de la mutuelle (A) |
+| 28 | Démission en fin de mois avec 13e mois et congés restants | 13e mois proratisé (D), indemnité compensatrice de congés (G, H) |
+| 29 | Saisie administrative à tiers détenteur sur un salaire de cadre | barème de saisie par tranches sur le net après impôt (I) |
+| 30 | Temps partiel avec heures complémentaires et acompte en cours de mois | heures compl. +10 % dans le dixième, +25 % au-delà (F1), acompte (I) |
+| 31 | Fin de CDD non renouvelé | indemnité compensatrice de congés, indemnité de précarité (H) |
+| 32 | Comité social et économique qui finance une part de la prévoyance | participation du CSE dans le forfait social et l'assiette CSG (A, B) |
+| 33 | Gérant minoritaire de SARL, sans contrat de travail | contributions non dues, pas de réduction, prévoyance cadre (J) |
+| 34 | Départ volontaire à la retraite avec préavis dispensé | indemnité de départ (CSG sans abattement), préavis, régularisation de la réduction et des tranches (E, H) |
+| 35 | Absence pour grève, remboursement des transports | mention interdite (J), retenue à l'horaire réel, plafond proratisé, transport au net (I) |
+| 36 | Rupture conventionnelle en début de mois | indemnité et son régime, net social, plafond proratisé (H) |

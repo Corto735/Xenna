@@ -1272,8 +1272,11 @@ pub struct HeuresSupResult {
 
 /// Contrat collectif de protection sociale complémentaire (santé ou
 /// prévoyance). `assiette` : "forfait" (montants en euros par mois), "pmss",
-/// "brut", "t1" (0 à 1 plafond) ou "t2" (tranche B, 1 à 4 plafonds) ; `sal`
-/// et `pat` : montants (forfait) ou taux en fraction (« 0.0150 »).
+/// "brut", "t1" (0 à 1 plafond), "t2" (tranche B, 1 à 4 plafonds) ou "t1_t2"
+/// (deux taux : `sal`/`pat` sur la tranche 1, `sal_t2`/`pat_t2` sur la
+/// tranche B) ; `sal` et `pat` : montants (forfait) ou taux en fraction
+/// (« 0.0150 »). Mutuelle seulement : "dispense" = dispense d'adhésion, pas
+/// de cotisation (service-public F20740, F33754).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ContratCollectif {
     pub assiette: String,
@@ -1281,4 +1284,8 @@ pub struct ContratCollectif {
     pub sal: String,
     #[serde(default)]
     pub pat: String,
+    #[serde(default)]
+    pub sal_t2: String,
+    #[serde(default)]
+    pub pat_t2: String,
 }

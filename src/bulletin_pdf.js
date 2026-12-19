@@ -51,7 +51,7 @@ const GROUPES_ADAPTE = [
   { titre: 'Santé', postes: [
     { lbl: 'Sécurité Sociale - Mal. Mat. Inval. Décès',
       codes: ['SS_MALADIE', 'ALSACE_MOSELLE_MALADIE'], fusion: true },
-    { lbl: 'Complémentaire - Incap. Inval. Décès', codes: ['PREVOYANCE_CADRE_MIN', 'PREVOYANCE_CONV'] },
+    { lbl: 'Complémentaire - Incap. Inval. Décès', codes: ['PREVOYANCE_CADRE_MIN', 'PREVOYANCE_CONV', 'PREVOYANCE_CONV_T2'] },
     { lbl: 'Complémentaire santé', codes: ['MUTUELLE'] },
   ] },
   { titre: 'Accidents du travail & mal. professionnelles', seul: true, postes: [
@@ -101,7 +101,7 @@ const GROUPES_RENOVE = [
     { lbl: 'Sécurité Sociale Maladie Maternité Invalidité Décès',
       codes: ['SS_MALADIE', 'ALSACE_MOSELLE_MALADIE'], fusion: true },
     { lbl: 'Accidents du travail & maladies professionnelles', codes: ['AT_MP'] },
-    { lbl: 'Complémentaire incapacité invalidité décès', codes: ['PREVOYANCE_CONV'] },
+    { lbl: 'Complémentaire incapacité invalidité décès', codes: ['PREVOYANCE_CONV', 'PREVOYANCE_CONV_T2'] },
     { lbl: 'Complémentaire frais de santé', codes: ['MUTUELLE'] },
   ] },
   { titre: 'Retraite', postes: [
@@ -395,6 +395,9 @@ export function composerBulletinPdf(b, opt = {}) {
       lignes.forEach(l => L.push(l));
     }
   }
+
+  // Dispense d'adhésion à la complémentaire santé : mention sans montant.
+  if (b.salarie?.mutuelle?.assiette === 'dispense') L.push({ libelle: 'Complémentaire santé : dispense d\'adhésion' });
 
   const somme = (codes, champ) => cots.filter(c => codes.includes(c.code))
     .reduce((s, c) => s + _n(c[champ]), 0);

@@ -1679,8 +1679,9 @@ const BASE_FORMULES = {
   CSG_DEDUCTIBLE:       'Salaire brut × 98,25 % (abattement pour frais professionnels, limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées (CSS art. L136-1-1)',
   CSG_NON_DEDUCTIBLE:   'Salaire brut × 98,25 % (abattement limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées',
   CRDS:                 'Salaire brut × 98,25 % (abattement limité à 4 PMSS)  +  prévoyance patronale  −  heures supp./compl. exonérées',
-  MUTUELLE:             'Forfait en euros, ou taux × PMSS ou brut, selon le contrat',
+  MUTUELLE:             'Forfait en euros, ou taux × PMSS, brut ou tranche 1, selon le contrat',
   PREVOYANCE_CONV:      'Taux × brut, tranche 1 ou tranche B (1 à 4 PMSS), ou forfait, selon le contrat',
+  PREVOYANCE_CONV_T2:   'Taux de tranche B × (brut − PMSS), dans la limite de 3 PMSS',
   CSG_CRDS_HS:          'Heures supp./compl. exonérées d\'impôt × 98,25 %  — CSG et CRDS non déductibles (CGI art. 154 quinquies)',
   AGIRC_ARRCO_T1:       'min(Salaire brut, PMSS)  — Tranche 1 (entre 0 et 1 PMSS)',
   AGIRC_ARRCO_CEG_T1:   'min(Salaire brut, PMSS)  — Tranche 1',
@@ -3214,7 +3215,8 @@ function buildAlertes(b) {
     solidarite_date: 'al.sol_date', solidarite_1er_mai: 'al.sol_mai', solidarite_forfait: 'al.sol_forfait',
     solidarite_deja: 'al.sol_deja', solidarite_releve: 'al.sol_releve', solidarite_amenagement: 'al.sol_amen',
     solidarite_sans_releve: 'al.sol_sans_releve', solidarite_semaine: 'al.sol_semaine',
-    solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela' };
+    solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela',
+    mutuelle_dispense: 'al.mut_dispense' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -4583,7 +4585,7 @@ async function calculate(source) {
 const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'ccn', 'ccn-classe', 'be-region',
   'ca-province', 'us-state', 'emirati-national', 'inde-regime', 'steuerklasse',
   'kinderlos', 'kirchenmitglied', 'land', 'assujetti-is', 'canton', 'tarif-is',
-  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court'];
+  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'prev-sal2', 'prev-pat2', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court'];
 // Le bureau ne sert pas de lien partageable : on renvoie vers le site public.
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
@@ -4764,6 +4766,8 @@ function _restaurerDepuisLien() {
     const defaut = _lienDefaut(el);
     _lienPoser(el, q.has(cle) ? q.get(cle) : (el.type === 'checkbox' ? (defaut ? '1' : '') : defaut));
   });
+  // Cases dévoilées par un choix (prévoyance à deux taux, mutuelle dispensée).
+  ['prev-assiette', 'mut-assiette'].forEach(k => syncParam(k, document.getElementById(`d-${k}`)?.value || ''));
   _esatRestauration = false;
 
   // APPLIQUER décochée le temps de poser l'ETP : le brut du lien fait foi, il
@@ -5894,7 +5898,7 @@ function _paramsSaisis() {
     tauxAt:     _tauxEntrepriseSaisi(val('taux-at'), 30),
     tauxVm:     _tauxEntrepriseSaisi(val('taux-vm'), 5),
     mutuelle:   _contratSaisi(val('mut-assiette'), val('mut-sal'), val('mut-pat')),
-    prevoyance: _contratSaisi(val('prev-assiette'), val('prev-sal'), val('prev-pat')),
+    prevoyance: _contratSaisi(val('prev-assiette'), val('prev-sal'), val('prev-pat'), val('prev-sal2'), val('prev-pat2')),
     pasZone:    ['grm', 'gm'].includes(val('pas-zone')) ? val('pas-zone') : 'metropole',
     contratCourt: !!document.getElementById('d-contrat-court')?.checked,
     hsStruct,
@@ -5916,11 +5920,18 @@ const EFFECTIF_TRANCHES = { moins20: '10', '20_249': '20', '250p': '250' };
 // Arrondi au millième de point : un float brut enverrait 0.07400000000000001.
 // Contrat collectif (mutuelle, prévoyance) : forfait en euros, sinon taux saisi
 // en % et envoyé en fraction. Rien de saisi : null.
-function _contratSaisi(assiette, sal, pat) {
+// « dispense » (mutuelle) : dispense d'adhésion, aucune cotisation. « t1_t2 »
+// (prévoyance) : un taux sur la tranche 1, un autre sur la tranche B.
+function _contratSaisi(assiette, sal, pat, sal2, pat2) {
   if (!assiette) return null;
+  if (assiette === 'dispense') return { assiette };
   const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) && x >= 0 ? x : 0; };
   const conv = x => assiette === 'forfait' ? x.toFixed(2) : (Math.round(x * 1000) / 100000).toFixed(5);
   const s = n(sal), p = n(pat);
+  if (assiette === 't1_t2') {
+    const s2 = n(sal2), p2 = n(pat2);
+    return s + p + s2 + p2 > 0 ? { assiette, sal: conv(s), pat: conv(p), sal_t2: conv(s2), pat_t2: conv(p2) } : null;
+  }
   return s + p > 0 ? { assiette, sal: conv(s), pat: conv(p) } : null;
 }
 
@@ -6914,6 +6925,14 @@ window.syncParam = function(paramName, value) {
     }
   });
   if (paramName === 'ccn') _majClasseCcn(value);
+  // Prévoyance à deux taux : les cases de la tranche B n'apparaissent qu'alors.
+  // Mutuelle dispensée : pas de taux à saisir.
+  if (paramName === 'prev-assiette') ['d', 'm'].forEach(p => {
+    const r = document.getElementById(`${p}-prev-t2-row`); if (r) r.hidden = value !== 't1_t2';
+  });
+  if (paramName === 'mut-assiette') ['d', 'm'].forEach(p => ['mut-sal', 'mut-pat'].forEach(k => {
+    const e = document.getElementById(`${p}-${k}`); if (e) e.hidden = value === 'dispense';
+  }));
 };
 
 // ── Classement conventionnel (IDCC 0016) ─────────────────────────────────────
