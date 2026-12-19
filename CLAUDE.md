@@ -154,7 +154,7 @@ Rates, ceilings (SMIC, PMSS), and employer organisations are stored in SQLite wi
 - **Fillon reduction** — calculated monthly then regularized annually; the annualization logic in `annee.rs` is intentionally non-trivial
 - **PMSS / SMIC** — historical ceiling values stored per date in the DB; always fetch from `ContextPaie`, never hardcode
 - **Cotisations** are split between salariale (employee) and patronale (employer); both appear on the bulletin
-- **Relevé d'heures (lot F)** — `calculs/temps_travail.rs` : une durée par semaine civile (« 38h30 »), convertie en centièmes et découpée (+25/+50 % au-delà de 35 h, les structurelles prenant les premiers rangs ; +10 % dans le dixième, +25 % jusqu'au tiers pour un temps partiel). Appliqué en tête de `generer_bulletin` : il REMPLACE les heures saisies par taux. Les limites légales (dixième sans accord, tiers, durée légale atteinte, semaine sous l'horaire) sont des alertes, jamais des refus. Horaire du contrat = 35 h × ETP. Pas encore dans le lien partageable (les options de ligne n'y sont pas)
+- **Relevé d'heures (lot F)** — `calculs/temps_travail.rs` : une durée par semaine civile (« 38h30 »), convertie en centièmes et découpée (+25/+50 % au-delà de 35 h, les structurelles prenant les premiers rangs ; +10 % dans le dixième, +25 % jusqu'au tiers pour un temps partiel). Appliqué en tête de `generer_bulletin` : il REMPLACE les heures saisies par taux. Les limites légales (dixième sans accord, tiers, durée légale atteinte, semaine sous l'horaire) sont des alertes, jamais des refus. Horaire du contrat = 35 h × ETP
 - **Jours fériés (lot F2)** — `calculs/feries.rs` : calendrier des 11 fêtes légales (L3133-1) + Vendredi saint et 26 décembre en Alsace-Moselle (L3134-13), fêtes mobiles par le comput de Pâques. Un férié TRAVAILLÉ (ligne du menu « + ») devient un élément `FERIE_<date>` de nature « autre » posé dans le brut en tête de `generer_bulletin` : 1er mai = indemnité égale au salaire des heures (L3133-6) ; autre férié = majoration d'accord saisie, sinon rien et une alerte. Idempotent (les `FERIE_` sont retirés avant recalcul). Le férié chômé sans ancienneté de 3 mois se saisit comme une absence ; la règle veille/lendemain est conventionnelle, donc absente
 - **Forfait jours (lot F3)** — `calculs/forfait_jours.rs` : ligne « Forfait jours » du menu « + » (jours, rachetés du mois, majoration, valeur du jour). Appliqué en tête de `generer_bulletin`, AVANT fériés et relevé : écarte heures supp./compl./structurelles et relevé (L3121-62), pose l'élément `FORFAIT_RACHAT` (nature « autre ») = jours × valeur × (1 + maj), majoration 10 % par défaut (L3121-59), valeur = base × 12 ÷ jours sauf saisie (usage, signalé). Alertes 218 / 235 / majoration < 10 %. Le PDF imprime « Forfait annuel en jours : N jours » (R3243-1). Une absence hors congés payés se retient par jour ouvré au salaire mensuel × 12 ÷ (jours du forfait + 25 + fériés en semaine) (`absence::jours_payes_forfait`) : `generer_bulletin` pose `AbsenceInput::jours_forfait` (serde skip), qui remplace la méthode saisie ; alerte `forfait_absence`. Régime social du rachat et prorata d'entrée/sortie : non faits
 - **Astreintes (lot F4)** — `calculs/astreintes.rs` : ligne « Astreinte » du menu « + » (heures, contrepartie €, repos h, interventions par semaine i0…i5). Appliquée après le forfait jours, avant fériés et relevé : élément `ASTREINTE` (nature « autre ») = contrepartie saisie, jamais inventée (L3121-11/12) ; interventions = travail effectif (L3121-9) AJOUTÉES aux semaines du relevé (sans relevé : semaine = horaire du contrat + intervention), une seule fois (`integre`, serde skip). Heures saisies par taux sans relevé : interventions non payées + alerte (un relevé créé les remplacerait). Forfait jours : interventions écartées
@@ -208,6 +208,18 @@ tout. Rien n'y est déduit automatiquement : une date de
 dernière modification en base ne prouve pas qu'un taux stable a été revérifié.
 Le `match` est exhaustif (un pays ajouté sans veille ne compile pas), et
 `fiabilite.rs` exige qu'un pays en retard sur l'année du relevé déclare ses lacunes.
+
+## Lien partageable — fragment `#brut=…`
+
+`_construireFragment` / `_restaurerDepuisLien` (`src/main.js`). Chaque ligne du
+menu « + » s'écrit `type:montant[:clé=valeur;clé=valeur]` dans `rem` : elle part
+si elle a un montant OU des options (`l.opt` : semaines du relevé, date d'un
+férié, jours d'un forfait, astreinte, aménagement, avantages en nature, lignes
+après le net). Dans une valeur, `% , : ; = & # +` et les blancs sont échappés
+(`_lienOptEnc`), vrai/faux s'écrivent `~t`/`~f` ; clés `\w{1,12}`, 30 options
+et 60 caractères par valeur au plus. Les compteurs de congés payés saisis
+partent dans `cp` (même écriture). **Qui ajoute un type de ligne l'ajoute à
+`_lienRemTypeValide`**, sinon le lien le perd en silence.
 
 ## Pays côté front — table `PAYS`, devise de saisie
 

@@ -4583,7 +4583,35 @@ const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'cc
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
 // Fonction et non constante : HEURE_TYPES est déclaré plus bas dans le module.
-const _lienRemTypeValide = t => _estPrime(t) || _estHeure(t) || _estFrais(t);
+const _lienRemTypeValide = t => _estPrime(t) || _estHeure(t) || _estFrais(t) || _estAN(t) || _estApres(t)
+  || _estReleve(t) || _estFerie(t) || _estForfait(t) || _estAstreinte(t) || _estAmenagement(t);
+
+// Options d'une ligne du menu « + » (semaines d'un relevé, date d'un férié,
+// jours d'un forfait…) : « type:montant:clé=valeur;clé=valeur ». Dans une
+// valeur, les séparateurs sont échappés (%XX) ; vrai/faux s'écrivent ~t/~f.
+// Bornes : 30 options par ligne, 60 caractères par valeur.
+const _LIEN_OPT_CLE = /^\w{1,12}$/;
+const _lienOptEnc = v => String(v).slice(0, 60).replace(/[%,:;=&#+\s]/g,
+  c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+function _lienOpts(opt) {
+  return Object.entries(opt || {})
+    .filter(([k, v]) => _LIEN_OPT_CLE.test(k) && v !== '' && v != null && typeof v !== 'object')
+    .slice(0, 30)
+    .map(([k, v]) => `${k}=${v === true ? '~t' : v === false ? '~f' : _lienOptEnc(v)}`)
+    .join(';');
+}
+function _lienLireOpts(txt) {
+  const opt = {};
+  for (const paire of (txt || '').split(';').slice(0, 30)) {
+    const i = paire.indexOf('=');
+    if (i < 1) continue;
+    const k = paire.slice(0, i), brut = paire.slice(i + 1);
+    if (!_LIEN_OPT_CLE.test(k)) continue;
+    if (brut === '~t' || brut === '~f') { opt[k] = brut === '~t'; continue; }
+    try { opt[k] = decodeURIComponent(brut).slice(0, 60); } catch { /* valeur abîmée : ignorée */ }
+  }
+  return opt;
+}
 
 // Valeur par défaut d'un champ, lue dans le HTML : seul ce qui s'en écarte part
 // dans le lien, pour qu'il reste court et lisible.
@@ -4609,8 +4637,10 @@ function _lienPaysActif() {
 }
 
 // Le fragment admet « : » et « , » sans échappement (RFC 3986) : on les garde
-// lisibles dans les listes (rem=prime:150,hs25:4).
-const _lienEnc = v => encodeURIComponent(v).replace(/%3A/gi, ':').replace(/%2C/gi, ',');
+// lisibles dans les listes (rem=prime:150,hs25:4), ainsi que « ; » et « = »
+// des options de ligne (rem=releve::s0=38h30;s1=40).
+const _lienEnc = v => encodeURIComponent(v).replace(/%3A/gi, ':').replace(/%2C/gi, ',')
+  .replace(/%3B/gi, ';').replace(/%3D/gi, '=');
 
 function _construireFragment() {
   const p = [];
@@ -4630,11 +4660,20 @@ function _construireFragment() {
   const etp = document.getElementById('d-etp')?.value;
   if (etp && parseFloat(etp) !== 100) p.push(['etp', etp]);
   if (document.getElementById('d-apply-brut-chk')?.checked) p.push(['ap', '1']);
-  const rem = _remLines.filter(l => parseFloat(l.amount) > 0).map(l => `${l.type}:${l.amount}`);
+  // Une ligne part si elle a un montant ou des options (relevé, férié,
+  // forfait jours, astreinte, aménagement n'ont pas de montant).
+  const rem = _remLines.map(l => {
+    const m = parseFloat(l.amount) > 0 ? String(l.amount) : '';
+    const o = _lienOpts(l.opt);
+    return m || o ? `${l.type}:${m}${o ? ':' + o : ''}` : null;
+  }).filter(Boolean);
   if (rem.length) p.push(['rem', rem.join(',')]);
   if (_absence?.active) {
     const a = _absence;
     p.push(['abs', [a.type, a.dateDebut, a.dateFin, a.methode, a.joursType].join(',')]);
+    // Compteurs de congés payés saisis (lot G), même écriture que les options.
+    const cp = a.type === 'conge' ? _lienOpts(a.cp) : '';
+    if (cp) p.push(['cp', cp]);
   }
   return p.map(([k, v]) => `${k}=${_lienEnc(v)}`).join('&');
 }
@@ -4737,11 +4776,16 @@ function _restaurerDepuisLien() {
   });
   _etpPrev = parseFloat(document.getElementById('d-etp').value) || 100;
 
-  _remLines = (q.get('rem') || '').split(',').map((s, i) => {
-    const [type, montant] = s.split(':');
+  _remLines = (q.get('rem') || '').split(',').slice(0, 40).map((s, i) => {
+    const [type, montant, opts] = s.split(':');
+    if (!_lienRemTypeValide(type)) return null;
     const m = parseFloat(montant);
-    return _lienRemTypeValide(type) && Number.isFinite(m) && m > 0
-      ? { id: `rl-lien-${i}`, type, amount: String(m) } : null;
+    const opt = _lienLireOpts(opts);
+    const aMontant = Number.isFinite(m) && m > 0;
+    if (!aMontant && !Object.keys(opt).length) return null;
+    const l = { id: `rl-lien-${i}`, type, amount: aMontant ? String(m) : '' };
+    if (Object.keys(opt).length) l.opt = opt;
+    return l;
   }).filter(Boolean);
 
   const abs = (q.get('abs') || '').split(',');
@@ -4750,6 +4794,9 @@ function _restaurerDepuisLien() {
   if ((abs.length === 5 || abs.length === 6) && abs.every(v => /^[\w-]+$/.test(v))) {
     const [type, dateDebut, dateFin, methode, joursType] = abs;
     _absence = { active: true, type, dateDebut, dateFin, methode, joursType };
+    const cp = Object.fromEntries(Object.entries(_lienLireOpts(q.get('cp')))
+      .filter(([k, v]) => CP_CHAMPS.includes(k) && typeof v === 'string'));
+    if (type === 'conge' && Object.keys(cp).length) _absence.cp = cp;
   } else {
     _absence = null;
   }
