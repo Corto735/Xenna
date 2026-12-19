@@ -427,6 +427,10 @@ pub struct Salarie {
     /// (crate::calculs::amenagement). Remplace relevé et heures par taux.
     #[serde(default)]
     pub amenagement: Option<crate::calculs::amenagement::Amenagement>,
+    /// Lot F7 — journée de solidarité du mois (France privé) : heures non
+    /// rémunérées retirées du relevé (crate::calculs::solidarite).
+    #[serde(default)]
+    pub solidarite: Option<crate::calculs::solidarite::Solidarite>,
 }
 
 fn etp_default() -> f64 { 100.0 }

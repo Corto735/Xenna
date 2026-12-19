@@ -129,6 +129,7 @@ pub fn controler(s: &Salarie, assiettes: Option<&AssiettesResult>, ctx: &Context
     alertes.extend(forfait_jours(s));
     alertes.extend(astreinte(s));
     alertes.extend(amenagement(s));
+    alertes.extend(solidarite(s));
     alertes
 }
 
@@ -208,6 +209,75 @@ fn amenagement(s: &Salarie) -> Vec<Alerte> {
                 "Code du travail, art. L3121-44 et L3121-45",
                 vec![("max", max_sans_accord.to_string()), ("semaines", n.to_string())]);
         }
+    }
+    out
+}
+
+/// Alertes de la journée de solidarité (crate::calculs::solidarite).
+fn solidarite(s: &Salarie) -> Vec<Alerte> {
+    use super::solidarite::{limite, Traitement};
+    let Some(j) = s.solidarite.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut pousser = |code: &str, niveau: &str, titre: &str, texte: String, source: &str, valeurs: Vec<(&str, String)>| {
+        out.push(Alerte {
+            code: code.into(),
+            valeurs: valeurs.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            niveau: niveau.into(), titre: titre.into(), texte, source: source.into(),
+        });
+    };
+    let h = fr(j.non_payees);
+    match j.traitement {
+        Traitement::Aucun => {}
+        Traitement::DateInvalide => pousser("solidarite_date", "alerte", "Journée de solidarité sans date",
+            "Saisissez la date de la journée de solidarité : rien n'est appliqué sans elle.".into(),
+            "Code du travail, art. L3133-7", vec![]),
+        Traitement::PremierMai => pousser("solidarite_1er_mai", "alerte", "Le 1er mai ne peut pas être la journée de solidarité",
+            "Un jour férié précédemment chômé peut être retenu, sauf le 1er mai : rien n'est retiré, l'indemnité \
+             du 1er mai travaillé reste due.".into(),
+            "Code du travail, art. L3133-11 et L3133-6", vec![]),
+        Traitement::Forfait => pousser("solidarite_forfait", "info", "Journée de solidarité en forfait jours",
+            "En forfait jours, la journée de solidarité ne donne pas lieu à rémunération dans la limite de la valeur \
+             d'une journée : le salaire mensuel ne bouge pas.".into(),
+            "Code du travail, art. L3133-8", vec![]),
+        Traitement::Deja => pousser("solidarite_deja", "info", "Journée de solidarité déjà accomplie cette année",
+            "Le salarié a déjà accompli la journée de solidarité chez un autre employeur : les heures de ce jour sont \
+             rémunérées en plus, s'imputent sur le contingent d'heures supplémentaires ou sur les heures \
+             complémentaires et ouvrent une contrepartie en repos. Il peut refuser sans faute. Rien n'est retiré : \
+             saisissez ces heures dans le relevé pour qu'elles soient payées.".into(),
+            "Code du travail, art. L3133-10", vec![]),
+        Traitement::Releve => pousser("solidarite_releve", "info", "Journée de solidarité retirée du relevé",
+            format!("{h} h retirées de la semaine {} du relevé : elles ne sont pas payées, ne comptent ni en heures \
+                     supplémentaires ou complémentaires ni sur le contingent, et n'ouvrent pas de repos compensateur \
+                     (limite : {} h).", j.semaine_retenue, fr(limite(s.etp))),
+            "Code du travail, art. L3133-8 et L3133-9",
+            vec![("heures", h.clone()), ("semaine", j.semaine_retenue.to_string()), ("limite", fr(limite(s.etp)))]),
+        Traitement::Amenagement => pousser("solidarite_amenagement", "info", "Journée de solidarité retirée de la période",
+            format!("{h} h retirées de la semaine {} du mois dans l'aménagement : elles ne sont pas payées et ne \
+                     comptent pas en heures supplémentaires.", j.semaine_retenue),
+            "Code du travail, art. L3133-8 et L3133-9",
+            vec![("heures", h.clone()), ("semaine", j.semaine_retenue.to_string())]),
+        Traitement::SansReleve => pousser("solidarite_sans_releve", "info", "Journée de solidarité sans relevé",
+            format!("Sans relevé d'heures, le salaire mensuel ne bouge pas : les {h} h ne sont pas payées. Des heures \
+                     supplémentaires ou complémentaires saisies par taux ne doivent pas les inclure."),
+            "Code du travail, art. L3133-8 et L3133-9", vec![("heures", h.clone())]),
+        Traitement::SemaineInconnue => pousser("solidarite_semaine", "alerte", "Semaine de la journée de solidarité introuvable",
+            "Le jour ne tombe dans aucune semaine saisie (semaine 1 = celle qui contient le 1er du mois de paie) : \
+             indiquez la semaine. Rien n'est retiré.".into(),
+            "Code du travail, art. L3133-8", vec![]),
+    }
+    if j.ferie_retire > Decimal::ZERO {
+        let r = fr(j.ferie_retire);
+        pousser("solidarite_ferie", "info", "Férié travaillé le jour de solidarité",
+            format!("{r} h du férié travaillé ne sont pas majorées : ce sont les heures de la journée de solidarité, \
+                     qui ne donnent pas lieu à rémunération. Le texte ne vise pas la majoration en propre : c'est la \
+                     lecture retenue par le simulateur."),
+            "Code du travail, art. L3133-8 et L3133-11", vec![("heures", r)]);
+    }
+    if j.au_dela > Decimal::ZERO {
+        let a = fr(j.au_dela);
+        pousser("solidarite_au_dela", "info", "Heures au-delà de la journée de solidarité",
+            format!("Au-delà de {} h, les {a} h restantes de ce jour sont payées comme toute heure de la semaine.", fr(limite(s.etp))),
+            "Code du travail, art. L3133-8", vec![("heures", a), ("limite", fr(limite(s.etp)))]);
     }
     out
 }

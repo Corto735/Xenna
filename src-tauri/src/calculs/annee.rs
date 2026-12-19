@@ -316,7 +316,7 @@ fn salarie_du_mois(m: &MoisAnnee, statut: &Statut, etp: f64, effectif: &Option<S
         inde_regime: None,
         emirati_national: None,
         taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
-        elements: m.elements.clone(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None,
+        elements: m.elements.clone(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None,
     }
 }
 

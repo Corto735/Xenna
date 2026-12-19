@@ -78,7 +78,7 @@ fn salarie(base: &str, etp: f64) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None,
     }
 }
 
@@ -454,5 +454,78 @@ async fn amenagement_pluri_hebdomadaire() {
     s.amenagement = Some(cycle(true));
     let b = generer_bulletin(s, &ctx, None);
     assert!(b.alertes.iter().any(|a| a.code == "amen_temps_partiel"));
+    nettoyer(&path);
+}
+
+/// Lot F7 — journée de solidarité (L3133-8 à L3133-11) : heures non payées
+/// retirées du relevé et de la majoration du férié, mention sans montant.
+#[tokio::test]
+async fn journee_de_solidarite() {
+    use xenna_paie_lib::calculs::feries::FerieTravaille;
+    use xenna_paie_lib::calculs::forfait_jours::ForfaitJours;
+    use xenna_paie_lib::calculs::solidarite::Solidarite;
+    use xenna_paie_lib::calculs::temps_travail::ReleveHeures;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-05-31")).await.unwrap();
+    let codes = |b: &xenna_paie_lib::models::Bulletin| b.alertes.iter().map(|a| a.code.clone()).collect::<Vec<_>>();
+    // Lundi de Pentecôte 2026 = 25 mai, semaine 5 du mois (1er mai = vendredi).
+    let jour = |heures: Option<&str>| Solidarite { date: "2026-05-25".into(), heures: heures.map(Into::into), ..Default::default() };
+    let releve = || ReleveHeures { semaines: vec!["35".into(); 4].into_iter().chain(["43".to_string()]).collect() };
+
+    // Temps plein : semaine 5 à 43 h dont 8 h ce jour → 7 h non payées, 1 h à +25 %.
+    let mut s = salarie("3000.00", 100.0);
+    s.releve_heures = Some(releve());
+    s.solidarite = Some(jour(Some("8h")));
+    let b = generer_bulletin(s, &ctx, None);
+    let hs = b.heures_sup.as_ref().expect("heures supp.");
+    assert_eq!(hs.h_supp_25, 1.0);
+    let th = taux_horaire(dec!(3000), dec!(100));
+    assert_eq!(b.brut, dec!(3000) + (th * dec!(1.25)).round_dp(2));
+    let c = codes(&b);
+    assert!(c.contains(&"solidarite_releve".into()) && c.contains(&"solidarite_au_dela".into()), "{c:?}");
+    assert_eq!(b.salarie.solidarite.as_ref().unwrap().mention.as_deref(),
+        Some("Journée de solidarité du 25/05/2026 : 7 h non rémunérées (C. trav. L3133-8)"));
+    // Rejouer ne retire pas deux fois.
+    let b2 = generer_bulletin(b.salarie.clone(), &ctx, None);
+    assert_eq!(b2.brut, b.brut);
+
+    // Temps partiel 80 % : limite 5,6 h ; relevé 28 h + 5,6 h → aucune heure compl.
+    let mut s = salarie("2000.00", 80.0);
+    s.releve_heures = Some(ReleveHeures { semaines: vec!["".into(), "".into(), "".into(), "".into(), "33,6".into()] });
+    s.solidarite = Some(jour(None));
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.heures_sup.as_ref().map_or(0.0, |h| h.h_comp_10 + h.h_comp_25), 0.0);
+    assert_eq!(b.brut, dec!(2000));
+
+    // Sans relevé : brut inchangé, alerte. Férié saisi le même jour avec 100 % :
+    // 7 h sur 8 retirées de la majoration.
+    let mut s = salarie("3000.00", 100.0);
+    s.feries_travailles = vec![FerieTravaille { date: "2026-05-25".into(), heures: "8h".into(), majoration: Some("100".into()) }];
+    s.solidarite = Some(jour(Some("8h")));
+    let b = generer_bulletin(s, &ctx, None);
+    let th = taux_horaire(dec!(3000), dec!(100));
+    assert_eq!(b.brut, dec!(3000) + th.round_dp(2));
+    let c = codes(&b);
+    assert!(c.contains(&"solidarite_sans_releve".into()) && c.contains(&"solidarite_ferie".into()), "{c:?}");
+
+    // Déjà accomplie ailleurs (L3133-10) : rien n'est retiré.
+    let mut s = salarie("3000.00", 100.0);
+    s.releve_heures = Some(releve());
+    s.solidarite = Some(Solidarite { deja_accomplie: true, ..jour(Some("8h")) });
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.heures_sup.as_ref().unwrap().h_supp_25, 8.0);
+    assert!(codes(&b).contains(&"solidarite_deja".into()));
+    assert!(b.salarie.solidarite.as_ref().unwrap().mention.is_none());
+
+    // 1er mai : refusé (L3133-11). Forfait jours : mention d'un jour.
+    let mut s = salarie("3000.00", 100.0);
+    s.solidarite = Some(Solidarite { date: "2026-05-01".into(), ..Default::default() });
+    assert!(codes(&generer_bulletin(s, &ctx, None)).contains(&"solidarite_1er_mai".into()));
+    let mut s = salarie("4360.00", 100.0);
+    s.forfait_jours = Some(ForfaitJours { jours: "218".into(), ..Default::default() });
+    s.solidarite = Some(jour(None));
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, dec!(4360));
+    assert!(b.salarie.solidarite.as_ref().unwrap().mention.as_deref().unwrap().contains("1 jour"));
     nettoyer(&path);
 }

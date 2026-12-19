@@ -5,6 +5,7 @@ pub mod temps_travail;
 pub mod feries;
 pub mod forfait_jours;
 pub mod astreintes;
+pub mod solidarite;
 pub mod amenagement;
 pub mod conges_payes;
 pub mod cotisations;

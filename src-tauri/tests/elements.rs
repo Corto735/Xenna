@@ -78,7 +78,7 @@ fn salarie(base: &str, elements: Vec<ElementRemuneration>) -> Salarie {
         inde_regime: None,
         emirati_national: None,
         taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None,
-        elements, sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None,
+        elements, sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None,
     }
 }
 

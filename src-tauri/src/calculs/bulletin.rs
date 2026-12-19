@@ -57,6 +57,9 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
         super::forfait_jours::appliquer(&mut salarie);
         // Lot F4 — astreintes : interventions versées au relevé, indemnité.
         super::astreintes::appliquer(&mut salarie);
+        // Lot F7 — journée de solidarité : heures non payées retirées du
+        // relevé, de l'aménagement et de la majoration du férié.
+        super::solidarite::appliquer(&mut salarie, ctx.date_paie);
         super::feries::appliquer(&mut salarie);
         // Lot F5 — aménagement pluri-hebdomadaire : il prime sur le relevé.
         match super::amenagement::appliquer(&mut salarie) {
@@ -69,6 +72,7 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
         salarie.forfait_jours = None;
         salarie.astreinte = None;
         salarie.amenagement = None;
+        salarie.solidarite = None;
         None
     };
     // Lot F3 — forfait jours : une absence (hors congés payés) se retient au

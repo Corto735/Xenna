@@ -3210,7 +3210,11 @@ function buildAlertes(b) {
     astreinte_forfait: 'al.ast_forfait', astreinte_non_placee: 'al.ast_non_placee',
     amen_forfait: 'al.amen_forfait', amen_temps_partiel: 'al.amen_partiel', amen_remplace: 'al.amen_remplace',
     amen_en_cours: 'al.amen_en_cours', amen_majoration: 'al.amen_maj', amen_limite_hebdo: 'al.amen_lim_hebdo',
-    amen_limite_annuelle: 'al.amen_lim_an', amen_periode: 'al.amen_periode' };
+    amen_limite_annuelle: 'al.amen_lim_an', amen_periode: 'al.amen_periode',
+    solidarite_date: 'al.sol_date', solidarite_1er_mai: 'al.sol_mai', solidarite_forfait: 'al.sol_forfait',
+    solidarite_deja: 'al.sol_deja', solidarite_releve: 'al.sol_releve', solidarite_amenagement: 'al.sol_amen',
+    solidarite_sans_releve: 'al.sol_sans_releve', solidarite_semaine: 'al.sol_semaine',
+    solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -4495,6 +4499,7 @@ async function calculate(source) {
         forfait_jours: (!paysEtranger && !isFPT) ? getForfaitJours() : null,
         astreinte: (!paysEtranger && !isFPT) ? getAstreinte() : null,
         amenagement: (!paysEtranger && !isFPT) ? getAmenagement() : null,
+        solidarite: (!paysEtranger && !isFPT) ? getSolidarite() : null,
         // Heures supplémentaires/complémentaires : France privé uniquement. Le brut
         // de base (salaire_base) sert à dériver le taux horaire côté backend.
         salaire_base: _remBase.toString(),
@@ -4584,7 +4589,7 @@ const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
 // Fonction et non constante : HEURE_TYPES est déclaré plus bas dans le module.
 const _lienRemTypeValide = t => _estPrime(t) || _estHeure(t) || _estFrais(t) || _estAN(t) || _estApres(t)
-  || _estReleve(t) || _estFerie(t) || _estForfait(t) || _estAstreinte(t) || _estAmenagement(t);
+  || _estReleve(t) || _estFerie(t) || _estForfait(t) || _estAstreinte(t) || _estAmenagement(t) || _estSolidarite(t);
 
 // Options d'une ligne du menu « + » (semaines d'un relevé, date d'un férié,
 // jours d'un forfait…) : « type:montant:clé=valeur;clé=valeur ». Dans une
@@ -5371,7 +5376,7 @@ window.onTogglePays = function(pays, checked) {
     }
   });
   // Indemnités IDCC 0016 : France privé seulement.
-  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type) && !_estForfait(l.type) && !_estAstreinte(l.type) && !_estAmenagement(l.type));
+  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type) && !_estForfait(l.type) && !_estAstreinte(l.type) && !_estAmenagement(l.type) && !_estSolidarite(l.type));
   // ESAT : même périmètre ; en sortir rend le brut saisi avant.
   if (!isFrancePrive && document.getElementById('d-esat')?.checked) window.onToggleESAT('d', false);
   ['d-date', 'm-date'].forEach(id => {
@@ -5774,6 +5779,19 @@ function getAmenagement() {
     limite_hebdo: v('limite') || null, total_annuel: v('total') || null,
     limite_annuelle: v('limAn') || null, deja_payees: v('deja') || null };
 }
+// Lot F7 — journée de solidarité : date, heures faites ce jour, semaine du
+// relevé, déjà accomplie ailleurs (L3133-10). Le moteur (calculs/solidarite.rs)
+// retire les heures non payées (7 h × quotité, L3133-8) du relevé et de la
+// majoration d'un férié, et rend la mention du bulletin.
+const SOLIDARITE_TYPE = 'solidarite';
+const _estSolidarite = type => type === SOLIDARITE_TYPE;
+function getSolidarite() {
+  const l = _remLines.find(x => _estSolidarite(x.type));
+  if (!l) return null;
+  const o = l.opt || {};
+  const v = k => String(o[k] ?? '').trim();
+  return { date: v('date'), heures: v('heures') || null, semaine: v('semaine') || null, deja_accomplie: o.deja === true };
+}
 function getReleveHeures() {
   const l = _remLines.find(x => _estReleve(x.type));
   if (!l) return null;
@@ -5964,7 +5982,8 @@ function getRemOptions(etp) {
     { value: FERIE_TYPE, label: 'Jour férié travaillé' },
     { value: FORFAIT_TYPE, label: 'Forfait jours (convention annuelle)' },
     { value: ASTREINTE_TYPE, label: 'Astreinte' },
-    { value: AMENAGEMENT_TYPE, label: 'Aménagement sur plusieurs semaines (cycle, annualisation)' }] : [];
+    { value: AMENAGEMENT_TYPE, label: 'Aménagement sur plusieurs semaines (cycle, annualisation)' },
+    { value: SOLIDARITE_TYPE, label: 'Journée de solidarité' }] : [];
   return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...releve, ...common, ...avantages, ...frais, ...apres ];
 }
 
@@ -6177,6 +6196,7 @@ function _remLineHtml(l, opts, etp) {
   if (_estForfait(l.type)) return _remForfaitLineHtml(l, selOpts);
   if (_estAstreinte(l.type)) return _remAstreinteLineHtml(l, selOpts);
   if (_estAmenagement(l.type)) return _remAmenagementLineHtml(l, selOpts);
+  if (_estSolidarite(l.type)) return _remSolidariteLineHtml(l, selOpts);
   if (_estFrais(l.type)) {
     // Montant unitaire daté : celui du dernier bulletin calculé (backend).
     const lf = (lastBulletin?.frais_professionnels || []).find(f => f.code === FRAIS_TYPES[l.type].code);
@@ -6700,6 +6720,30 @@ function _remAmenagementLineHtml(l, selOpts) {
         <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, '') + `
       <div class="rem-an-opts">${mode}${generaux}</div>
       <div class="rem-an-opts">${semaines}</div>
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
+}
+
+// Ligne « Journée de solidarité » (lot F7). Pas de montant : la mention et le
+// traitement viennent du dernier bulletin (salarie.solidarite, alertes).
+function _remSolidariteLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const fld = (k, lbl, ph) => `<label class="rem-an-fld">${lbl}
+      <input type="text" inputmode="decimal" maxlength="8" size="6" value="${esc(String(o[k] ?? ''))}" placeholder="${ph}"
+      oninput="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  const etp = parseFloat(document.getElementById('d-etp')?.value) || 100;
+  const limite = (Math.round(7 * Math.min(etp, 100)) / 100).toLocaleString('fr-FR');
+  const champs = `<label class="rem-an-fld">Date
+      <input type="date" value="${esc(o.date || '')}" onchange="onRemAnOpt('${id}','date',this.value,true)"></label>`
+    + fld('heures', 'Heures faites ce jour', limite + 'h')
+    + fld('semaine', 'Semaine du relevé (vide = calculée)', '')
+    + `<label class="rem-an-fld"><input type="checkbox"${o.deja === true ? ' checked' : ''}
+      onchange="onRemAnOpt('${id}','deja',this.checked)"> déjà accomplie cette année chez un autre employeur</label>`;
+  const m = lastBulletin?.salarie?.solidarite?.mention;
+  const detail = `${m ? `${esc(m)}<br>` : ''}<span class="rem-h-base">Journée de travail non rémunérée (C. trav. L3133-7 et L3133-8) dans la limite de 7 h, au prorata pour un temps partiel ; ces heures ne sont ni des heures supplémentaires ou complémentaires ni imputées sur le contingent (L3133-9). Elles sont retirées de leur semaine du relevé ; sans relevé, le salaire ne bouge pas.</span>`;
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, '') + `
+      <div class="rem-an-opts">${champs}</div>
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
 }
 
