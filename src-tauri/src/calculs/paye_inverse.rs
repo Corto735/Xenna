@@ -88,6 +88,9 @@ fn bulletin_pour(brut: Decimal, salarie: &Salarie, ctx: &ContextPaie) -> Bulleti
     s.heures_struct_50 = 0.0;
     s.releve_heures = None;
     s.feries_travailles = Vec::new();
+    if let Some(f) = s.forfait_jours.as_mut() { f.rachetes = String::new(); }
+    s.astreinte = None;
+    s.amenagement = None;
     super::generer_bulletin(s, ctx, None)
 }
 

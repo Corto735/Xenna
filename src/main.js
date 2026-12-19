@@ -2195,7 +2195,9 @@ function buildAbsenceFormulaContent(which, a, b) {
         grp: `${fmt(baseRef * unites)}  ÷  ${div}  =  ${fmt(a.retenue)}`,
       }])}
       <div class="fm-base-note">Base : Brut mensuel plein${_modeSaisie === 'net' ? ' (reconstitué à partir du net saisi)' : ''}.
-      Méthode : ${esc(a.libelle)} — le diviseur dépend de la méthode de décompte choisie (jours du mois, 26 ouvrables, 21,67 ouvrés ou 151,67 h).</div>
+      Méthode : ${esc(a.libelle)} — ${/forfait/.test(a.libelle || '')
+        ? 'forfait jours : diviseur = jours payés de l\'année ÷ 12 (jours du forfait + 25 jours de congés + fériés en semaine), jours ouvrés d\'absence.'
+        : 'le diviseur dépend de la méthode de décompte choisie (jours du mois, 26 ouvrables, 21,67 ouvrés ou 151,67 h).'}</div>
       <table class="fm-calc">
         <tr><td>Brut mensuel</td><td class="fm-op">=</td><td class="fm-val c-base">${fmt(baseRef)}</td></tr>
         <tr><td>${enHeures ? `Heures d'absence (${a.jours_absence} j)` : `Jours d'absence comptés`}</td><td class="fm-op">×</td><td class="fm-val c-taux">${unites}</td></tr>
@@ -3199,7 +3201,16 @@ function buildAlertes(b) {
     ccn_sous_smic: 'al.ccn_smic', ccn_conforme: 'al.ccn_ok', ccn_inconnu: 'al.ccn_inconnu',
     sans_montant: 'al.sans_montant', releve_tiers: 'al.rel_tiers', releve_dixieme: 'al.rel_dixieme',
     releve_duree_legale: 'al.rel_legale', releve_sous_horaire: 'al.rel_sous',
-    ferie_date: 'al.ferie_date', ferie_sans_majoration: 'al.ferie_sans_maj' };
+    ferie_date: 'al.ferie_date', ferie_sans_majoration: 'al.ferie_sans_maj',
+    forfait_sans_jours: 'al.fj_sans_jours', forfait_218: 'al.fj_218', forfait_235: 'al.fj_235',
+    forfait_majoration: 'al.fj_maj', forfait_majoration_defaut: 'al.fj_maj_defaut',
+    forfait_valeur_jour: 'al.fj_valeur', forfait_heures: 'al.fj_heures',
+    forfait_temps_partiel: 'al.fj_partiel', forfait_absence: 'al.fj_absence',
+    astreinte_sans_contrepartie: 'al.ast_sans', astreinte_sans_releve: 'al.ast_releve',
+    astreinte_forfait: 'al.ast_forfait', astreinte_non_placee: 'al.ast_non_placee',
+    amen_forfait: 'al.amen_forfait', amen_temps_partiel: 'al.amen_partiel', amen_remplace: 'al.amen_remplace',
+    amen_en_cours: 'al.amen_en_cours', amen_majoration: 'al.amen_maj', amen_limite_hebdo: 'al.amen_lim_hebdo',
+    amen_limite_annuelle: 'al.amen_lim_an', amen_periode: 'al.amen_periode' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -4481,6 +4492,9 @@ async function calculate(source) {
         apres_net: (!paysEtranger && !isFPT) ? getApresNet() : null,
         releve_heures: (!paysEtranger && !isFPT) ? getReleveHeures() : null,
         feries_travailles: (!paysEtranger && !isFPT) ? getFeriesTravailles() : [],
+        forfait_jours: (!paysEtranger && !isFPT) ? getForfaitJours() : null,
+        astreinte: (!paysEtranger && !isFPT) ? getAstreinte() : null,
+        amenagement: (!paysEtranger && !isFPT) ? getAmenagement() : null,
         // Heures supplémentaires/complémentaires : France privé uniquement. Le brut
         // de base (salaire_base) sert à dériver le taux horaire côté backend.
         salaire_base: _remBase.toString(),
@@ -5310,7 +5324,7 @@ window.onTogglePays = function(pays, checked) {
     }
   });
   // Indemnités IDCC 0016 : France privé seulement.
-  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type));
+  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type) && !_estForfait(l.type) && !_estAstreinte(l.type) && !_estAmenagement(l.type));
   // ESAT : même périmètre ; en sortir rend le brut saisi avant.
   if (!isFrancePrive && document.getElementById('d-esat')?.checked) window.onToggleESAT('d', false);
   ['d-date', 'm-date'].forEach(id => {
@@ -5669,6 +5683,50 @@ function getFeriesTravailles() {
     return { date: o.date || '', heures: String(o.heures ?? '').trim(), majoration: String(o.maj ?? '').trim() || null };
   }).filter(f => f.date && f.heures);
 }
+// Lot F3 — convention de forfait en jours : nombre de jours, jours de repos
+// rachetés ce mois, majoration de l'avenant, valeur d'une journée. Le moteur
+// (calculs/forfait_jours.rs) écarte heures et relevé (L3121-62) et paie le rachat.
+const FORFAIT_TYPE = 'forfait_jours';
+const _estForfait = type => type === FORFAIT_TYPE;
+function getForfaitJours() {
+  const l = _remLines.find(x => _estForfait(x.type));
+  if (!l) return null;
+  const o = l.opt || {};
+  const v = k => String(o[k] ?? '').trim();
+  return { jours: v('jours'), rachetes: v('rachetes'), majoration: v('maj') || null, valeur_jour: v('valeur') || null };
+}
+// Lot F4 — astreintes : heures d'astreinte, contrepartie financière (€) ou en
+// repos (h), interventions par semaine (i0 … i5). Le moteur
+// (calculs/astreintes.rs) verse les interventions au relevé (travail effectif,
+// L3121-9) et pose l'indemnité « ASTREINTE ».
+const ASTREINTE_TYPE = 'astreinte';
+const _estAstreinte = type => type === ASTREINTE_TYPE;
+function getAstreinte() {
+  const l = _remLines.find(x => _estAstreinte(x.type));
+  if (!l) return null;
+  const o = l.opt || {};
+  const v = k => String(o[k] ?? '').trim();
+  return { heures: v('heures'), compensation: v('comp') || null, repos: v('repos') || null,
+    interventions: Array.from({ length: RELEVE_SEMAINES }, (_, i) => v('i' + i)) };
+}
+// Lot F5 — aménagement sur plusieurs semaines (cycle ou annualisation). Le
+// moteur (calculs/amenagement.rs) décompte les heures supp. en fin de période
+// (L3121-41) et celles au-delà d'une limite hebdomadaire d'accord (L3121-44).
+const AMENAGEMENT_TYPE = 'amenagement';
+const AMENAGEMENT_SEMAINES = 12;
+const _estAmenagement = type => type === AMENAGEMENT_TYPE;
+function getAmenagement() {
+  const l = _remLines.find(x => _estAmenagement(x.type));
+  if (!l) return null;
+  const o = l.opt || {};
+  const v = k => String(o[k] ?? '').trim();
+  const annuel = o.mode === 'annuel';
+  return { mode: annuel ? 'annuel' : 'semaines',
+    semaines: Array.from({ length: annuel ? RELEVE_SEMAINES : AMENAGEMENT_SEMAINES }, (_, i) => v('w' + i)),
+    premiere_semaine_mois: v('premiere') || null, fin_periode: o.fin !== false,
+    limite_hebdo: v('limite') || null, total_annuel: v('total') || null,
+    limite_annuelle: v('limAn') || null, deja_payees: v('deja') || null };
+}
 function getReleveHeures() {
   const l = _remLines.find(x => _estReleve(x.type));
   if (!l) return null;
@@ -5856,7 +5914,10 @@ function getRemOptions(etp) {
     ? Object.entries(APRES_TYPES).map(([v, t]) => ({ value: v, label: t.label })) : [];
   // Lot F — relevé hebdomadaire : le moteur découpe les heures lui-même.
   const releve = francePrive ? [{ value: RELEVE_TYPE, label: 'Relevé d\'heures (par semaine)' },
-    { value: FERIE_TYPE, label: 'Jour férié travaillé' }] : [];
+    { value: FERIE_TYPE, label: 'Jour férié travaillé' },
+    { value: FORFAIT_TYPE, label: 'Forfait jours (convention annuelle)' },
+    { value: ASTREINTE_TYPE, label: 'Astreinte' },
+    { value: AMENAGEMENT_TYPE, label: 'Aménagement sur plusieurs semaines (cycle, annualisation)' }] : [];
   return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...releve, ...common, ...avantages, ...frais, ...apres ];
 }
 
@@ -6066,6 +6127,9 @@ function _remLineHtml(l, opts, etp) {
   if (_estApres(l.type)) return _remApresLineHtml(l, selOpts);
   if (_estReleve(l.type)) return _remReleveLineHtml(l, selOpts);
   if (_estFerie(l.type)) return _remFerieLineHtml(l, selOpts);
+  if (_estForfait(l.type)) return _remForfaitLineHtml(l, selOpts);
+  if (_estAstreinte(l.type)) return _remAstreinteLineHtml(l, selOpts);
+  if (_estAmenagement(l.type)) return _remAmenagementLineHtml(l, selOpts);
   if (_estFrais(l.type)) {
     // Montant unitaire daté : celui du dernier bulletin calculé (backend).
     const lf = (lastBulletin?.frais_professionnels || []).find(f => f.code === FRAIS_TYPES[l.type].code);
@@ -6551,6 +6615,84 @@ function _remFerieLineHtml(l, selOpts) {
       ? 'en plus du salaire du jour, C. trav. L3133-6' : 'majoration d\'accord, en plus du salaire du jour'})</span>`
     : premierMai ? '<span class="rem-h-base">1er mai travaillé : indemnité égale au salaire du jour (C. trav. L3133-6).</span>'
     : '<span class="rem-h-base">Aucune majoration légale hors 1er mai ; le salaire mensuel couvre déjà ces heures.</span>';
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, el ? fmt(el.montant) : '') + `
+      <div class="rem-an-opts">${champs}</div>
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
+}
+
+// Ligne « Aménagement sur plusieurs semaines » (lot F5). Le découpage vient
+// du dernier bulletin (heures_sup.amenagement).
+function _remAmenagementLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const annuel = o.mode === 'annuel';
+  const fld = (k, lbl, ph) => `<label class="rem-an-fld">${lbl}
+      <input type="text" inputmode="decimal" maxlength="8" size="6" value="${esc(String(o[k] ?? ''))}" placeholder="${ph}"
+      oninput="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  const mode = `<label class="rem-an-fld">Période
+      <select onchange="onRemAnOpt('${id}','mode',this.value,true)">
+        <option value="semaines"${annuel ? '' : ' selected'}>plusieurs semaines (cycle, 12 au plus)</option>
+        <option value="annuel"${annuel ? ' selected' : ''}>annuelle (1 607 h)</option></select></label>
+    <label class="rem-an-fld"><input type="checkbox"${o.fin === false ? '' : ' checked'}
+      onchange="onRemAnOpt('${id}','fin',this.checked)"> la période se termine ce mois</label>`
+    + fld('limite', 'Limite hebdo. de l\'accord (h, > 35)', '—');
+  const generaux = annuel
+    ? fld('total', 'Heures réalisées sur la période', '1607') + fld('limAn', 'Limite annuelle (≤ 1 607 h)', '1607')
+      + fld('deja', 'Heures déjà payées (limite hebdo.)', '0')
+    : fld('premiere', 'Rang de la 1re semaine du mois', '1');
+  const nb = annuel ? RELEVE_SEMAINES : AMENAGEMENT_SEMAINES;
+  const semaines = Array.from({ length: nb }, (_, i) => fld('w' + i, `${annuel ? 'Sem. du mois' : 'Sem.'} ${i + 1}`, '35h00')).join('');
+  const r = lastBulletin?.heures_sup?.amenagement;
+  const h = v => (parseFloat(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const detail = (r ? `Réalisé ${h(r.total)} h pour un seuil de ${h(r.seuil)} h${r.mode === 'semaines' ? ` (${r.nb_semaines} semaines × 35 h)` : ''}.`
+      + (parseFloat(r.hebdo_25) + parseFloat(r.hebdo_50) > 0 ? ` Au-delà de la limite hebdomadaire, payées ce mois : ${h(r.hebdo_25)} h à +25 %, ${h(r.hebdo_50)} h à +50 %.` : '')
+      + (r.fin_periode ? ` Fin de période : <b>${h(r.fin_25)} h à +25 %, ${h(r.fin_50)} h à +50 %</b>.` : ' Période en cours : rien de plus ce mois.') + '<br>' : '')
+    + `<span class="rem-h-base">Heures supp. décomptées à l'issue de la période, au-delà de 35 h de moyenne ou de 1 607 h par an (C. trav. L3121-41) ; salaire lissé, les semaines basses ne retranchent rien (D3121-28). Le relevé et les heures par taux sont ignorés.</span>`;
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, '') + `
+      <div class="rem-an-opts">${mode}${generaux}</div>
+      <div class="rem-an-opts">${semaines}</div>
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
+}
+
+// Ligne « Astreinte » (lot F4). Montant = indemnité rendue par le dernier
+// bulletin (élément ASTREINTE) ; les interventions passent par le relevé.
+function _remAstreinteLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const fld = (k, lbl, ph) => `<label class="rem-an-fld">${lbl}
+      <input type="text" inputmode="decimal" maxlength="8" size="6" value="${esc(String(o[k] ?? ''))}" placeholder="${ph}"
+      oninput="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  const champs = fld('heures', 'Heures d\'astreinte du mois', '48h')
+    + fld('comp', 'Contrepartie financière (€)', '0')
+    + fld('repos', 'Ou repos compensateur (h)', '0');
+  const inter = Array.from({ length: RELEVE_SEMAINES }, (_, i) => fld('i' + i, `Interv. sem. ${i + 1}`, '0h00')).join('');
+  const el = (lastBulletin?.salarie?.elements || []).find(e => e.code === 'ASTREINTE');
+  const detail = `${el ? `${esc(el.libelle)} = <b>${fmt(el.montant)}</b><br>` : ''}<span class="rem-h-base">Contrepartie fixée par l'accord ou, à défaut, par l'employeur (C. trav. L3121-11 et 12). Interventions = travail effectif (L3121-9) : ajoutées à leur semaine du relevé d'heures, puis payées en heures supplémentaires ou complémentaires ; sans relevé, la semaine est prise à l'horaire du contrat.</span>`;
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, el ? fmt(el.montant) : '') + `
+      <div class="rem-an-opts">${champs}</div>
+      <div class="rem-an-opts">${inter}</div>
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
+}
+
+// Ligne « Forfait jours » (lot F3). Le montant affiché est celui du rachat
+// rendu par le dernier bulletin (élément FORFAIT_RACHAT).
+function _remForfaitLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const fld = (k, lbl, ph, extra = '') => `<label class="rem-an-fld">${lbl}
+      <input type="text" inputmode="decimal" maxlength="8" size="6" value="${esc(String(o[k] ?? ''))}" placeholder="${ph}" ${extra}
+      oninput="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  const champs = fld('jours', 'Jours du forfait (218 au plus)', '218')
+    + fld('rachetes', 'Jours de repos rachetés ce mois', '0')
+    + fld('maj', 'Majoration de l\'avenant (%)', '10')
+    + fld('valeur', 'Valeur d\'une journée (€)', 'auto');
+  const el = (lastBulletin?.salarie?.elements || []).find(e => e.code === 'FORFAIT_RACHAT');
+  const jours = parseInt(o.jours, 10);
+  const mention = jours > 0 ? `Mention du bulletin : forfait annuel en jours, ${jours} jours (C. trav. R3243-1). ` : '';
+  const detail = `${el ? `${esc(el.libelle)} = <b>${fmt(el.montant)}</b><br>` : ''}<span class="rem-h-base">${mention}Pas d'heures supplémentaires ni complémentaires en forfait jours (L3121-62) ; rachat de repos majoré d'au moins 10 % (L3121-59). Valeur d'une journée vide : salaire de base × 12 ÷ jours du forfait (usage, la loi ne la fixe pas). Absence (hors congés payés) : retenue par jour ouvré au salaire × 12 ÷ (jours du forfait + 25 + fériés en semaine), méthode d'usage.</span>`;
   return _remLineRow(id, `
         <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, el ? fmt(el.montant) : '') + `
       <div class="rem-an-opts">${champs}</div>

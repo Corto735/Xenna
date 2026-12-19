@@ -80,7 +80,7 @@ fn salarie_france(brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(),
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None,
     }
 }
 
@@ -92,7 +92,7 @@ fn arret(type_arret: &str, debut: &str, fin: &str, methode: &str) -> AbsenceInpu
         methode: methode.into(),
         jours_type: String::new(),
         heures_mois: None,
-        convention_idcc: Some("0016".into()), compteurs: None,
+        convention_idcc: Some("0016".into()), compteurs: None, jours_forfait: None,
     }
 }
 

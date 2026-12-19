@@ -78,7 +78,7 @@ fn salarie(base: &str, etp: f64) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(),
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None,
     }
 }
 
@@ -258,5 +258,201 @@ async fn feries_travailles() {
     let b3 = generer_bulletin(b2.salarie.clone(), &ctx, None);
     assert_eq!(b3.brut, b2.brut);
 
+    nettoyer(&path);
+}
+
+/// Lot F3 — forfait jours : heures supp. écartées (L3121-62), rachat de jours
+/// de repos majoré (L3121-59, 10 % par défaut ; valeur du jour = base × 12 ÷
+/// jours, choix d'usage), alertes 218 / 235 / majoration.
+#[tokio::test]
+async fn forfait_jours() {
+    use xenna_paie_lib::calculs::forfait_jours::ForfaitJours;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-06-30")).await.unwrap();
+    let fj = |jours: &str, rach: &str, maj: Option<&str>| ForfaitJours {
+        jours: jours.into(), rachetes: rach.into(), majoration: maj.map(Into::into),
+        valeur_jour: None, heures_ecartees: false,
+    };
+
+    // Heures saisies : écartées, une alerte le dit.
+    let mut s = salarie("4360.00", 100.0);
+    s.heures_supp_25 = 8.0;
+    s.forfait_jours = Some(fj("218", "", None));
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, dec!(4360));
+    let codes: Vec<_> = b.alertes.iter().map(|a| a.code.as_str()).collect();
+    assert!(codes.contains(&"forfait_heures"), "{codes:?}");
+
+    // Rachat de 2 jours, majoration par défaut : 2 × 240 × 1,10 = 528.
+    let mut s = salarie("4360.00", 100.0);
+    s.forfait_jours = Some(fj("218", "2", None));
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, dec!(4888));
+    let codes: Vec<_> = b.alertes.iter().map(|a| a.code.as_str()).collect();
+    assert!(codes.contains(&"forfait_majoration_defaut") && codes.contains(&"forfait_valeur_jour"), "{codes:?}");
+    // Idempotent.
+    let b2 = generer_bulletin(b.salarie.clone(), &ctx, None);
+    assert_eq!(b2.brut, b.brut);
+
+    // 225 jours, 15 rachetés à 5 % : trois alertes.
+    let mut s = salarie("4360.00", 100.0);
+    s.forfait_jours = Some(fj("225", "15", Some("5")));
+    let b = generer_bulletin(s, &ctx, None);
+    let codes: Vec<_> = b.alertes.iter().map(|a| a.code.as_str()).collect();
+    for c in ["forfait_218", "forfait_235", "forfait_majoration"] {
+        assert!(codes.contains(&c), "{c} manquant : {codes:?}");
+    }
+
+    nettoyer(&path);
+}
+
+/// Lot F3 — absence en forfait jours : jours ouvrés retenus au salaire
+/// mensuel × 12 ÷ (jours du forfait + 25 CP + fériés en semaine). 2026 :
+/// 9 fériés tombent du lundi au vendredi → 218 + 25 + 9 = 252.
+#[tokio::test]
+async fn forfait_jours_absence() {
+    use xenna_paie_lib::calculs::absence::{feries_ouvres, jours_payes_forfait};
+    use xenna_paie_lib::calculs::forfait_jours::ForfaitJours;
+    use xenna_paie_lib::models::AbsenceInput;
+    assert_eq!(feries_ouvres(2026, false), 9);
+    assert_eq!(jours_payes_forfait(218, 2026, false), 252);
+
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-06-30")).await.unwrap();
+    let abs = |type_arret: &str| AbsenceInput {
+        type_arret: type_arret.into(), date_debut: "2026-06-15".into(), date_fin: "2026-06-16".into(),
+        methode: "calendaire".into(), jours_type: String::new(), heures_mois: None,
+        convention_idcc: None, compteurs: None, jours_forfait: None,
+    };
+    let mut s = salarie("4360.00", 100.0);
+    s.forfait_jours = Some(ForfaitJours { jours: "218".into(), ..Default::default() });
+    let b = generer_bulletin(s.clone(), &ctx, Some(&abs("sans_solde")));
+    let r = b.absence.as_ref().expect("absence calculée");
+    // 4 360 × 12 × 2 ÷ 252 = 415,238… → 415,24 (méthode calendaire saisie ignorée).
+    assert_eq!(r.retenue, dec!(415.24));
+    assert_eq!(r.jours_absence, 2);
+    assert!(b.alertes.iter().any(|a| a.code == "forfait_absence"));
+
+    // Sans forfait : la méthode saisie (calendaire, ÷ 30) s'applique.
+    let mut s2 = s.clone();
+    s2.forfait_jours = None;
+    let b2 = generer_bulletin(s2, &ctx, Some(&abs("sans_solde")));
+    assert_eq!(b2.absence.as_ref().unwrap().retenue, (dec!(4360) * dec!(2) / dec!(30)).round_dp(2));
+    nettoyer(&path);
+}
+
+/// Lot F4 — astreintes : contrepartie saisie ajoutée au brut ; interventions
+/// = travail effectif (L3121-9), versées au relevé puis découpées.
+#[tokio::test]
+async fn astreintes() {
+    use xenna_paie_lib::calculs::astreintes::Astreinte;
+    use xenna_paie_lib::calculs::forfait_jours::ForfaitJours;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-06-30")).await.unwrap();
+    let ast = |comp: Option<&str>, inter: &[&str]| Astreinte {
+        heures: "48h".into(), compensation: comp.map(Into::into), repos: None,
+        interventions: inter.iter().map(|s| s.to_string()).collect(), ..Default::default()
+    };
+
+    // Temps plein, sans relevé : semaine 2 = 35 h + 4 h → 4 h à +25 %.
+    let mut s = salarie("3000.00", 100.0);
+    s.astreinte = Some(ast(Some("150"), &["", "4h"]));
+    let b = generer_bulletin(s, &ctx, None);
+    let hs = b.heures_sup.as_ref().expect("heures supp.");
+    assert_eq!(hs.h_supp_25, 4.0);
+    let th = taux_horaire(dec!(3000), dec!(100));
+    assert_eq!(b.brut, dec!(3150) + (dec!(4) * th * dec!(1.25)).round_dp(2));
+    let codes: Vec<_> = b.alertes.iter().map(|a| a.code.as_str()).collect();
+    assert!(codes.contains(&"astreinte_sans_releve"), "{codes:?}");
+    assert!(b.salarie.elements.iter().any(|e| e.code == "ASTREINTE" && e.libelle.contains("48 h")));
+    // Rejouer ne double ni l'indemnité ni les interventions.
+    let b2 = generer_bulletin(b.salarie.clone(), &ctx, None);
+    assert_eq!(b2.brut, b.brut);
+
+    // Avec relevé : l'intervention s'ajoute à la semaine saisie (36 + 3 = 39).
+    let mut s = salarie("3000.00", 100.0);
+    s.releve_heures = Some(xenna_paie_lib::calculs::temps_travail::ReleveHeures {
+        semaines: vec!["36".into(), "35".into()] });
+    s.astreinte = Some(ast(Some("100"), &["3"]));
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.heures_sup.as_ref().unwrap().h_supp_25, 4.0);
+
+    // Sans contrepartie : alerte. Forfait jours : interventions écartées.
+    let mut s = salarie("4360.00", 100.0);
+    s.forfait_jours = Some(ForfaitJours { jours: "218".into(), ..Default::default() });
+    s.astreinte = Some(ast(None, &["5h"]));
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, dec!(4360));
+    let codes: Vec<_> = b.alertes.iter().map(|a| a.code.as_str()).collect();
+    assert!(codes.contains(&"astreinte_sans_contrepartie") && codes.contains(&"astreinte_forfait"), "{codes:?}");
+    nettoyer(&path);
+}
+
+/// Lot F4 — heures saisies par taux et interventions sans relevé : les heures
+/// saisies restent, les interventions ne sont pas payées, alerte.
+#[tokio::test]
+async fn astreinte_et_heures_par_taux() {
+    use xenna_paie_lib::calculs::astreintes::Astreinte;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-06-30")).await.unwrap();
+    let mut s = salarie("3000.00", 100.0);
+    s.heures_supp_25 = 6.0;
+    s.astreinte = Some(Astreinte { heures: "24".into(), compensation: Some("80".into()),
+        interventions: vec!["2h".into()], ..Default::default() });
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.heures_sup.as_ref().unwrap().h_supp_25, 6.0);
+    assert!(b.alertes.iter().any(|a| a.code == "astreinte_non_placee"));
+    nettoyer(&path);
+}
+
+/// Lot F5 — aménagement sur plusieurs semaines : heures supp. en fin de
+/// période au-delà de 35 h de moyenne (L3121-41), limite hebdomadaire payée
+/// dans le mois (L3121-44), interventions d'astreinte versées à la période.
+#[tokio::test]
+async fn amenagement_pluri_hebdomadaire() {
+    use xenna_paie_lib::calculs::amenagement::Amenagement;
+    use xenna_paie_lib::calculs::astreintes::Astreinte;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-06-30")).await.unwrap();
+    let th = taux_horaire(dec!(3000), dec!(100));
+    let cycle = |fin: bool| Amenagement {
+        mode: "semaines".into(), semaines: ["40", "30", "42", "36"].iter().map(|s| s.to_string()).collect(),
+        fin_periode: fin, ..Default::default()
+    };
+
+    // Période close : 148 − 140 = 8 h à +25 %. Heures par taux remplacées.
+    let mut s = salarie("3000.00", 100.0);
+    s.heures_supp_25 = 10.0;
+    s.amenagement = Some(cycle(true));
+    let b = generer_bulletin(s, &ctx, None);
+    let hs = b.heures_sup.as_ref().unwrap();
+    assert_eq!((hs.h_supp_25, hs.h_supp_50), (8.0, 0.0));
+    assert_eq!(b.brut, dec!(3000) + (dec!(8) * th * dec!(1.25)).round_dp(2));
+    assert!(hs.amenagement.is_some());
+    let codes: Vec<_> = b.alertes.iter().map(|a| a.code.as_str()).collect();
+    assert!(codes.contains(&"amen_remplace") && codes.contains(&"amen_majoration"), "{codes:?}");
+
+    // Période en cours : rien, alerte.
+    let mut s = salarie("3000.00", 100.0);
+    s.amenagement = Some(cycle(false));
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, dec!(3000));
+    assert!(b.alertes.iter().any(|a| a.code == "amen_en_cours"));
+
+    // Intervention d'astreinte de 4 h en semaine 2 : 152 − 140 = 12 h.
+    let mut s = salarie("3000.00", 100.0);
+    s.amenagement = Some(cycle(true));
+    s.astreinte = Some(Astreinte { heures: "24".into(), compensation: Some("50".into()),
+        interventions: vec!["".into(), "4".into()], ..Default::default() });
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.heures_sup.as_ref().unwrap().h_supp_25, 12.0);
+    let b2 = generer_bulletin(b.salarie.clone(), &ctx, None);
+    assert_eq!(b2.brut, b.brut);
+
+    // Temps partiel : non appliqué, alerte.
+    let mut s = salarie("2000.00", 80.0);
+    s.amenagement = Some(cycle(true));
+    let b = generer_bulletin(s, &ctx, None);
+    assert!(b.alertes.iter().any(|a| a.code == "amen_temps_partiel"));
     nettoyer(&path);
 }

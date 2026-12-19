@@ -81,7 +81,7 @@ fn salarie_france(brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(),
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None,
     }
 }
 
@@ -93,7 +93,7 @@ fn absence(debut: &str, fin: &str) -> AbsenceInput {
         methode: "calendaire".into(),
         jours_type: String::new(),
         heures_mois: None,
-        convention_idcc: Some("0016".into()), compteurs: None,
+        convention_idcc: Some("0016".into()), compteurs: None, jours_forfait: None,
     }
 }
 
@@ -464,7 +464,7 @@ async fn maintien_droit_general_vs_convention() {
         type_arret: "maladie".into(),
         date_debut: "2026-03-02".into(), date_fin: "2026-03-20".into(),
         methode: "calendaire".into(), jours_type: String::new(), heures_mois: None,
-        convention_idcc: Some(idcc.into()), compteurs: None,
+        convention_idcc: Some(idcc.into()), compteurs: None, jours_forfait: None,
     };
     let bulletin = |idcc: &str| {
         let mut s = salarie_france("3000.00");

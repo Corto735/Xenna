@@ -413,6 +413,20 @@ pub struct Salarie {
     /// 1er mai, majoration d'accord des autres (crate::calculs::feries).
     #[serde(default)]
     pub feries_travailles: Vec<crate::calculs::feries::FerieTravaille>,
+    /// Lot F3 — convention de forfait en jours sur l'année (France privé) :
+    /// écarte heures supp./compl. et relevé, paie le rachat de jours de repos
+    /// (crate::calculs::forfait_jours).
+    #[serde(default)]
+    pub forfait_jours: Option<crate::calculs::forfait_jours::ForfaitJours>,
+    /// Lot F4 — astreintes du mois (France privé) : contrepartie saisie,
+    /// interventions versées au relevé (crate::calculs::astreintes).
+    #[serde(default)]
+    pub astreinte: Option<crate::calculs::astreintes::Astreinte>,
+    /// Lot F5 — aménagement du temps de travail sur plusieurs semaines (cycle,
+    /// annualisation) : heures supp. décomptées en fin de période
+    /// (crate::calculs::amenagement). Remplace relevé et heures par taux.
+    #[serde(default)]
+    pub amenagement: Option<crate::calculs::amenagement::Amenagement>,
 }
 
 fn etp_default() -> f64 { 100.0 }
@@ -522,6 +536,11 @@ pub struct AbsenceInput {
     /// Lot G — compteurs de congés saisis (type "conge") ; absent = estimés.
     #[serde(default)]
     pub compteurs: Option<CompteursCongesInput>,
+    /// Lot F3 — jours du forfait annuel, posé par generer_bulletin quand le
+    /// salarié est en forfait jours (jamais lu du JSON) : la retenue d'absence
+    /// se fait alors au salaire journalier du forfait (crate::calculs::absence).
+    #[serde(skip)]
+    pub jours_forfait: Option<u32>,
 }
 
 /// Lot G — compteurs de congés payés saisis dans le panneau « Congé payé »,
@@ -1242,6 +1261,9 @@ pub struct HeuresSupResult {
     /// Relevé hebdomadaire découpé (lot F), quand les heures en viennent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub releve: Option<crate::calculs::temps_travail::ReleveResult>,
+    /// Aménagement sur plusieurs semaines (lot F5), quand les heures en viennent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amenagement: Option<crate::calculs::amenagement::AmenagementResult>,
 }
 
 /// Contrat collectif de protection sociale complémentaire (santé ou

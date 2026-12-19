@@ -126,7 +126,236 @@ pub fn controler(s: &Salarie, assiettes: Option<&AssiettesResult>, ctx: &Context
     // ne retranche pas. Le bulletin paie les heures faites ; l'alerte dit.
     alertes.extend(releve(s));
     alertes.extend(feries(s));
+    alertes.extend(forfait_jours(s));
+    alertes.extend(astreinte(s));
+    alertes.extend(amenagement(s));
     alertes
+}
+
+/// Alertes de l'aménagement pluri-hebdomadaire (crate::calculs::amenagement).
+fn amenagement(s: &Salarie) -> Vec<Alerte> {
+    use super::amenagement::{calculer, SEUIL_ANNUEL};
+    let Some(a) = s.amenagement.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut pousser = |code: &str, niveau: &str, titre: &str, texte: String, source: &str, valeurs: Vec<(&str, String)>| {
+        out.push(Alerte {
+            code: code.into(),
+            valeurs: valeurs.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            niveau: niveau.into(), titre: titre.into(), texte, source: source.into(),
+        });
+    };
+    if s.forfait_jours.is_some() {
+        pousser("amen_forfait", "info", "Aménagement ignoré en forfait jours",
+            "Un salarié en forfait jours n'a pas de décompte en heures : l'aménagement sur plusieurs \
+             semaines ne s'applique pas.".into(), "Code du travail, art. L3121-62", vec![]);
+        return out;
+    }
+    if s.etp < 100.0 {
+        pousser("amen_temps_partiel", "info", "Aménagement non simulé à temps partiel",
+            "Le simulateur ne décompte l'aménagement sur plusieurs semaines que pour un temps plein. \
+             Pour un temps partiel, ses modalités relèvent de l'accord ; la saisie est ignorée.".into(),
+            "Code du travail, art. L3121-44", vec![]);
+        return out;
+    }
+    let r = calculer(a);
+    if a.heures_remplacees {
+        pousser("amen_remplace", "info", "Heures remplacées par l'aménagement",
+            "Avec un aménagement sur plusieurs semaines, les heures supplémentaires se décomptent sur la \
+             période : le relevé hebdomadaire et les heures saisies par taux ne sont pas pris en compte.".into(),
+            "Code du travail, art. L3121-41", vec![]);
+    }
+    if !a.fin_periode {
+        pousser("amen_en_cours", "info", "Période de référence en cours",
+            "Les heures au-delà de la moyenne de 35 h (ou de la limite annuelle) se décomptent à l'issue de \
+             la période : rien n'est payé à ce titre ce mois-ci. Seules les heures au-delà d'une limite \
+             hebdomadaire de l'accord le sont.".into(),
+            "Code du travail, art. L3121-41 et L3121-44", vec![]);
+    }
+    if r.fin_25 + r.fin_50 > Decimal::ZERO {
+        pousser("amen_majoration", "info", "Majoration des heures de fin de période",
+            format!("Les textes ne répartissent pas les heures de fin de période entre +25 % et +50 %. Le \
+                     simulateur applique +25 % aux 8 premières heures par semaine de la période, +50 % \
+                     au-delà (ici {} h à +25 %, {} h à +50 %), par analogie avec le décompte \
+                     hebdomadaire. Un accord peut fixer d'autres taux.", fr(r.fin_25), fr(r.fin_50)),
+            "Code du travail, art. L3121-36 et L3121-41",
+            vec![("h25", fr(r.fin_25)), ("h50", fr(r.fin_50))]);
+    }
+    if let Some(l) = a.limite_hebdo() {
+        if l <= dec!(35) {
+            pousser("amen_limite_hebdo", "alerte", "Limite hebdomadaire sans effet",
+                format!("La limite hebdomadaire de l'accord doit dépasser 35 h ; {} h est ignorée.", fr(l)),
+                "Code du travail, art. L3121-44", vec![("limite", fr(l))]);
+        }
+    }
+    if a.annuel() {
+        let l = a.limite_annuelle();
+        if l > SEUIL_ANNUEL {
+            pousser("amen_limite_annuelle", "alerte", "Limite annuelle au-delà de 1 607 h",
+                format!("L'accord peut seulement abaisser le seuil de 1 607 h ; {} h ne peut pas \
+                         s'appliquer.", fr(l)),
+                "Code du travail, art. L3121-41 et L3121-44", vec![("limite", fr(l))]);
+        }
+    } else {
+        let n = r.nb_semaines as u32;
+        let cinquante = super::effectif::au_moins(s.effectif.as_deref(), 50);
+        let max_sans_accord = if cinquante { 4 } else { 9 };
+        if n > max_sans_accord {
+            pousser("amen_periode", "info", "Période plus longue que le régime sans accord",
+                format!("Sans accord collectif, l'employeur ne peut aménager le temps de travail que sur \
+                         {max_sans_accord} semaines au plus ({}). Une période de {n} semaines suppose un \
+                         accord (un an au plus, trois si la branche l'autorise).",
+                         if cinquante { "50 salariés et plus" } else { "moins de 50 salariés" }),
+                "Code du travail, art. L3121-44 et L3121-45",
+                vec![("max", max_sans_accord.to_string()), ("semaines", n.to_string())]);
+        }
+    }
+    out
+}
+
+/// Alertes des astreintes (crate::calculs::astreintes).
+fn astreinte(s: &Salarie) -> Vec<Alerte> {
+    let Some(a) = s.astreinte.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    let alerte = |code: &str, niveau: &str, titre: &str, texte: &str, source: &str| Alerte {
+        code: code.into(), valeurs: Default::default(), niveau: niveau.into(),
+        titre: titre.into(), texte: texte.into(), source: source.into(),
+    };
+    let periode = a.heures().is_some() || a.total_interventions() > Decimal::ZERO;
+    if periode && a.compensation().is_none() && a.repos().is_none() {
+        out.push(alerte("astreinte_sans_contrepartie", "alerte", "Astreinte sans contrepartie",
+            "La période d'astreinte ouvre droit à une contrepartie, financière ou en repos, fixée par \
+             l'accord collectif ou, à défaut, par l'employeur après avis du CSE. Saisissez-la.",
+            "Code du travail, art. L3121-9, L3121-11 et L3121-12"));
+    }
+    if a.sans_releve {
+        out.push(alerte("astreinte_sans_releve", "info", "Interventions sans relevé d'heures",
+            "Les interventions sont du travail effectif, décompté dans leur semaine. Faute de relevé, \
+             chaque semaine d'intervention est prise à l'horaire du contrat plus l'intervention ; \
+             saisissez un relevé d'heures si la semaine a été différente.",
+            "Code du travail, art. L3121-9"));
+    }
+    if a.interventions_non_placees {
+        out.push(alerte("astreinte_non_placee", "alerte", "Interventions non payées",
+            "Des heures supplémentaires sont saisies par taux, sans relevé : le simulateur ne sait pas dans \
+             quelle semaine tombent les interventions, donc à quel taux les payer. Saisissez un relevé \
+             d'heures (les interventions s'y ajoutent) ou ajoutez-les vous-même aux heures par taux.",
+            "Code du travail, art. L3121-9"));
+    }
+    if a.interventions_ecartees {
+        out.push(alerte("astreinte_forfait", "info", "Interventions en forfait jours",
+            "En forfait jours, il n'y a pas d'heures supplémentaires : les interventions ne sont pas \
+             payées en heures. Seule la contrepartie de l'astreinte s'ajoute au salaire.",
+            "Code du travail, art. L3121-9 et L3121-62"));
+    }
+    out
+}
+
+/// Lot F3 — absence d'un salarié en forfait jours : la méthode du salaire
+/// journalier, que la loi ne fixe pas, est dite avec son calcul.
+pub fn forfait_absence(a: &crate::models::AbsenceInput, date_paie: chrono::NaiveDate, alsace_moselle: bool) -> Vec<Alerte> {
+    use chrono::Datelike;
+    use super::absence::{feries_ouvres, jours_payes_forfait, CP_OUVRES_FORFAIT};
+    let (Some(j), Ok(debut)) = (a.jours_forfait, chrono::NaiveDate::parse_from_str(&a.date_debut, "%Y-%m-%d")) else {
+        return Vec::new();
+    };
+    // Année du premier jour retenu ce mois-ci, comme compute_absence.
+    let debut_mois = date_paie.with_day(1).unwrap_or(date_paie);
+    let an = debut.max(debut_mois).year();
+    let f = feries_ouvres(an, alsace_moselle);
+    let total = jours_payes_forfait(j, an, alsace_moselle);
+    vec![Alerte {
+        code: "forfait_absence".into(),
+        valeurs: [("jours", j.to_string()), ("cp", CP_OUVRES_FORFAIT.to_string()), ("feries", f.to_string()),
+                  ("total", total.to_string()), ("annee", an.to_string())]
+            .into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+        niveau: "info".into(),
+        titre: "Absence en forfait jours : salaire journalier d'usage".into(),
+        texte: format!("Chaque jour ouvré d'absence est retenu au salaire mensuel × 12 ÷ {total} jours payés \
+                        ({j} jours du forfait + {CP_OUVRES_FORFAIT} jours de congés + {f} fériés tombant en semaine \
+                        en {an}). La loi renvoie cette règle à l'accord collectif : la méthode est d'usage, \
+                        celle de votre accord peut différer."),
+        source: "Code du travail, art. L3121-64, I, 4°".into(),
+    }]
+}
+
+/// Alertes du forfait jours (crate::calculs::forfait_jours).
+fn forfait_jours(s: &Salarie) -> Vec<Alerte> {
+    use super::forfait_jours::{JOURS_MAX, JOURS_MAX_RACHAT, MAJORATION_MIN};
+    let Some(f) = s.forfait_jours.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut pousser = |code: &str, niveau: &str, titre: &str, texte: String, source: &str, valeurs: Vec<(&str, String)>| {
+        out.push(Alerte {
+            code: code.into(),
+            valeurs: valeurs.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            niveau: niveau.into(),
+            titre: titre.into(),
+            texte,
+            source: source.into(),
+        });
+    };
+    let jours = f.jours();
+    match jours {
+        None => pousser("forfait_sans_jours", "alerte", "Forfait jours sans nombre de jours",
+            "La convention de forfait doit fixer le nombre de jours travaillés dans l'année : \
+             saisissez-le (218 au plus).".into(),
+            "Code du travail, art. L3121-64, I, 3° et 5°", vec![]),
+        Some(j) if j > JOURS_MAX => pousser("forfait_218", "alerte", "Forfait au-delà de 218 jours",
+            format!("Le forfait compte {j} jours : la loi le limite à {JOURS_MAX} jours. Les jours \
+                     au-delà ne se travaillent que par renonciation à des jours de repos, avec majoration."),
+            "Code du travail, art. L3121-64, I, 3°",
+            vec![("jours", j.to_string()), ("max", JOURS_MAX.to_string())]),
+        _ => {}
+    }
+    let rachetes = f.rachetes();
+    if rachetes > Decimal::ZERO {
+        if let Some(j) = jours {
+            let total = Decimal::from(j) + rachetes;
+            if total > Decimal::from(JOURS_MAX_RACHAT) {
+                pousser("forfait_235", "alerte", "Plus de 235 jours travaillés",
+                    format!("Forfait de {j} jours et {} jour(s) racheté(s) ce mois : au moins {} jours \
+                             travaillés dans l'année. À défaut d'accord collectif fixant un autre maximum, \
+                             la limite est de {JOURS_MAX_RACHAT} jours.", fr(rachetes), fr(total)),
+                    "Code du travail, art. L3121-64 (dernier alinéa) et L3121-66",
+                    vec![("jours", j.to_string()), ("rachetes", fr(rachetes)), ("total", fr(total)),
+                         ("max", JOURS_MAX_RACHAT.to_string())]);
+            }
+        }
+        match f.majoration_saisie() {
+            Some(m) if m < MAJORATION_MIN => pousser("forfait_majoration", "alerte",
+                "Majoration du rachat sous 10 %",
+                format!("Les jours de repos rachetés sont majorés de {} % : la loi impose au moins {} %. \
+                         Le bulletin applique le taux saisi.", fr(m), fr(MAJORATION_MIN)),
+                "Code du travail, art. L3121-59",
+                vec![("taux", fr(m)), ("min", fr(MAJORATION_MIN))]),
+            None => pousser("forfait_majoration_defaut", "info", "Rachat majoré au minimum légal",
+                format!("Aucun taux saisi : le rachat est majoré de {} %, minimum légal. L'avenant \
+                         écrit, valable pour l'année en cours, peut fixer davantage.", fr(MAJORATION_MIN)),
+                "Code du travail, art. L3121-59", vec![("min", fr(MAJORATION_MIN))]),
+            _ => {}
+        }
+        if f.valeur_saisie().is_none() {
+            pousser("forfait_valeur_jour", "info", "Valeur de la journée : méthode d'usage",
+                "La loi ne dit pas comment valoriser une journée rachetée. Le simulateur prend le \
+                 salaire de base mensuel × 12 ÷ nombre de jours du forfait ; l'accord ou l'avenant \
+                 peut en retenir une autre : saisissez alors la valeur.".into(),
+                "Code du travail, art. L3121-59 (silence du texte)", vec![]);
+        }
+    }
+    if f.heures_ecartees {
+        pousser("forfait_heures", "info", "Heures écartées",
+            "Un salarié en forfait jours n'est soumis ni à la durée légale hebdomadaire ni aux durées \
+             maximales : les heures supplémentaires, complémentaires ou le relevé saisis ne sont pas payés."
+                .into(),
+            "Code du travail, art. L3121-62", vec![]);
+    }
+    if s.etp < 100.0 {
+        pousser("forfait_temps_partiel", "info", "Forfait jours et temps partiel",
+            "Le temps partiel ne s'applique pas au forfait jours : un forfait réduit se règle par le \
+             nombre de jours de la convention. La quotité saisie reste prise en compte par le reste \
+             du calcul (SMIC, plafond).".into(),
+            "service-public.gouv.fr, fiche F19261", vec![]);
+    }
+    out
 }
 
 /// Alertes des fériés travaillés (crate::calculs::feries) : date qui n'est pas

@@ -283,10 +283,15 @@ export function composerBulletinPdf(b, opt = {}) {
   const hs = b.heures_sup;
   const tauxH = hs ? _n(hs.taux_horaire)
     : (quotite > 0 ? Math.round(base / quotite * 1e4) / 1e4 : 0);
-  L.push({
+  // Forfait jours (lot F3) : pas d'horaire, donc ni base en heures ni taux ;
+  // la nature et le volume du forfait sont imprimés (C. trav. R3243-1, 5° a).
+  const forfait = b.salarie?.forfait_jours;
+  const joursForfait = forfait ? parseInt(forfait.jours, 10) : 0;
+  L.push(forfait ? { libelle: 'Salaire de base', a_payer: _m(base) } : {
     libelle: fpt ? 'Traitement indiciaire brut' : 'Salaire de base',
     base: _num(quotite), taux: tauxH ? _th(tauxH) : '', a_payer: _m(base),
   });
+  if (joursForfait > 0) L.push({ libelle: `Forfait annuel en jours : ${joursForfait} jours` });
 
   for (const l of (opt.remLignes || [])) {
     // Seules les primes en euros vont ici (main.js leur donne un libellé) :
@@ -301,6 +306,10 @@ export function composerBulletinPdf(b, opt = {}) {
   if (complement) L.push({ libelle: 'Complément différentiel SMIC', a_payer: _m(complement) });
   // Fériés travaillés (lot F2, calculs/feries.rs) : éléments posés par le moteur.
   for (const e of (b.salarie?.elements || []).filter(x => (x.code || '').startsWith('FERIE_'))) {
+    L.push({ libelle: e.libelle, a_payer: _m(_n(e.montant)) });
+  }
+  // Rachat de jours de repos du forfait jours (lot F3) et indemnité d'astreinte (lot F4).
+  for (const e of (b.salarie?.elements || []).filter(x => x.code === 'FORFAIT_RACHAT' || x.code === 'ASTREINTE')) {
     L.push({ libelle: e.libelle, a_payer: _m(_n(e.montant)) });
   }
 

@@ -51,17 +51,37 @@ use super::in_bulletin::generer_bulletin_in;
 pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option<&AbsenceInput>) -> Bulletin {
     // Lot F — un relevé hebdomadaire remplace les heures saisies par taux.
     // Lot F2 — fériés travaillés : éléments posés dans le brut.
+    // Lot F3 — forfait jours : d'abord, il écarte les heures et le relevé.
+    let mut amenagement = None;
     let releve = if salarie.pays == Pays::France {
+        super::forfait_jours::appliquer(&mut salarie);
+        // Lot F4 — astreintes : interventions versées au relevé, indemnité.
+        super::astreintes::appliquer(&mut salarie);
         super::feries::appliquer(&mut salarie);
-        super::temps_travail::appliquer(&mut salarie)
+        // Lot F5 — aménagement pluri-hebdomadaire : il prime sur le relevé.
+        match super::amenagement::appliquer(&mut salarie) {
+            Some(am) => { amenagement = Some(am); None }
+            None => super::temps_travail::appliquer(&mut salarie),
+        }
     } else {
         salarie.releve_heures = None;
         salarie.feries_travailles = Vec::new();
+        salarie.forfait_jours = None;
+        salarie.astreinte = None;
+        salarie.amenagement = None;
         None
     };
+    // Lot F3 — forfait jours : une absence (hors congés payés) se retient au
+    // salaire journalier du forfait (calculs::absence::jours_payes_forfait).
+    let absence_fj: Option<AbsenceInput> = match (absence, salarie.forfait_jours.as_ref().and_then(|f| f.jours())) {
+        (Some(a), Some(j)) if a.type_arret != "conge" => Some(AbsenceInput { jours_forfait: Some(j), ..a.clone() }),
+        _ => None,
+    };
+    let absence = absence_fj.as_ref().or(absence);
     let mut bulletin = calculer_bulletin_pays(salarie, ctx, absence);
-    if let (Some(r), Some(hs)) = (releve, bulletin.heures_sup.as_mut()) {
-        hs.releve = Some(r);
+    if let Some(hs) = bulletin.heures_sup.as_mut() {
+        hs.releve = releve;
+        hs.amenagement = amenagement;
     }
     // Prélèvement à la source : France et fonction publique territoriale.
     // Les autres régimes portent leur propre impôt dans leurs cotisations.
@@ -97,6 +117,9 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
     if bulletin.salarie.pays == Pays::France {
         bulletin.droits = super::droits::calculer(&bulletin, ctx);
         bulletin.alertes = super::alertes::controler(&bulletin.salarie, bulletin.assiettes.as_ref(), ctx);
+        if let (Some(a), Some(_)) = (absence_fj.as_ref(), bulletin.absence.as_ref()) {
+            bulletin.alertes.extend(super::alertes::forfait_absence(a, ctx.date_paie, bulletin.salarie.alsace_moselle));
+        }
     } else if bulletin.salarie.pays != Pays::FonctionPublique {
         bulletin.alertes.extend(super::alertes::lignes_sans_montant(&bulletin.cotisations));
     }

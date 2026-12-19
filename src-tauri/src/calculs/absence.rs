@@ -210,7 +210,13 @@ pub fn compute_absence(base_brut: Decimal, abs: &AbsenceInput, anciennete: i64, 
     // Choix de simulation du maintien : "0016" = convention transport routier ;
     // toute autre valeur (ou absente) = droit du travail général (mensualisation légale).
     let idcc = abs.convention_idcc.clone().unwrap_or_else(|| "general".into());
-    let kind = type_jour(methode, jours_type);
+    // Lot F3 — forfait jours : jours ouvrés d'absence au salaire journalier
+    // du forfait (voir salaire_journalier_forfait).
+    let (methode, kind) = if abs.jours_forfait.is_some() {
+        ("forfait_jours", TypeJour::Ouvres)
+    } else {
+        (methode, type_jour(methode, jours_type))
+    };
 
     let mut feries = jours_feries(debut.year());
     if fin.year() != debut.year() { feries.extend(jours_feries(fin.year())); }
@@ -218,9 +224,20 @@ pub fn compute_absence(base_brut: Decimal, abs: &AbsenceInput, anciennete: i64, 
     // ── Retenue ── (jours de l'arrêt DANS le mois de paie uniquement)
     let nb_jours = compter(eff_debut, eff_fin, kind);
     if nb_jours == 0 { return None; }
-    let div = diviseur(methode, kind, eff_debut, heures_mois);
-    if div <= Decimal::ZERO { return None; }
-    let retenue = (base_brut * unites_absence(methode, kind, nb_jours, div) / div).round_dp(2);
+    let (div, retenue) = match abs.jours_forfait {
+        Some(j) => {
+            let jours_payes = jours_payes_forfait(j, eff_debut.year(), alsace_moselle);
+            if jours_payes <= 0 { return None; }
+            let jp = Decimal::from(jours_payes);
+            ((jp / dec!(12)).round_dp(4),
+             (base_brut * dec!(12) * Decimal::from(nb_jours) / jp).round_dp(2))
+        }
+        None => {
+            let div = diviseur(methode, kind, eff_debut, heures_mois);
+            if div <= Decimal::ZERO { return None; }
+            (div, (base_brut * unites_absence(methode, kind, nb_jours, div) / div).round_dp(2))
+        }
+    };
 
     // ── Congé sans solde : retenue sèche, sans maintien ni IJSS ──
     // Stricte proportionnalité (Cass. soc. 11 févr. 1982 ; 24 juin 1992 — la
@@ -665,8 +682,30 @@ fn duree_legale(anciennete: i64) -> i64 {
     30 + ((anciennete - 1) / 5).clamp(0, 6) * 10
 }
 
+/// Lot F3 — jours payés de l'année pour un forfait jours : jours du forfait
+/// + 25 jours ouvrés de congés payés + jours fériés tombant du lundi au
+/// vendredi dans l'année civile. Le salaire journalier vaut salaire mensuel
+/// × 12 ÷ ce nombre. La loi ne fixe pas cette valeur (L3121-64, I, 4° renvoie
+/// à l'accord) : méthode d'usage, choisie par l'utilisateur du simulateur le
+/// 19/12/2026, et signalée par une alerte.
+pub fn jours_payes_forfait(jours_forfait: u32, annee: i32, alsace_moselle: bool) -> i64 {
+    i64::from(jours_forfait) + CP_OUVRES_FORFAIT + feries_ouvres(annee, alsace_moselle)
+}
+
+/// Congés payés annuels en jours ouvrés : cinq semaines (L3141-3 : 2,5 jours
+/// ouvrables par mois, 30 ouvrables = 25 ouvrés).
+pub const CP_OUVRES_FORFAIT: i64 = 25;
+
+/// Jours fériés (calendrier de crate::calculs::feries) tombant un jour ouvré.
+pub fn feries_ouvres(annee: i32, alsace_moselle: bool) -> i64 {
+    super::feries::calendrier(annee, alsace_moselle).iter()
+        .filter(|(d, _)| !matches!(d.weekday(), Weekday::Sat | Weekday::Sun))
+        .count() as i64
+}
+
 pub(crate) fn libelle_methode(methode: &str, kind: TypeJour) -> String {
     match methode {
+        "forfait_jours" => "salaire journalier du forfait".into(),
         "calendaire" => "jours cal.".into(),
         "heures"     => "heures réelles".into(),
         _ => match kind {
