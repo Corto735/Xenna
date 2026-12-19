@@ -78,7 +78,7 @@ fn salarie(base: &str, etp: f64) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, apres_net: None, releve_heures: None, feries_travailles: Vec::new(),
     }
 }
 
@@ -220,6 +220,43 @@ async fn releve_hebdomadaire_remplace_la_saisie_par_taux() {
     assert_eq!(hs.h_comp_10, 2.8);
     assert!((hs.h_comp_25 - 1.2).abs() < 1e-9);
     assert!(b.alertes.iter().any(|a| a.code == "releve_dixieme"), "{:?}", b.alertes.iter().map(|a| &a.code).collect::<Vec<_>>());
+
+    nettoyer(&path);
+}
+
+/// Lot F2 — 1er mai travaillé payé double (L3133-6) ; autre férié sans
+/// majoration d'accord : rien d'ajouté, une alerte ; date non fériée : alerte.
+#[tokio::test]
+async fn feries_travailles() {
+    use xenna_paie_lib::calculs::feries::FerieTravaille;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-05-31")).await.unwrap();
+    let th = taux_horaire(dec!(3000), dec!(100));
+
+    let mut s = salarie("3000.00", 100.0);
+    s.feries_travailles = vec![
+        FerieTravaille { date: "2026-05-01".into(), heures: "7h".into(), majoration: None },
+        FerieTravaille { date: "2026-05-14".into(), heures: "7".into(), majoration: None },
+        FerieTravaille { date: "2026-05-15".into(), heures: "7".into(), majoration: Some("100".into()) },
+    ];
+    let b = generer_bulletin(s, &ctx, None);
+    let indemnite = (dec!(7) * th).round_dp(2);
+    assert_eq!(b.brut, dec!(3000) + indemnite);
+    let el: Vec<_> = b.salarie.elements.iter().filter(|e| e.code.starts_with("FERIE_")).collect();
+    assert_eq!(el.len(), 1);
+    assert_eq!(el[0].code, "FERIE_2026-05-01");
+    let codes: Vec<_> = b.alertes.iter().map(|a| a.code.as_str()).collect();
+    assert!(codes.contains(&"ferie_sans_majoration"), "{codes:?}");
+    assert!(codes.contains(&"ferie_date"), "{codes:?}");
+
+    // Ascension avec majoration d'accord de 100 % : même montant que le 1er mai.
+    let mut s = salarie("3000.00", 100.0);
+    s.feries_travailles = vec![FerieTravaille { date: "2026-05-14".into(), heures: "7".into(), majoration: Some("100".into()) }];
+    let b2 = generer_bulletin(s, &ctx, None);
+    assert_eq!(b2.brut, b.brut);
+    // Rejouer le bulletin sur son propre salarié ne double pas l'élément.
+    let b3 = generer_bulletin(b2.salarie.clone(), &ctx, None);
+    assert_eq!(b3.brut, b2.brut);
 
     nettoyer(&path);
 }

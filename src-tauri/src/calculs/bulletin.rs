@@ -50,10 +50,13 @@ use super::in_bulletin::generer_bulletin_in;
 
 pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option<&AbsenceInput>) -> Bulletin {
     // Lot F — un relevé hebdomadaire remplace les heures saisies par taux.
+    // Lot F2 — fériés travaillés : éléments posés dans le brut.
     let releve = if salarie.pays == Pays::France {
+        super::feries::appliquer(&mut salarie);
         super::temps_travail::appliquer(&mut salarie)
     } else {
         salarie.releve_heures = None;
+        salarie.feries_travailles = Vec::new();
         None
     };
     let mut bulletin = calculer_bulletin_pays(salarie, ctx, absence);

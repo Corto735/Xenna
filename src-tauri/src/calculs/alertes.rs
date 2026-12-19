@@ -125,7 +125,47 @@ pub fn controler(s: &Salarie, assiettes: Option<&AssiettesResult>, ctx: &Context
     // 4. Relevé d'heures (lot F) : ce que la loi limite, et ce qu'un relevé
     // ne retranche pas. Le bulletin paie les heures faites ; l'alerte dit.
     alertes.extend(releve(s));
+    alertes.extend(feries(s));
     alertes
+}
+
+/// Alertes des fériés travaillés (crate::calculs::feries) : date qui n'est pas
+/// fériée, férié autre que le 1er mai sans majoration d'accord.
+fn feries(s: &Salarie) -> Vec<Alerte> {
+    use super::feries::{est_premier_mai, ferie};
+    let mut out = Vec::new();
+    for f in &s.feries_travailles {
+        let Ok(jour) = chrono::NaiveDate::parse_from_str(f.date.trim(), "%Y-%m-%d") else { continue };
+        let date = jour.format("%d/%m/%Y").to_string();
+        match ferie(jour, s.alsace_moselle) {
+            None => out.push(Alerte {
+                code: "ferie_date".into(),
+                valeurs: [("date".to_string(), date.clone())].into_iter().collect(),
+                niveau: "alerte".into(),
+                titre: "Date non fériée".into(),
+                texte: format!("Le {date} n'est pas un jour férié : rien n'est payé à ce titre."),
+                source: "Code du travail, art. L3133-1 et L3134-13".into(),
+            }),
+            Some(nom) if !est_premier_mai(jour) => {
+                let maj = f.majoration.as_deref()
+                    .and_then(|m| m.trim().replace(',', ".").parse::<Decimal>().ok())
+                    .unwrap_or(Decimal::ZERO);
+                if maj <= Decimal::ZERO {
+                    out.push(Alerte {
+                        code: "ferie_sans_majoration".into(),
+                        valeurs: [("nom".to_string(), nom.to_string())].into_iter().collect(),
+                        niveau: "info".into(),
+                        titre: "Férié travaillé sans majoration".into(),
+                        texte: format!("Travailler le {nom} n'ouvre droit à aucune majoration légale : seul le 1er mai \
+                                        est payé double. Un accord collectif peut en prévoir une ; saisissez son taux."),
+                        source: "Code du travail, art. L3133-3-1 et L3133-6".into(),
+                    });
+                }
+            }
+            Some(_) => {}
+        }
+    }
+    out
 }
 
 /// Alertes du relevé hebdomadaire (crate::calculs::temps_travail).

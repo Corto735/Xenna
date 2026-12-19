@@ -2,6 +2,7 @@ pub mod annee;
 pub mod absence;
 pub mod bulletin;
 pub mod temps_travail;
+pub mod feries;
 pub mod conges_payes;
 pub mod cotisations;
 pub mod contributions;

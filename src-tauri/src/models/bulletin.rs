@@ -409,6 +409,10 @@ pub struct Salarie {
     /// découpe lui-même (crate::calculs::temps_travail).
     #[serde(default)]
     pub releve_heures: Option<crate::calculs::temps_travail::ReleveHeures>,
+    /// Lot F2 — jours fériés travaillés du mois (France privé) : indemnité du
+    /// 1er mai, majoration d'accord des autres (crate::calculs::feries).
+    #[serde(default)]
+    pub feries_travailles: Vec<crate::calculs::feries::FerieTravaille>,
 }
 
 fn etp_default() -> f64 { 100.0 }

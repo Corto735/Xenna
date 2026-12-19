@@ -3198,7 +3198,8 @@ function buildAlertes(b) {
   const cle = { smic_complement: 'al.smic_complement', smic_primes: 'al.smic_primes', temps_partiel: 'al.partiel', ccn_sous_minimum: 'al.ccn_bas',
     ccn_sous_smic: 'al.ccn_smic', ccn_conforme: 'al.ccn_ok', ccn_inconnu: 'al.ccn_inconnu',
     sans_montant: 'al.sans_montant', releve_tiers: 'al.rel_tiers', releve_dixieme: 'al.rel_dixieme',
-    releve_duree_legale: 'al.rel_legale', releve_sous_horaire: 'al.rel_sous' };
+    releve_duree_legale: 'al.rel_legale', releve_sous_horaire: 'al.rel_sous',
+    ferie_date: 'al.ferie_date', ferie_sans_majoration: 'al.ferie_sans_maj' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
     if (!k) return esc(quoi === 'titre' ? x.titre : x.texte);
@@ -4479,6 +4480,7 @@ async function calculate(source) {
         // Lot I (France privé) : titres-restaurant, transport, saisie, acompte.
         apres_net: (!paysEtranger && !isFPT) ? getApresNet() : null,
         releve_heures: (!paysEtranger && !isFPT) ? getReleveHeures() : null,
+        feries_travailles: (!paysEtranger && !isFPT) ? getFeriesTravailles() : [],
         // Heures supplémentaires/complémentaires : France privé uniquement. Le brut
         // de base (salaire_base) sert à dériver le taux horaire côté backend.
         salaire_base: _remBase.toString(),
@@ -5308,7 +5310,7 @@ window.onTogglePays = function(pays, checked) {
     }
   });
   // Indemnités IDCC 0016 : France privé seulement.
-  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type));
+  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type));
   // ESAT : même périmètre ; en sortir rend le brut saisi avant.
   if (!isFrancePrive && document.getElementById('d-esat')?.checked) window.onToggleESAT('d', false);
   ['d-date', 'm-date'].forEach(id => {
@@ -5656,6 +5658,17 @@ const _estHeure = type => Object.hasOwn(HEURE_TYPES, type);
 const RELEVE_TYPE = 'releve';
 const RELEVE_SEMAINES = 6;
 const _estReleve = type => type === RELEVE_TYPE;
+// Lot F2 — jour férié travaillé : date, heures, majoration d'accord (%).
+// Le moteur (calculs/feries.rs) reconnaît le férié, paie l'indemnité du
+// 1er mai (L3133-6) ou la majoration saisie, et pose un élément « FERIE_<date> ».
+const FERIE_TYPE = 'ferie';
+const _estFerie = type => type === FERIE_TYPE;
+function getFeriesTravailles() {
+  return _remLines.filter(l => _estFerie(l.type)).map(l => {
+    const o = l.opt || {};
+    return { date: o.date || '', heures: String(o.heures ?? '').trim(), majoration: String(o.maj ?? '').trim() || null };
+  }).filter(f => f.date && f.heures);
+}
 function getReleveHeures() {
   const l = _remLines.find(x => _estReleve(x.type));
   if (!l) return null;
@@ -5842,7 +5855,8 @@ function getRemOptions(etp) {
   const apres = francePrive
     ? Object.entries(APRES_TYPES).map(([v, t]) => ({ value: v, label: t.label })) : [];
   // Lot F — relevé hebdomadaire : le moteur découpe les heures lui-même.
-  const releve = francePrive ? [{ value: RELEVE_TYPE, label: 'Relevé d\'heures (par semaine)' }] : [];
+  const releve = francePrive ? [{ value: RELEVE_TYPE, label: 'Relevé d\'heures (par semaine)' },
+    { value: FERIE_TYPE, label: 'Jour férié travaillé' }] : [];
   return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...releve, ...common, ...avantages, ...frais, ...apres ];
 }
 
@@ -6051,6 +6065,7 @@ function _remLineHtml(l, opts, etp) {
   if (_estAN(l.type)) return _remAnLineHtml(l, selOpts);
   if (_estApres(l.type)) return _remApresLineHtml(l, selOpts);
   if (_estReleve(l.type)) return _remReleveLineHtml(l, selOpts);
+  if (_estFerie(l.type)) return _remFerieLineHtml(l, selOpts);
   if (_estFrais(l.type)) {
     // Montant unitaire daté : celui du dernier bulletin calculé (backend).
     const lf = (lastBulletin?.frais_professionnels || []).find(f => f.code === FRAIS_TYPES[l.type].code);
@@ -6512,6 +6527,34 @@ function _remReleveLineHtml(l, selOpts) {
         <span class="rem-h-unit">heures de travail effectif, semaine par semaine</span>`, '') + `
       <div class="rem-an-opts">${champs}</div>${detail ? `
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>` : ''}`;
+}
+
+// Ligne « jour férié travaillé » (lot F2). Le montant et son libellé viennent
+// de l'élément posé par le moteur dans le dernier bulletin calculé.
+function _remFerieLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const datePaie = document.getElementById('d-date')?.value || '';
+  const mois = datePaie.slice(0, 7);
+  const borne = mois ? `min="${mois}-01" max="${datePaie}"` : '';
+  const premierMai = (o.date || '').slice(5) === '05-01';
+  const champs = `<label class="rem-an-fld">Date
+      <input type="date" ${borne} value="${esc(o.date || '')}" onchange="onRemAnOpt('${id}','date',this.value,true)"></label>
+    <label class="rem-an-fld">Heures travaillées
+      <input type="text" inputmode="decimal" maxlength="6" size="5" value="${esc(String(o.heures ?? ''))}" placeholder="7h00"
+      oninput="onRemAnOpt('${id}','heures',this.value)"></label>`
+    + (premierMai ? '' : `<label class="rem-an-fld">Majoration prévue par accord (%)
+      <input type="number" min="0" step="5" value="${esc(String(o.maj ?? ''))}" placeholder="0"
+      oninput="onRemAnOpt('${id}','maj',this.value)"></label>`);
+  const el = (lastBulletin?.salarie?.elements || []).find(e => e.code === 'FERIE_' + (o.date || ''));
+  const detail = el ? `${esc(el.libelle)} = <b>${fmt(el.montant)}</b> <span class="rem-h-base">(${premierMai
+      ? 'en plus du salaire du jour, C. trav. L3133-6' : 'majoration d\'accord, en plus du salaire du jour'})</span>`
+    : premierMai ? '<span class="rem-h-base">1er mai travaillé : indemnité égale au salaire du jour (C. trav. L3133-6).</span>'
+    : '<span class="rem-h-base">Aucune majoration légale hors 1er mai ; le salaire mensuel couvre déjà ces heures.</span>';
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, el ? fmt(el.montant) : '') + `
+      <div class="rem-an-opts">${champs}</div>
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
 }
 
 // Ligne « après le net » (lot I). Les options passent par onRemAnOpt, qui

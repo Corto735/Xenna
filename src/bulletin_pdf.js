@@ -299,6 +299,10 @@ export function composerBulletinPdf(b, opt = {}) {
   // Complément différentiel SMIC posé par le moteur (lot D, calculs/elements.rs).
   const complement = _n(b.assiettes?.complement_smic);
   if (complement) L.push({ libelle: 'Complément différentiel SMIC', a_payer: _m(complement) });
+  // Fériés travaillés (lot F2, calculs/feries.rs) : éléments posés par le moteur.
+  for (const e of (b.salarie?.elements || []).filter(x => (x.code || '').startsWith('FERIE_'))) {
+    L.push({ libelle: e.libelle, a_payer: _m(_n(e.montant)) });
+  }
 
   if (hs) {
     const th = _n(hs.taux_horaire);
