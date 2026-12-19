@@ -649,3 +649,39 @@ async fn mutuelle_dispenses_alsace_et_versement_sante() {
     nettoyer(&path);
 }
 
+/// Chaque cotisation française porte son histoire (crate::anecdotes) : privé
+/// avec un maximum d'options (cadre au-delà du plafond, 60 salariés, Alsace-
+/// Moselle, mutuelle, prévoyance, versement mobilité, heures supp.) et FPT.
+#[tokio::test]
+async fn chaque_cotisation_francaise_a_son_anecdote() {
+    use xenna_paie_lib::models::ContratCollectif;
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-31")).await.unwrap();
+    let mut manquants = std::collections::BTreeSet::new();
+    let mut verifier = |b: &Bulletin| for l in &b.cotisations {
+        if !l.explication.contains('\u{2}') { manquants.insert(l.code.clone()); }
+    };
+    for (brut, statut, eff) in [("9000", Statut::Cadre, "60"), ("1900", Statut::NonCadre, "10"), ("2600", Statut::NonCadre, "250")] {
+        let mut s = salarie(brut, statut, eff);
+        s.alsace_moselle = true;
+        s.taux_vm = Some("0.0200".into());
+        s.taux_at = Some("0.0150".into());
+        s.heures_supp_25 = 4.0;
+        s.salaire_base = Some(brut.into());
+        s.mutuelle = Some(ContratCollectif { assiette: "forfait".into(), sal: "30".into(), pat: "30".into(), ..Default::default() });
+        s.prevoyance = Some(ContratCollectif { assiette: "t1_t2".into(), sal: "0.0050".into(), pat: "0.0050".into(),
+            sal_t2: "0.0100".into(), pat_t2: "0.0100".into(), ..Default::default() });
+        verifier(&generer_bulletin(s, &ctx, None));
+    }
+    let mut esat = salarie("1015", Statut::NonCadre, "10");
+    esat.esat = true;
+    verifier(&generer_bulletin(esat, &ctx, None));
+    let mut hors_am = salarie("2600", Statut::NonCadre, "60");
+    hors_am.alsace_moselle = false;
+    verifier(&generer_bulletin(hors_am, &ctx, None));
+    let mut fpt = salarie("2800", Statut::NonCadre, "60");
+    fpt.pays = Pays::FonctionPublique;
+    verifier(&generer_bulletin(fpt, &ctx, None));
+    assert!(manquants.is_empty(), "sans anecdote : {manquants:?}");
+    nettoyer(&path);
+}

@@ -19,9 +19,15 @@ pub const TEXTES: &[(&str, &str)] = &[
         años en lugar de 10), Fillon (2003), Woerth (2010, 62 años), Touraine (2014, duración de \
         cotización), Borne (2023, 64 años, aprobada mediante el 49.3 tras meses de manifestaciones)."),
     ("SS_VIEILLESSE_DEPLAF",
-        "Tocar las pensiones ha seguido siendo la reforma más inflamable del país. En noviembre-diciembre de \
-        1995, el plan Juppé sobre los regímenes especiales provoca tres semanas de huelgas en los transportes, \
-        y el gobierno retira su parte sobre las pensiones."),
+        "Tocar las pensiones ha seguido siendo la reforma más inflamable del país. El 26 de agosto de \
+        1995, Alain Madelin, ministro de Economía, que quería alinear las pensiones del sector \
+        público con las del privado, dimite. El 15 de noviembre de 1995, el primer ministro Alain \
+        Juppé presenta ante la Asamblea su plan de reforma de la Seguridad Social, que incluye el \
+        paso de 37,5 a 40 anualidades para los funcionarios; se había declarado «droit dans [ses] \
+        bottes» («firme en [sus] botas») ya el 6 de julio, en pleno caso de su piso. Tras tres \
+        semanas de huelgas de ferroviarios y de los transportes y de manifestaciones masivas, \
+        suspende el 10 de diciembre la reforma de los regímenes especiales, y luego renuncia el 15 \
+        de diciembre a las 40 anualidades del sector público."),
     ("FAMILLE",
         "Las prestaciones familiares nacieron de iniciativas patronales: durante la Gran Guerra, algunos \
         industriales pagan un «sobresueldo familiar» y luego se organizan en cajas de compensación para que \
@@ -112,11 +118,153 @@ pub const TEXTES: &[(&str, &str)] = &[
         presupuestos rectificativa del verano de 2022 la extendió a las empresas de 20 a 249 trabajadores, \
         con un importe menor."),
     ("FPT_CNRACL",
-        "La CNRACL se creó en 1945 y sigue gestionada por la Caisse des dépôts, desde Burdeos. Durante mucho \
-        tiempo excedentaria gracias a una demografía favorable, tuvo que ceder durante décadas parte de sus \
-        recursos a otros regímenes en concepto de «compensación demográfica». El envejecimiento de sus \
-        propios afiliados la hizo caer en déficit, de ahí las subidas del tipo patronal que soportan las \
-        entidades locales y los hospitales."),
+        "La CNRACL se instituye por la ordenanza del 17 de mayo de 1945, nueve días después de la \
+        capitulación alemana y cinco meses antes de las ordenanzas de octubre que crean la Seguridad \
+        Social; sigue gestionada por la Caisse des dépôts, desde Burdeos. Durante mucho tiempo \
+        excedentaria gracias a una demografía favorable, tuvo que ceder durante décadas una parte de \
+        sus recursos a otros regímenes en concepto de «compensación demográfica». El envejecimiento \
+        de sus propios efectivos la ha hecho caer en el déficit, de ahí las subidas del tipo \
+        patronal que soportan las colectividades y los hospitales."),
+    ("AGS",
+        "La AGS (Association pour la gestion du régime de garantie des créances des salariés) nace de \
+        la ley del 27 de diciembre de 1973, votada pocos meses después del caso Lip: en junio de \
+        1973, en Besançon, los obreros del relojero en quiebra, encabezados por el sindicalista de \
+        la CFDT Charles Piaget, ponen a salvo el stock de relojes el 12 de junio y reanudan la \
+        producción el 18 bajo el lema «C'est possible : on fabrique, on vend, on se paie» («Es \
+        posible: fabricamos, vendemos, nos pagamos»). Hasta entonces, el asalariado de una empresa \
+        en quiebra corría el riesgo de no cobrar nunca sus últimos salarios. Propuesto por François \
+        Ceyrac, presidente del CNPF, el régimen lo financian únicamente los empleadores y lo \
+        gestiona la patronal: adelanta los salarios impagados en los procedimientos de \
+        reorganización y liquidación judicial, y luego se reembolsa sobre el activo como acreedor \
+        privilegiado."),
+    ("APEC",
+        "La Association pour l'emploi des cadres se crea el 27 de diciembre de 1966 por los \
+        sindicatos de cuadros y la patronal, que la gestionan de forma paritaria. Financiada con una \
+        cotización sobre los salarios de los cuadros únicamente, repartida entre empleador y \
+        asalariado, acompaña a los cuadros y a los jóvenes titulados en su búsqueda de empleo. El \
+        acuerdo nacional interprofesional del 12 de julio de 2011 redefine su estatuto y sus \
+        misiones; en septiembre de 2011, FO, la CFDT y la CGT anuncian que lo firmarán, viendo la \
+        CFDT en ello el medio de evitar la escisión de la Apec entre servicio público y actividades \
+        comerciales."),
+    ("CSA",
+        "La contribución solidaridad autonomía es hija de la canícula de agosto de 2003: 14 802 \
+        muertes en exceso del 1 al 20 de agosto según el Inserm (informe de Denis Hémon y Éric \
+        Jougla), sobre todo personas mayores. El 11 de agosto, el ministro de Sanidad Jean-François \
+        Mattei responde en el telediario de las 20 horas de TF1 en polo, desde su casa de vacaciones \
+        en el Var. El gobierno de Jean-Pierre Raffarin responde con la ley del 30 de junio de 2004: \
+        una «jornada de solidaridad» trabajada sin cobrar, cuyo equivalente reembolsa el empleador, \
+        el 0,3 % de los salarios, a la Caisse nationale de solidarité pour l'autonomie creada por la \
+        misma ley. El primer lunes de Pentecostés trabajado, el 16 de mayo de 2005, acaba en fiasco: \
+        preavisos de huelga en cascada, casi uno de cada dos alumnos ausente. La ley Leonetti del 16 \
+        de abril de 2008 deja a las empresas la elección de la fecha."),
+    ("DIALOGUE_SOCIAL",
+        "La contribución patronal al diálogo social (0,016 % de los salarios) se crea por la ley del \
+        5 de marzo de 2014 relativa a la formación profesional, el empleo y la democracia social, \
+        impulsada por Michel Sapin, ministro de Trabajo. Alimenta desde 2015 un fondo paritario, el \
+        AGFPN, que reparte el dinero entre sindicatos de asalariados y organizaciones patronales \
+        según su audiencia. Viene después del informe de la comisión de investigación presidida por \
+        el diputado del Nouveau Centre Nicolas Perruchot sobre la financiación de los sindicatos, \
+        rechazado el 30 de noviembre de 2011 y por tanto no publicado, una primera vez desde 1958 \
+        para una comisión de investigación, antes de que Le Point lo publicara íntegramente en \
+        febrero de 2012."),
+    ("FNAL",
+        "El Fonds national d'aide au logement se crea por la ley del 16 de julio de 1971, que \
+        instituye la asignación de vivienda social para las personas mayores, discapacitadas y los \
+        jóvenes trabajadores, olvidados por la asignación de vivienda familiar de la ley del 1 de \
+        septiembre de 1948. Los empleadores lo financian mediante esta contribución. La ley del 3 de \
+        enero de 1977, presentada en nombre del primer ministro Raymond Barre por Jean-Pierre \
+        Fourcade, crea la ayuda personalizada a la vivienda y desplaza el esfuerzo público de la \
+        construcción hacia los hogares. El 22 de julio de 2017, el gobierno de Édouard Philippe \
+        anuncia una bajada de las APL de 5 euros al mes a partir del 1 de octubre, medida muy \
+        contestada de los inicios del primer quinquenio de Emmanuel Macron."),
+    ("FORFAIT_SOCIAL_PREV",
+        "El forfait social nace de la ley de financiación de la Seguridad Social para 2009, con un \
+        tipo del 2 %, sobre sumas exentas de cotizaciones: participación en beneficios \
+        (intéressement), participación, ahorro salarial. Sube rápido: 4 % en 2010, 6 % en 2011, 8 % \
+        en 2012, año en que absorbe también las contribuciones patronales de previsión de los \
+        empleadores de al menos 10 asalariados, en lugar del antiguo impuesto de previsión. El 1 de \
+        agosto de 2012, bajo el gobierno de Jean-Marc Ayrault, pasa al 20 %, salvo para la \
+        previsión, que se deja en el 8 %. El 1 de enero de 2019, la ley de financiación de la \
+        Seguridad Social, recogiendo una medida del proyecto de ley Pacte de Bruno Le Maire, lo \
+        suprime sobre el intéressement de las empresas de menos de 250 asalariados."),
+    ("FORMATION_PROF",
+        "La formación profesional continua nace del acuerdo nacional interprofesional del 9 de julio \
+        de 1970, firmado en particular por François Ceyrac por el CNPF y por las cinco \
+        confederaciones sindicales, y luego de la ley del 16 de julio de 1971, de la que Jacques \
+        Delors, entonces secretario general de formación profesional y promoción social junto al \
+        primer ministro Jacques Chaban-Delmas, es tenido por el padre. Las empresas deben dedicar \
+        una parte de su masa salarial a formar a sus asalariados o abonar la diferencia. La cuenta \
+        personal de formación sustituye al derecho individual a la formación el 1 de enero de 2015 \
+        (ley del 5 de marzo de 2014); la ley «Avenir professionnel» del 5 de septiembre de 2018, \
+        impulsada por Muriel Pénicaud, la convierte en euros, y la recaudación de la contribución \
+        pasa a la Urssaf en enero de 2022."),
+    ("MUTUELLE",
+        "La complementaria de salud de empresa para todos procede del acuerdo nacional \
+        interprofesional del 11 de enero de 2013, transpuesto por la ley del 14 de junio de 2013 de \
+        seguridad del empleo: desde el 1 de enero de 2016, todo empleador privado debe cubrir a sus \
+        asalariados y financiar al menos la mitad de la cotización. El 13 de junio de 2013, el \
+        Consejo Constitucional censura, en nombre de la libertad contractual y de la libertad de \
+        empresa, las cláusulas de designación que permitían a una rama imponer un único organismo. \
+        Las mutuelles descienden de las sociedades de socorro mutuo del siglo XIX, cuyo marco fija \
+        la ley del 1 de abril de 1898, llamada «carta de la mutualidad»."),
+    ("PEEC",
+        "El «1 % vivienda» nació en 1943 en Roubaix-Tourcoing: industriales del textil, por \
+        iniciativa de Albert Prouvost, crean el primer Comité interprofesional de la vivienda y \
+        financian voluntariamente la vivienda de sus obreros. El decreto del 9 de agosto de 1953 \
+        hace obligatorio el esfuerzo, al 1 % de los salarios, para las empresas de al menos 10 \
+        asalariados. El tipo se reduce al 0,45 % en 1992, el umbral se eleva a 20 asalariados en \
+        2005 y luego a 50 por la ley Pacte de 2019. Los recaudadores están reagrupados desde el 1 de \
+        enero de 2017 en un único grupo, Action Logement."),
+    ("PREVOYANCE_CONV",
+        "La ley del 31 de diciembre de 1989, llamada ley Évin por Claude Évin, ministro de \
+        Solidaridad, Sanidad y Protección Social del gobierno de Michel Rocard, regula la previsión \
+        colectiva: el asegurador de un contrato colectivo obligatorio no puede descartar a un \
+        asalariado por su estado de salud, y la cobertura de salud se prolonga para los antiguos \
+        asalariados y los derechohabientes. La portabilidad de las garantías tras la ruptura del \
+        contrato de trabajo nace del artículo 14 del acuerdo nacional interprofesional del 11 de \
+        enero de 2008, extendido el 23 de julio de 2008, y luego se generaliza por la ley del 14 de \
+        junio de 2013: el 1 de junio de 2014 para la salud, el 1 de junio de 2015 para la previsión."),
+    ("TAXE_APPRENTISSAGE",
+        "La tasa de aprendizaje se crea por la ley de presupuestos del 13 de julio de 1925, seis años \
+        después de la ley Astier del 25 de julio de 1919 sobre la enseñanza técnica, por Placide \
+        Astier, diputado y luego senador de Ardèche, muerto el 6 de marzo de 1918 antes de la \
+        votación definitiva de su texto. La ley «Avenir professionnel» del 5 de septiembre de 2018, \
+        impulsada por Muriel Pénicaud, reforma el aprendizaje; desde 2022, la tasa la recauda la \
+        Urssaf, y el empleador sigue destinando su saldo del 0,09 % a los centros de su elección en \
+        la plataforma SOLTéA."),
+    ("VERSEMENT_MOBILITE",
+        "El versement transport nace de la ley del 12 de julio de 1971 para la región parisina, y \
+        luego se extiende con la ley del 11 de julio de 1973 a las aglomeraciones de más de 300 000 \
+        habitantes; el umbral baja a 100 000 en 1974 y después a 30 000 con la ley del 4 de agosto \
+        de 1982. Los empleadores financian así los transportes colectivos que llevan a sus \
+        asalariados al trabajo. La ley de orientación de las movilidades del 24 de diciembre de \
+        2019, presentada en Consejo de Ministros el 26 de noviembre de 2018 por Élisabeth Borne, \
+        ministra encargada de Transportes, lo rebautiza «versement mobilité»."),
+    ("ESAT_AIDE_POSTE",
+        "Los ESAT se llamaban centros de ayuda por el trabajo (CAT), organizados por la ley de \
+        orientación del 30 de junio de 1975 en favor de las personas discapacitadas, defendida por \
+        Simone Veil, ministra de Sanidad, y votada por unanimidad. La ley del 11 de febrero de 2005 \
+        para la igualdad de derechos y oportunidades los rebautiza e instituye la remuneración \
+        garantizada, que completa una ayuda al puesto abonada por el Estado. Los trabajadores de \
+        ESAT siguen siendo usuarios, sin contrato de trabajo; la ley para el pleno empleo del 18 de \
+        diciembre de 2023 les abre el derecho sindical y el derecho de huelga el 1 de enero de 2024, \
+        una complementaria de salud el 1 de julio de 2024."),
+    ("FPT_CNFPT",
+        "El estatuto de la función pública territorial nace de la ley del 26 de enero de 1984, \
+        impulsada por Anicet Le Pors, secretario de Estado encargado de la Función Pública, a raíz \
+        de las leyes de descentralización de Gaston Defferre (ley del 2 de marzo de 1982). La ley \
+        del 12 de julio de 1984 organiza la formación de los agentes territoriales, financiada con \
+        una cotización de las colectividades sobre su masa salarial. La ley del 13 de julio de 1987, \
+        impulsada por Yves Galland, ministro delegado encargado de las Colectividades Locales, \
+        confía esta misión a un establecimiento público único: el Centre national de la fonction \
+        publique territoriale."),
+    ("AGIRC_ARRCO_CET",
+        "La contribución de equilibrio técnico nació con la fusión de la Agirc y la Arrco el 1 de \
+        enero de 2019, decidida por el acuerdo nacional interprofesional del 30 de octubre de 2015, \
+        cuando el Tribunal de Cuentas preveía en 2014 el agotamiento de las reservas de la Agirc, \
+        régimen de los cuadros, ya en 2018. Sucede a la «contribución excepcional y temporal» \
+        instaurada por los acuerdos Agirc del 25 de abril de 1996 y aplicada el 1 de enero de 1997: \
+        la sigla CET sobrevivió a la fusión, pasando la «temporal» a ser «de equilibrio técnico»."),
 
     // ──────────────────────────────── Suisse ───────────────────────────────
     ("CH_AVS",

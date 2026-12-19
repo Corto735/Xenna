@@ -19,9 +19,15 @@ pub const TEXTES: &[(&str, &str)] = &[
         (2010, age 62), Touraine (2014, contribution period), Borne (2023, age 64, forced through with \
         Article 49.3 after months of demonstrations)."),
     ("SS_VIEILLESSE_DEPLAF",
-        "Pensions have remained the most explosive reform in the country. In November-December 1995, the \
-        Juppé plan on the special pension schemes triggered three weeks of transport strikes, and the \
-        government withdrew its pensions component."),
+        "Touching pensions has remained the most inflammable reform in the country. On 26 August \
+        1995, Alain Madelin, minister of the Economy, who wanted to align public-sector pensions \
+        with private-sector ones, resigned. On 15 November 1995, Prime Minister Alain Juppé \
+        presented to the Assemblée his plan to reform Social Security, including the move from 37.5 \
+        to 40 years of contributions for civil servants; he had declared himself “straight in [his] \
+        boots” as early as 6 July, in the midst of the affair of his flat. After three weeks of \
+        strikes by railway workers and transport staff and massive demonstrations, he suspended the \
+        reform of the special schemes on 10 December, then gave up the 40 years for the public \
+        sector on 15 December."),
     ("FAMILLE",
         "Family allowances grew out of employers' initiatives: during the Great War, industrialists paid a \
         “family supplement” on top of wages, then organised themselves into equalisation funds so that no \
@@ -108,11 +114,142 @@ pub const TEXTES: &[(&str, &str)] = &[
         the exemptions, it was kept for companies with fewer than 20 employees. The amending finance law of \
         summer 2022 extended it to companies with 20 to 249 employees, at a lower amount."),
     ("FPT_CNRACL",
-        "The CNRACL was created in 1945 and is still managed by the Caisse des dépôts, from Bordeaux. Long \
-        in surplus thanks to favourable demographics, for decades it had to hand over part of its \
-        resources to other schemes under “demographic compensation”. The ageing of its own members tipped \
-        it into deficit, hence the increases in the employer rate borne by local authorities and \
+        "The CNRACL was established by the ordinance of 17 May 1945, nine days after the German \
+        surrender and five months before the October ordinances creating Social Security; it is \
+        still managed by the Caisse des dépôts, from Bordeaux. Long in surplus thanks to a \
+        favourable demography, it had to pay back, for decades, part of its resources to other \
+        schemes under the “demographic compensation”. The ageing of its own membership tipped it \
+        into deficit, hence the increases in the employer rate borne by local authorities and \
         hospitals."),
+    ("AGS",
+        "The AGS (Association pour la gestion du régime de garantie des créances des salariés, the \
+        wage guarantee insurance scheme) was born of the law of 27 December 1973, passed a few \
+        months after the Lip affair: in June 1973, in Besançon, the workers of the bankrupt \
+        watchmaker, led by the CFDT trade unionist Charles Piaget, put the stock of watches in \
+        safekeeping on 12 June and restarted production on the 18th under the slogan “It's possible: \
+        we make, we sell, we pay ourselves”. Until then, an employee of a bankrupt company risked \
+        never receiving his last wages. Proposed by François Ceyrac, president of the CNPF, the \
+        scheme is financed by employers alone and run by the employers' organisations: it advances \
+        unpaid wages during receiverships and liquidations, then recovers the money from the assets \
+        as a preferred creditor."),
+    ("APEC",
+        "The Association pour l'emploi des cadres (Association for the Employment of Managerial \
+        Staff) was created on 27 December 1966 by the managerial staff unions and the employers, who \
+        run it on a joint basis. Financed by a contribution on managerial staff salaries alone, \
+        shared between employer and employee, it supports managerial staff and young graduates in \
+        their job search. The national cross-industry agreement of 12 July 2011 redefined its status \
+        and missions; in September 2011, FO, the CFDT and the CGT announced that they would sign it, \
+        the CFDT seeing it as a way to avoid splitting the Apec between public service and \
+        commercial activities."),
+    ("CSA",
+        "The solidarity-autonomy contribution is the daughter of the heatwave of August 2003: 14,802 \
+        excess deaths from 1 to 20 August according to Inserm (report by Denis Hémon and Éric \
+        Jougla), mostly elderly people. On 11 August, the Health minister Jean-François Mattei \
+        answered on the TF1 evening news wearing a polo shirt, from his holiday home in the Var. \
+        Jean-Pierre Raffarin's government responded with the law of 30 June 2004: a “solidarity day” \
+        worked without pay, for which the employer pays over the equivalent, 0.3% of wages, to the \
+        Caisse nationale de solidarité pour l'autonomie created by the same law. The first Whit \
+        Monday worked, on 16 May 2005, turned into a fiasco: strike notices piled up, and nearly one \
+        pupil in two was absent. The Leonetti law of 16 April 2008 let companies choose the date."),
+    ("DIALOGUE_SOCIAL",
+        "The employer contribution to social dialogue (0.016% of wages) was created by the law of 5 \
+        March 2014 on vocational training, employment and social democracy, carried by Michel Sapin, \
+        Labour minister. Since 2015 it has fed a joint fund, the AGFPN, which shares the money \
+        between employee unions and employer organisations according to their audience. It came \
+        after the report of the commission of inquiry chaired by the Nouveau Centre deputy Nicolas \
+        Perruchot on the financing of trade unions, rejected on 30 November 2011 and therefore \
+        unpublished, a first since 1958 for a commission of inquiry, before Le Point published it in \
+        full in February 2012."),
+    ("FNAL",
+        "The Fonds national d'aide au logement (national housing aid fund) was created by the law of \
+        16 July 1971, which established the social housing allowance for the elderly, the disabled \
+        and young workers, who had been overlooked by the family housing allowance of the law of 1 \
+        September 1948. Employers finance it through this contribution. The law of 3 January 1977, \
+        presented on behalf of Prime Minister Raymond Barre by Jean-Pierre Fourcade, created the \
+        personalised housing aid (APL) and shifted public effort from construction to households. On \
+        22 July 2017, the government of Édouard Philippe announced a cut in the APL of 5 euros per \
+        month from 1 October, a much-contested measure of the start of Emmanuel Macron's first term."),
+    ("FORFAIT_SOCIAL_PREV",
+        "The forfait social was born of the social security financing law for 2009, at a rate of 2%, \
+        on sums exempt from contributions: profit-sharing (intéressement), participation, employee \
+        savings. It rose quickly: 4% in 2010, 6% in 2011, 8% in 2012, the year it also absorbed the \
+        employer contributions to supplementary death and disability cover of employers with at \
+        least 10 employees, in place of the former prévoyance tax. On 1 August 2012, under Jean-Marc \
+        Ayrault's government, it went up to 20%, except for prévoyance, left at 8%. On 1 January \
+        2019, the social security financing law, taking up a measure of Bruno Le Maire's Pacte bill, \
+        abolished it on the intéressement of companies with fewer than 250 employees."),
+    ("FORMATION_PROF",
+        "Continuing vocational training was born of the national cross-industry agreement of 9 July \
+        1970, signed in particular by François Ceyrac for the CNPF and by the five trade union \
+        confederations, then of the law of 16 July 1971, of which Jacques Delors, then secretary \
+        general for vocational training and social advancement to Prime Minister Jacques Chaban- \
+        Delmas, is considered the father. Companies must devote a share of their payroll to training \
+        their employees or pay the difference. The personal training account (CPF) replaced the \
+        individual right to training (DIF) on 1 January 2015 (law of 5 March 2014); the “Avenir \
+        professionnel” law of 5 September 2018, carried by Muriel Pénicaud, converted it into euros, \
+        and the collection of the contribution passed to the Urssaf in January 2022."),
+    ("MUTUELLE",
+        "Company health insurance for all comes from the national cross-industry agreement of 11 \
+        January 2013, transposed by the law of 14 June 2013 on securing employment: since 1 January \
+        2016, every private employer must cover its employees and finance at least half of the \
+        premium. On 13 June 2013, the Conseil constitutionnel struck down, in the name of freedom of \
+        contract and freedom of enterprise, the designation clauses that allowed a branch to impose \
+        a single insurer. The mutuelles descend from the mutual aid societies of the 19th century, \
+        whose framework was set by the law of 1 April 1898, known as the “charte de la mutualité”."),
+    ("PEEC",
+        "The “1% logement” was born in 1943 in Roubaix-Tourcoing: textile industrialists, on the \
+        initiative of Albert Prouvost, created the first Comité interprofessionnel du logement and \
+        voluntarily financed housing for their workers. The decree of 9 August 1953 made the effort \
+        compulsory, at 1% of wages, for companies with at least 10 employees. The rate was brought \
+        down to 0.45% in 1992, the threshold raised to 20 employees in 2005, then to 50 by the Pacte \
+        law of 2019. Since 1 January 2017 the collectors have been grouped into a single group, \
+        Action Logement."),
+    ("PREVOYANCE_CONV",
+        "The law of 31 December 1989, known as the Évin law after Claude Évin, minister of \
+        Solidarity, Health and Social Protection in Michel Rocard's government, regulates collective \
+        prévoyance: the insurer of a compulsory group contract cannot turn away an employee because \
+        of his state of health, and health cover is extended for former employees and their \
+        beneficiaries. The portability of cover after the termination of the employment contract was \
+        born of article 14 of the national cross-industry agreement of 11 January 2008, extended on \
+        23 July 2008, then generalised by the law of 14 June 2013: on 1 June 2014 for health, on 1 \
+        June 2015 for prévoyance."),
+    ("TAXE_APPRENTISSAGE",
+        "The apprenticeship tax was created by the finance law of 13 July 1925, six years after the \
+        Astier law of 25 July 1919 on technical education, named after Placide Astier, deputy then \
+        senator for the Ardèche, who died on 6 March 1918 before the final vote on his text. The \
+        “Avenir professionnel” law of 5 September 2018, carried by Muriel Pénicaud, reformed \
+        apprenticeship; since 2022, the tax has been collected by the Urssaf, and the employer still \
+        allocates its balance of 0.09% to the establishments of its choice on the SOLTéA platform."),
+    ("VERSEMENT_MOBILITE",
+        "The versement transport was born of the law of 12 July 1971 for the Paris region, then \
+        extended by the law of 11 July 1973 to urban areas of more than 300,000 inhabitants; the \
+        threshold fell to 100,000 in 1974, then to 30,000 with the law of 4 August 1982. Employers \
+        thus finance the public transport that brings their employees to work. The mobility \
+        orientation law of 24 December 2019, presented to the Council of Ministers on 26 November \
+        2018 by Élisabeth Borne, minister in charge of Transport, renamed it “versement mobilité”."),
+    ("ESAT_AIDE_POSTE",
+        "ESATs used to be called centres d'aide par le travail (CAT), organised by the framework law \
+        of 30 June 1975 in favour of disabled persons, defended by Simone Veil, Health minister, and \
+        passed unanimously. The law of 11 February 2005 for equal rights and opportunities renamed \
+        them and established the guaranteed remuneration, which is supplemented by a workstation aid \
+        paid by the State. ESAT workers remain users, without an employment contract; the full \
+        employment law of 18 December 2023 gave them the right to unionise and the right to strike \
+        on 1 January 2024, and supplementary health insurance on 1 July 2024."),
+    ("FPT_CNFPT",
+        "The status of the territorial civil service was born of the law of 26 January 1984, carried \
+        by Anicet Le Pors, secretary of State for the Civil Service, in the wake of Gaston \
+        Defferre's decentralisation laws (law of 2 March 1982). The law of 12 July 1984 organised \
+        the training of territorial staff, financed by a contribution from local authorities on \
+        their payroll. The law of 13 July 1987, carried by Yves Galland, minister delegate for Local \
+        Authorities, entrusted this mission to a single public body: the Centre national de la \
+        fonction publique territoriale."),
+    ("AGIRC_ARRCO_CET",
+        "The technical balance contribution was born with the merger of the Agirc and the Arrco on 1 \
+        January 2019, decided by the national cross-industry agreement of 30 October 2015, while the \
+        Cour des comptes forecast in 2014 that the reserves of the Agirc, the managerial staff \
+        scheme, would run out as early as 2018. It succeeds the “exceptional and temporary \
+        contribution” established by the Agirc agreements of 25 April 1996 and applied on 1 January \
+        1997: the acronym CET survived the merger, “temporary” becoming “technical balance”."),
 
     // ──────────────────────────────── Suisse ───────────────────────────────
     ("CH_AVS",

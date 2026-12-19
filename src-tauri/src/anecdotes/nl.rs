@@ -20,9 +20,15 @@ pub const TEXTES: &[(&str, &str)] = &[
         jaren in plaats van 10), Fillon (2003), Woerth (2010, 62 jaar), Touraine (2014, bijdrageduur), \
         Borne (2023, 64 jaar, na maanden van betogingen doorgedrukt met artikel 49.3)."),
     ("SS_VIEILLESSE_DEPLAF",
-        "Aan de pensioenen raken is de meest explosieve hervorming van het land gebleven. In november-december \
-        1995 veroorzaakt het plan-Juppé over de bijzondere stelsels drie weken stakingen in het vervoer, en \
-        de regering trekt haar pensioenluik in."),
+        "Aan de pensioenen raken is de meest ontvlambare hervorming van het land gebleven. Op 26 \
+        augustus 1995 neemt Alain Madelin, minister van Economie, die de pensioenen van de overheid \
+        wilde afstemmen op die van de privésector, ontslag. Op 15 november 1995 presenteert premier \
+        Alain Juppé in de Assemblée zijn hervormingsplan voor de sociale zekerheid, waaronder de \
+        verhoging van 37,5 naar 40 verzekeringsjaren voor ambtenaren; hij had zich al op 6 juli \
+        „recht in [zijn] laarzen” verklaard, midden in de affaire rond zijn appartement. Na drie \
+        weken stakingen van spoorwegpersoneel en vervoer en massale betogingen schort hij op 10 \
+        december de hervorming van de bijzondere stelsels op, en ziet hij op 15 december af van de \
+        40 verzekeringsjaren voor de overheid."),
     ("FAMILLE",
         "De kinderbijslag is ontstaan uit initiatieven van werkgevers: tijdens de Eerste Wereldoorlog betalen \
         industriëlen een ‘gezinstoeslag’ bovenop het loon, en organiseren zich vervolgens in \
@@ -114,11 +120,158 @@ pub const TEXTES: &[(&str, &str)] = &[
         aanvullende financiewet van de zomer van 2022 breidde hem uit tot bedrijven met 20 tot 249 \
         werknemers, met een lager bedrag."),
     ("FPT_CNRACL",
-        "De CNRACL werd in 1945 opgericht en wordt nog altijd vanuit Bordeaux beheerd door de Caisse des \
-        dépôts. Lange tijd in overschot dankzij een gunstige demografie, moest ze decennialang een deel van \
-        haar middelen afstaan aan andere stelsels in het kader van de ‘demografische compensatie’. De \
-        vergrijzing van haar eigen aangeslotenen heeft haar in het tekort doen belanden, vandaar de \
-        verhogingen van het werkgeverstarief die lokale besturen en ziekenhuizen dragen."),
+        "De CNRACL wordt ingesteld door de ordonnantie van 17 mei 1945, negen dagen na de Duitse \
+        capitulatie en vijf maanden vóór de ordonnanties van oktober die de sociale zekerheid \
+        creëren; zij blijft beheerd door de Caisse des dépôts, vanuit Bordeaux. Lange tijd overschot \
+        dankzij een gunstige demografie, heeft zij decennia lang een deel van haar middelen moeten \
+        doorstorten aan andere stelsels uit hoofde van de „demografische compensatie”. De \
+        veroudering van haar eigen aantallen deed haar in het tekort belanden, vandaar de \
+        verhogingen van het werkgeverstarief die door de gemeenschappen en de ziekenhuizen worden \
+        gedragen."),
+    ("AGS",
+        "De AGS (Association pour la gestion du régime de garantie des créances des salariés, de \
+        vereniging voor het beheer van het loongarantiestelsel) ontstaat uit de wet van 27 december \
+        1973, enkele maanden na de zaak-Lip goedgekeurd: in juni 1973 brengen in Besançon de \
+        arbeiders van de failliete horlogemaker, onder leiding van de CFDT-vakbondsman Charles \
+        Piaget, de voorraad horloges op 12 juni in veiligheid en starten ze de productie op 18 juni \
+        weer op onder de slogan „Het kan: we maken, we verkopen, we betalen onszelf”. Tot dan toe \
+        riskeerde de werknemer van een failliet bedrijf zijn laatste lonen nooit te ontvangen. Het \
+        stelsel, voorgesteld door François Ceyrac, voorzitter van de CNPF, wordt uitsluitend door de \
+        werkgevers gefinancierd en door de werkgeversorganisaties beheerd: het schiet de onbetaalde \
+        lonen voor bij gerechtelijke reorganisaties en liquidaties en verhaalt ze vervolgens op de \
+        activa als bevoorrechte schuldeiser."),
+    ("APEC",
+        "De Association pour l'emploi des cadres (vereniging voor de werkgelegenheid van \
+        leidinggevend personeel) wordt op 27 december 1966 opgericht door de vakbonden van cadres en \
+        de werkgevers, die haar paritair beheren. Gefinancierd door een bijdrage op uitsluitend de \
+        lonen van cadres, gedeeld tussen werkgever en werknemer, begeleidt zij cadres en jonge \
+        afgestudeerden bij hun zoektocht naar werk. Het nationale interprofessionele akkoord van 12 \
+        juli 2011 herdefinieert haar statuut en opdrachten; in september 2011 kondigen FO, de CFDT \
+        en de CGT aan dat ze het zullen ondertekenen, waarbij de CFDT daarin het middel ziet om te \
+        vermijden dat de Apec uiteenvalt in openbare dienst en commerciële activiteiten."),
+    ("CSA",
+        "De contribution solidarité autonomie (bijdrage solidariteit en zelfredzaamheid) is een kind \
+        van de hittegolf van augustus 2003: 14 802 overtollige doden van 1 tot 20 augustus volgens \
+        het Inserm (rapport van Denis Hémon en Éric Jougla), vooral bejaarden. Op 11 augustus \
+        antwoordt minister van Volksgezondheid Jean-François Mattei in poloshirt in het \
+        20-uurjournaal van TF1, vanuit zijn vakantiehuis in de Var. De regering van Jean-Pierre \
+        Raffarin antwoordt met de wet van 30 juni 2004: een „solidariteitsdag” die zonder loon wordt \
+        gewerkt, waarvan de werkgever het equivalent, 0,3 % van de lonen, afdraagt aan de Caisse \
+        nationale de solidarité pour l'autonomie, door dezelfde wet opgericht. De eerste gewerkte \
+        Pinkstermaandag, op 16 mei 2005, wordt een fiasco: stakingsaanzeggingen in cascade, bijna \
+        een op de twee leerlingen afwezig. De wet-Leonetti van 16 april 2008 laat de bedrijven de \
+        keuze van de datum."),
+    ("DIALOGUE_SOCIAL",
+        "De werkgeversbijdrage aan de sociale dialoog (0,016 % van de lonen) is ingesteld door de wet \
+        van 5 maart 2014 betreffende de beroepsopleiding, de werkgelegenheid en de sociale \
+        democratie, gedragen door Michel Sapin, minister van Arbeid. Sinds 2015 voedt zij een \
+        paritair fonds, de AGFPN, dat het geld verdeelt tussen werknemersvakbonden en \
+        werkgeversorganisaties volgens hun representativiteit. Zij komt na het rapport van de \
+        onderzoekscommissie onder voorzitterschap van de Nouveau Centre-volksvertegenwoordiger \
+        Nicolas Perruchot over de financiering van de vakbonden, dat op 30 november 2011 werd \
+        verworpen en dus niet gepubliceerd, een primeur sinds 1958 voor een onderzoekscommissie, \
+        waarna Le Point het in februari 2012 integraal publiceerde."),
+    ("FNAL",
+        "Het Fonds national d'aide au logement (nationaal fonds voor woonhulp) wordt opgericht door \
+        de wet van 16 juli 1971, die de sociale woontoelage instelt voor bejaarden, gehandicapten en \
+        jonge werknemers, die vergeten waren in de gezinswoontoelage van de wet van 1 september \
+        1948. De werkgevers financieren het met deze bijdrage. De wet van 3 januari 1977, in naam \
+        van premier Raymond Barre voorgesteld door Jean-Pierre Fourcade, creëert de aide \
+        personnalisée au logement (APL) en verplaatst de overheidsinspanning van de bouw naar de \
+        huishoudens. Op 22 juli 2017 kondigt de regering van Édouard Philippe een verlaging van de \
+        APL met 5 euro per maand aan vanaf 1 oktober, een sterk omstreden maatregel uit het begin \
+        van de eerste ambtstermijn van Emmanuel Macron."),
+    ("FORFAIT_SOCIAL_PREV",
+        "Het forfait social ontstaat uit de wet op de financiering van de sociale zekerheid voor \
+        2009, tegen een tarief van 2 %, op bedragen die van bijdragen zijn vrijgesteld: winstdeling \
+        (intéressement), participatie, werknemerssparen. Het stijgt snel: 4 % in 2010, 6 % in 2011, \
+        8 % in 2012, het jaar waarin het ook de werkgeversbijdragen voor voorzorg (prévoyance) \
+        opslorpt van werkgevers met ten minste 10 werknemers, in plaats van de vroegere \
+        voorzorgsheffing. Op 1 augustus 2012, onder de regering van Jean-Marc Ayrault, gaat het naar \
+        20 %, behalve voor de prévoyance, die op 8 % blijft. Op 1 januari 2019 schrapt de wet op de \
+        financiering van de sociale zekerheid het op de winstdeling van bedrijven met minder dan 250 \
+        werknemers, in navolging van een maatregel uit het wetsontwerp Pacte van Bruno Le Maire."),
+    ("FORMATION_PROF",
+        "De voortgezette beroepsopleiding ontstaat uit het nationale interprofessionele akkoord van 9 \
+        juli 1970, onder meer ondertekend door François Ceyrac voor de CNPF en door de vijf \
+        vakbondsconfederaties, en vervolgens uit de wet van 16 juli 1971, waarvan Jacques Delors, \
+        toen secretaris-generaal voor de beroepsopleiding en de sociale promotie bij premier Jacques \
+        Chaban-Delmas, als de vader wordt beschouwd. Bedrijven moeten een deel van hun loonmassa \
+        besteden aan de opleiding van hun werknemers of het verschil betalen. Het compte personnel \
+        de formation (persoonlijke opleidingsrekening) vervangt het droit individuel à la formation \
+        op 1 januari 2015 (wet van 5 maart 2014); de wet „Avenir professionnel” van 5 september \
+        2018, gedragen door Muriel Pénicaud, zet het om in euro's, en de inning van de bijdrage gaat \
+        in januari 2022 over naar de Urssaf."),
+    ("MUTUELLE",
+        "De bedrijfsaanvullende ziektekostenverzekering voor iedereen komt voort uit het nationale \
+        interprofessionele akkoord van 11 januari 2013, omgezet door de wet van 14 juni 2013 over de \
+        beveiliging van de werkgelegenheid: sinds 1 januari 2016 moet elke private werkgever zijn \
+        werknemers dekken en ten minste de helft van de bijdrage financieren. Op 13 juni 2013 \
+        vernietigt de Conseil constitutionnel, in naam van de contractvrijheid en de vrijheid van \
+        ondernemen, de aanwijzingsclausules waarmee een bedrijfstak één enkele verzekeraar kon \
+        opleggen. De mutuelles stammen af van de onderlinge hulpverenigingen (sociétés de secours \
+        mutuels) van de 19e eeuw, waarvan het kader wordt vastgelegd door de wet van 1 april 1898, \
+        de zogenoemde „charter van de mutualiteit”."),
+    ("PEEC",
+        "De „1 % woning” is in 1943 ontstaan in Roubaix-Tourcoing: textielindustriëlen, op initiatief \
+        van Albert Prouvost, richten het eerste Comité interprofessionnel du logement op en \
+        financieren vrijwillig de huisvesting van hun arbeiders. Het decreet van 9 augustus 1953 \
+        maakt de inspanning verplicht, tegen 1 % van de lonen, voor bedrijven met ten minste 10 \
+        werknemers. Het tarief wordt in 1992 verlaagd tot 0,45 %, de drempel in 2005 opgetrokken tot \
+        20 werknemers en vervolgens tot 50 door de wet Pacte van 2019. De innende organen zijn sinds \
+        1 januari 2017 samengebracht in één enkele groep, Action Logement."),
+    ("PREVOYANCE_CONV",
+        "De wet van 31 december 1989, de zogenoemde wet-Évin naar Claude Évin, minister van \
+        Solidariteit, Volksgezondheid en Sociale Bescherming in de regering van Michel Rocard, \
+        regelt de collectieve voorzorg (prévoyance): de verzekeraar van een verplichte collectieve \
+        overeenkomst mag een werknemer niet weren vanwege zijn gezondheidstoestand, en de \
+        ziektekostendekking wordt verlengd voor voormalige werknemers en rechthebbenden. De \
+        overdraagbaarheid van de waarborgen na de beëindiging van de arbeidsovereenkomst ontstaat \
+        uit artikel 14 van het nationale interprofessionele akkoord van 11 januari 2008, algemeen \
+        verbindend verklaard op 23 juli 2008, en wordt vervolgens veralgemeend door de wet van 14 \
+        juni 2013: op 1 juni 2014 voor de ziektekosten, op 1 juni 2015 voor de prévoyance."),
+    ("TAXE_APPRENTISSAGE",
+        "De leerlingenbelasting (taxe d'apprentissage) wordt ingesteld door de begrotingswet van 13 \
+        juli 1925, zes jaar na de wet-Astier van 25 juli 1919 over het technisch onderwijs, genoemd \
+        naar Placide Astier, volksvertegenwoordiger en later senator van de Ardèche, die op 6 maart \
+        1918 overleed vóór de definitieve stemming over zijn tekst. De wet „Avenir professionnel” \
+        van 5 september 2018, gedragen door Muriel Pénicaud, hervormt het leerlingwezen; sinds 2022 \
+        wordt de belasting door de Urssaf geïnd, en de werkgever wijst het saldo van 0,09 % nog \
+        steeds toe aan de instellingen van zijn keuze op het platform SOLTéA."),
+    ("VERSEMENT_MOBILITE",
+        "Het versement transport ontstaat uit de wet van 12 juli 1971 voor de regio Parijs en breidt \
+        zich vervolgens met de wet van 11 juli 1973 uit tot agglomeraties van meer dan 300 000 \
+        inwoners; de drempel zakt in 1974 naar 100 000 en daarna naar 30 000 met de wet van 4 \
+        augustus 1982. De werkgevers financieren zo het openbaar vervoer dat hun werknemers naar het \
+        werk brengt. De oriënteringswet mobiliteit van 24 december 2019, op 26 november 2018 in de \
+        ministerraad voorgesteld door Élisabeth Borne, minister belast met Transport, herdoopt het \
+        tot „versement mobilité”."),
+    ("ESAT_AIDE_POSTE",
+        "De ESAT's heetten vroeger centres d'aide par le travail (CAT), georganiseerd door de \
+        oriënteringswet van 30 juni 1975 ten gunste van personen met een handicap, verdedigd door \
+        Simone Veil, minister van Volksgezondheid, en met eenparigheid van stemmen aangenomen. De \
+        wet van 11 februari 2005 voor gelijke rechten en kansen herdoopt ze en voert de gewaarborgde \
+        vergoeding in, die wordt aangevuld met een aide au poste betaald door de Staat. De \
+        werknemers van een ESAT blijven gebruikers, zonder arbeidsovereenkomst; de wet voor \
+        volledige werkgelegenheid van 18 december 2023 opent voor hen het vakbondsrecht en het \
+        stakingsrecht per 1 januari 2024, en een aanvullende ziektekostenverzekering per 1 juli \
+        2024."),
+    ("FPT_CNFPT",
+        "Het statuut van de territoriale overheidsdienst ontstaat uit de wet van 26 januari 1984, \
+        gedragen door Anicet Le Pors, staatssecretaris belast met het Openbaar Ambt, in het kielzog \
+        van de decentralisatiewetten van Gaston Defferre (wet van 2 maart 1982). De wet van 12 juli \
+        1984 organiseert de opleiding van de territoriale ambtenaren, gefinancierd door een bijdrage \
+        van de gemeenschappen op hun loonmassa. De wet van 13 juli 1987, gedragen door Yves Galland, \
+        minister-delegee belast met de Lokale Besturen, vertrouwt die taak toe aan één enkele \
+        openbare instelling: het Centre national de la fonction publique territoriale."),
+    ("AGIRC_ARRCO_CET",
+        "De contribution d'équilibre technique is ontstaan met de fusie van de Agirc en de Arrco op 1 \
+        januari 2019, besloten door het nationale interprofessionele akkoord van 30 oktober 2015, \
+        terwijl het Rekenhof in 2014 voorspelde dat de reserves van de Agirc, het stelsel van de \
+        cadres, al in 2018 uitgeput zouden zijn. Zij volgt de „contribution exceptionnelle et \
+        temporaire” op, ingesteld door de Agirc-akkoorden van 25 april 1996 en toegepast per 1 \
+        januari 1997: de afkorting CET heeft de fusie overleefd, waarbij „temporaire” (tijdelijke) \
+        „d'équilibre technique” (technisch evenwicht) werd."),
 
     // ──────────────────────────────── Suisse ───────────────────────────────
     ("CH_AVS",

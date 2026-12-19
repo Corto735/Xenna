@@ -56,6 +56,20 @@ pub fn anecdote(code: &str, lang: &str) -> Option<&'static str> {
         "DE_PV_KINDERLOS"  => "DE_PFLEGEVERSICHERUNG",
         "PT_FGCT"          => "PT_FCT",
         "QC_RRQ2"          => "CA_RPC2",
+        // France : variantes d'une même cotisation (tranche, seuil, saisie).
+        "AGIRC_ARRCO_CEG_T2" => "AGIRC_ARRCO_CEG_T1",
+        "AGIRC_ARRCO_CET_T1" | "AGIRC_ARRCO_CET_T2" => "AGIRC_ARRCO_CET",
+        "AT_MP_SAISI" | "FPT_ATIACL" => "AT_MP",
+        "CSG_CRDS_HS" => "CSG_NON_DEDUCTIBLE",
+        "FNAL_DEPLAFONNE" | "FPT_FNAL" | "FPT_FNAL_50" => "FNAL",
+        "FPT_CSA" => "CSA",
+        "FPT_MALADIE" => "SS_MALADIE",
+        "FORMATION_PROF_MOINS11" => "FORMATION_PROF",
+        "TAXE_APPRENTISSAGE_SOLDE" | "TAXE_APPRENTISSAGE_AM" => "TAXE_APPRENTISSAGE",
+        "PREVOYANCE_CONV_T2" => "PREVOYANCE_CONV",
+        "ESAT_COMPENSATION" => "ESAT_AIDE_POSTE",
+        c if c.starts_with("AIDE_POSTE_EA_") => "AIDE_POSTE_EA",
+        c if c.starts_with("DFP_HS_") => "DFP_HS",
         c => c,
     };
     table(lang)?.iter().find(|(c, _)| *c == code).map(|(_, t)| *t)

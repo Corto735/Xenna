@@ -21,9 +21,15 @@ pub const TEXTES: &[(&str, &str)] = &[
         Beitragsdauer), Borne (2023, 64 Jahre, nach monatelangen Demonstrationen per Artikel 49.3 \
         durchgesetzt)."),
     ("SS_VIEILLESSE_DEPLAF",
-        "An die Renten zu rühren, ist die explosivste Reform des Landes geblieben. Im November und Dezember \
-        1995 löst der Juppé-Plan zu den Sonderrentensystemen drei Wochen Streik im Verkehrswesen aus, und \
-        die Regierung zieht ihren Rententeil zurück."),
+        "An die Renten zu rühren, ist die brisanteste Reform des Landes geblieben. Am 26. August 1995 \
+        tritt Alain Madelin, der Wirtschaftsminister, der die Renten des öffentlichen Dienstes an \
+        die der Privatwirtschaft angleichen wollte, zurück. Am 15. November 1995 stellt \
+        Premierminister Alain Juppé der Nationalversammlung seinen Reformplan für die Sécurité \
+        sociale vor, darunter die Anhebung von 37,5 auf 40 Beitragsjahre für die Beamten; er hatte \
+        sich bereits am 6. Juli, mitten in der Affäre um seine Wohnung, „droit dans [ses] bottes“ \
+        genannt. Nach drei Wochen Streik der Eisenbahner und des Verkehrswesens und massiven \
+        Demonstrationen setzt er am 10. Dezember die Reform der Sondersysteme aus und verzichtet \
+        dann am 15. Dezember auf die 40 Beitragsjahre im öffentlichen Dienst."),
     ("FAMILLE",
         "Das Kindergeld entstand aus Initiativen der Arbeitgeber: Während des Ersten Weltkriegs zahlen \
         Industrielle einen „Familienzuschlag“ zum Lohn und organisieren sich dann in Ausgleichskassen, \
@@ -118,11 +124,161 @@ pub const TEXTES: &[(&str, &str)] = &[
         Der Nachtragshaushalt vom Sommer 2022 hat ihn mit geringerem Betrag auf Unternehmen mit 20 bis 249 \
         Beschäftigten ausgeweitet."),
     ("FPT_CNRACL",
-        "Die CNRACL wurde 1945 gegründet und wird bis heute von der Caisse des dépôts in Bordeaux verwaltet. \
-        Lange dank günstiger Demografie im Überschuss, musste sie jahrzehntelang einen Teil ihrer Mittel im \
-        Rahmen des „demografischen Ausgleichs“ an andere Systeme abtreten. Die Alterung ihrer eigenen \
-        Versicherten hat sie ins Defizit gekippt, daher die Erhöhungen des Arbeitgebersatzes, die \
-        Gebietskörperschaften und Krankenhäuser tragen."),
+        "Die CNRACL wird durch die Verordnung vom 17. Mai 1945 geschaffen, neun Tage nach der \
+        deutschen Kapitulation und fünf Monate vor den Oktober-Verordnungen zur Schaffung der \
+        Sécurité sociale; sie wird weiterhin von der Caisse des dépôts verwaltet, von Bordeaux aus. \
+        Lange Zeit dank einer günstigen Demografie im Überschuss, musste sie jahrzehntelang einen \
+        Teil ihrer Einnahmen im Rahmen des „demografischen Ausgleichs“ (compensation démographique) \
+        an andere Systeme abgeben. Die Alterung ihrer eigenen Mitglieder hat sie ins Defizit kippen \
+        lassen, daher die Erhöhungen des Arbeitgebersatzes, die die Gebietskörperschaften und \
+        Krankenhäuser tragen."),
+    ("AGS",
+        "Die AGS (Association pour la gestion du régime de garantie des créances des salariés) \
+        entsteht durch das Gesetz vom 27. Dezember 1973, das wenige Monate nach der Lip-Affäre \
+        verabschiedet wurde: Im Juni 1973 bringen in Besançon die Arbeiter des insolventen \
+        Uhrenherstellers unter Führung des CFDT-Gewerkschafters Charles Piaget den Uhrenbestand am \
+        12. Juni in Sicherheit und nehmen die Produktion am 18. unter dem Slogan „C'est possible : \
+        on fabrique, on vend, on se paie“ wieder auf. Bis dahin lief der Arbeitnehmer eines \
+        insolventen Unternehmens Gefahr, seine letzten Löhne nie zu erhalten. Das auf Vorschlag von \
+        François Ceyrac, dem Präsidenten des CNPF, geschaffene System wird allein von den \
+        Arbeitgebern finanziert und von den Arbeitgeberverbänden verwaltet: Es schießt bei \
+        Sanierungs- und Liquidationsverfahren die unbezahlten Löhne vor und holt sich das Geld \
+        anschließend als bevorrechtigter Gläubiger aus der Masse zurück."),
+    ("APEC",
+        "Die Association pour l'emploi des cadres wird am 27. Dezember 1966 von den Gewerkschaften \
+        der leitenden Angestellten und den Arbeitgebern gegründet, die sie paritätisch verwalten. \
+        Sie wird durch einen Beitrag allein auf die Gehälter der cadres finanziert, der zwischen \
+        Arbeitgeber und Arbeitnehmer aufgeteilt wird, und begleitet leitende Angestellte und junge \
+        Hochschulabsolventen bei der Stellensuche. Das nationale branchenübergreifende Abkommen vom \
+        12. Juli 2011 legt ihren Status und ihre Aufgaben neu fest; im September 2011 kündigen FO, \
+        die CFDT und die CGT an, es zu unterzeichnen, wobei die CFDT darin ein Mittel sieht, die \
+        Aufspaltung der Apec in öffentlichen Dienst und kommerzielle Tätigkeiten zu verhindern."),
+    ("CSA",
+        "Die contribution solidarité autonomie ist ein Kind der Hitzewelle vom August 2003: 14 802 \
+        zusätzliche Todesfälle vom 1. bis 20. August laut Inserm (Bericht von Denis Hémon und Éric \
+        Jougla), vor allem ältere Menschen. Am 11. August antwortet Gesundheitsminister Jean- \
+        François Mattei in der 20-Uhr-Sendung von TF1 im Polohemd, aus seinem Ferienhaus im Var. Die \
+        Regierung von Jean-Pierre Raffarin antwortet mit dem Gesetz vom 30. Juni 2004: ein \
+        „Solidaritätstag“, der ohne Bezahlung gearbeitet wird und dessen Gegenwert der Arbeitgeber \
+        abführt, 0,3 % der Gehälter, an die Caisse nationale de solidarité pour l'autonomie, die \
+        durch dasselbe Gesetz geschaffen wurde. Der erste gearbeitete Pfingstmontag, der 16. Mai \
+        2005, wird zum Fiasko: Streikankündigungen in Serie, fast jeder zweite Schüler fehlt. Das \
+        Gesetz Leonetti vom 16. April 2008 überlässt den Unternehmen die Wahl des Datums."),
+    ("DIALOGUE_SOCIAL",
+        "Der Arbeitgeberbeitrag zum sozialen Dialog (0,016 % der Gehälter) wird durch das Gesetz vom \
+        5. März 2014 über die berufliche Bildung, die Beschäftigung und die soziale Demokratie \
+        geschaffen, das von Arbeitsminister Michel Sapin getragen wurde. Er speist seit 2015 einen \
+        paritätischen Fonds, den AGFPN, der das Geld nach ihrer Repräsentativität auf \
+        Arbeitnehmergewerkschaften und Arbeitgeberorganisationen verteilt. Er folgt auf den Bericht \
+        des Untersuchungsausschusses unter dem Vorsitz des Abgeordneten der Nouveau Centre Nicolas \
+        Perruchot zur Finanzierung der Gewerkschaften, der am 30. November 2011 abgelehnt und damit \
+        nicht veröffentlicht wurde, ein Novum seit 1958 für einen Untersuchungsausschuss, bevor Le \
+        Point ihn im Februar 2012 vollständig veröffentlichte."),
+    ("FNAL",
+        "Der Fonds national d'aide au logement wird durch das Gesetz vom 16. Juli 1971 geschaffen, \
+        das das soziale Wohngeld für ältere Menschen, Menschen mit Behinderung und junge \
+        Arbeitnehmer einführt, die vom familienbezogenen Wohngeld des Gesetzes vom 1. September 1948 \
+        vergessen worden waren. Die Arbeitgeber finanzieren ihn durch diesen Beitrag. Das Gesetz vom \
+        3. Januar 1977, im Namen des Premierministers Raymond Barre von Jean-Pierre Fourcade \
+        eingebracht, schafft die aide personnalisée au logement und verlagert die öffentliche \
+        Anstrengung vom Bau auf die Haushalte. Am 22. Juli 2017 kündigt die Regierung von Édouard \
+        Philippe eine Kürzung der APL um 5 Euro pro Monat zum 1. Oktober an, eine heftig umstrittene \
+        Maßnahme zu Beginn der ersten Amtszeit von Emmanuel Macron."),
+    ("FORFAIT_SOCIAL_PREV",
+        "Der forfait social entsteht durch das Sozialversicherungsfinanzierungsgesetz für 2009, mit \
+        einem Satz von 2 %, auf beitragsfreie Beträge: Gewinnbeteiligung (intéressement), \
+        Beteiligung (participation), Mitarbeitersparen. Er steigt schnell: 4 % im Jahr 2010, 6 % im \
+        Jahr 2011, 8 % im Jahr 2012, dem Jahr, in dem er auch die Arbeitgeberbeiträge zur Vorsorge \
+        der Arbeitgeber mit mindestens 10 Beschäftigten aufnimmt, anstelle der früheren \
+        Vorsorgesteuer. Am 1. August 2012 steigt er unter der Regierung von Jean-Marc Ayrault auf 20 \
+        %, außer bei der Vorsorge, die bei 8 % bleibt. Zum 1. Januar 2019 schafft das \
+        Sozialversicherungsfinanzierungsgesetz, das eine Maßnahme aus dem Gesetzentwurf Pacte von \
+        Bruno Le Maire übernimmt, ihn auf die Gewinnbeteiligung der Unternehmen mit weniger als 250 \
+        Beschäftigten ab."),
+    ("FORMATION_PROF",
+        "Die berufliche Weiterbildung entsteht durch das nationale branchenübergreifende Abkommen vom \
+        9. Juli 1970, das insbesondere von François Ceyrac für den CNPF und von den fünf \
+        Gewerkschaftsverbänden unterzeichnet wurde, und dann durch das Gesetz vom 16. Juli 1971, als \
+        dessen Vater Jacques Delors gilt, damals Generalsekretär für die berufliche Bildung und die \
+        soziale Förderung beim Premierminister Jacques Chaban-Delmas. Die Unternehmen müssen einen \
+        Teil ihrer Lohnsumme für die Weiterbildung ihrer Beschäftigten aufwenden oder die Differenz \
+        zahlen. Das compte personnel de formation ersetzt am 1. Januar 2015 das droit individuel à \
+        la formation (Gesetz vom 5. März 2014); das Gesetz „Avenir professionnel“ vom 5. September \
+        2018, getragen von Muriel Pénicaud, rechnet es in Euro um, und die Erhebung des Beitrags \
+        geht im Januar 2022 auf die Urssaf über."),
+    ("MUTUELLE",
+        "Die betriebliche Zusatzkrankenversicherung für alle geht auf das nationale \
+        branchenübergreifende Abkommen vom 11. Januar 2013 zurück, das durch das Gesetz vom 14. Juni \
+        2013 zur Beschäftigungssicherung umgesetzt wurde: Seit dem 1. Januar 2016 muss jeder private \
+        Arbeitgeber seine Beschäftigten absichern und mindestens die Hälfte des Beitrags \
+        finanzieren. Am 13. Juni 2013 kippt der Conseil constitutionnel im Namen der \
+        Vertragsfreiheit und der unternehmerischen Freiheit die Benennungsklauseln, mit denen eine \
+        Branche einen einzigen Versicherer vorschreiben konnte. Die Mutuelles stammen von den \
+        Hilfskassen auf Gegenseitigkeit (sociétés de secours mutuels) des 19. Jahrhunderts ab, für \
+        die das Gesetz vom 1. April 1898, die sogenannte „Charta der Mutualité“, den Rahmen \
+        festlegt."),
+    ("PEEC",
+        "Das „1 % logement“ entstand 1943 in Roubaix-Tourcoing: Textilindustrielle gründen auf \
+        Initiative von Albert Prouvost das erste Comité interprofessionnel du logement und \
+        finanzieren freiwillig den Wohnraum ihrer Arbeiter. Das Dekret vom 9. August 1953 macht die \
+        Leistung für Unternehmen mit mindestens 10 Beschäftigten verpflichtend, in Höhe von 1 % der \
+        Gehälter. Der Satz wird 1992 auf 0,45 % gesenkt, die Schwelle 2005 auf 20 Beschäftigte und \
+        dann durch das Gesetz Pacte von 2019 auf 50 angehoben. Die Einsammelstellen sind seit dem 1. \
+        Januar 2017 in einer einzigen Gruppe zusammengefasst, Action Logement."),
+    ("PREVOYANCE_CONV",
+        "Das Gesetz vom 31. Dezember 1989, nach Claude Évin, dem Minister für Solidarität, Gesundheit \
+        und soziale Sicherung der Regierung von Michel Rocard, „loi Évin“ genannt, regelt die \
+        kollektive Vorsorge: Der Versicherer eines verpflichtenden Kollektivvertrags darf einen \
+        Arbeitnehmer nicht wegen seines Gesundheitszustands ablehnen, und der \
+        Krankenversicherungsschutz wird für ehemalige Beschäftigte und Anspruchsberechtigte \
+        verlängert. Die Portabilität der Leistungen nach Beendigung des Arbeitsvertrags geht auf \
+        Artikel 14 des nationalen branchenübergreifenden Abkommens vom 11. Januar 2008 zurück, das \
+        am 23. Juli 2008 für allgemeinverbindlich erklärt wurde, und wird dann durch das Gesetz vom \
+        14. Juni 2013 verallgemeinert: zum 1. Juni 2014 für die Krankenversicherung, zum 1. Juni \
+        2015 für die Vorsorge."),
+    ("TAXE_APPRENTISSAGE",
+        "Die Lehrlingssteuer (taxe d'apprentissage) wird durch das Finanzgesetz vom 13. Juli 1925 \
+        geschaffen, sechs Jahre nach dem Gesetz Astier vom 25. Juli 1919 über den technischen \
+        Unterricht, benannt nach Placide Astier, Abgeordneter und dann Senator der Ardèche, der am \
+        6. März 1918 starb, bevor sein Text endgültig verabschiedet wurde. Das Gesetz „Avenir \
+        professionnel“ vom 5. September 2018, getragen von Muriel Pénicaud, reformiert die Lehre; \
+        seit 2022 wird die Steuer von der Urssaf erhoben, und der Arbeitgeber weist den Restbetrag \
+        von 0,09 % weiterhin den Einrichtungen seiner Wahl auf der Plattform SOLTéA zu."),
+    ("VERSEMENT_MOBILITE",
+        "Der versement transport entsteht durch das Gesetz vom 12. Juli 1971 für die Region Paris und \
+        wird dann mit dem Gesetz vom 11. Juli 1973 auf Ballungsräume mit mehr als 300 000 Einwohnern \
+        ausgedehnt; die Schwelle sinkt 1974 auf 100 000 und dann mit dem Gesetz vom 4. August 1982 \
+        auf 30 000. Die Arbeitgeber finanzieren damit den öffentlichen Nahverkehr, der ihre \
+        Beschäftigten zur Arbeit bringt. Das Mobilitätsorientierungsgesetz (loi d'orientation des \
+        mobilités) vom 24. Dezember 2019, das am 26. November 2018 von Élisabeth Borne, der für \
+        Verkehr zuständigen Ministerin, im Ministerrat vorgestellt wurde, benennt ihn in „versement \
+        mobilité“ um."),
+    ("ESAT_AIDE_POSTE",
+        "Die ESAT hießen früher centres d'aide par le travail (CAT), geregelt durch das Rahmengesetz \
+        vom 30. Juni 1975 zugunsten von Menschen mit Behinderung, das von Simone Veil, der \
+        Gesundheitsministerin, verteidigt und einstimmig verabschiedet wurde. Das Gesetz vom 11. \
+        Februar 2005 für die Gleichberechtigung der Rechte und Chancen benennt sie um und führt die \
+        garantierte Vergütung ein, die durch eine vom Staat gezahlte aide au poste ergänzt wird. Die \
+        Beschäftigten der ESAT bleiben Nutzer ohne Arbeitsvertrag; das Gesetz für die \
+        Vollbeschäftigung vom 18. Dezember 2023 eröffnet ihnen zum 1. Januar 2024 das \
+        Gewerkschaftsrecht und das Streikrecht und zum 1. Juli 2024 eine Zusatzkrankenversicherung."),
+    ("FPT_CNFPT",
+        "Das Statut des territorialen öffentlichen Dienstes entsteht durch das Gesetz vom 26. Januar \
+        1984, getragen von Anicet Le Pors, dem für den öffentlichen Dienst zuständigen \
+        Staatssekretär, im Zuge der Dezentralisierungsgesetze von Gaston Defferre (Gesetz vom 2. \
+        März 1982). Das Gesetz vom 12. Juli 1984 regelt die Fortbildung der \
+        Gebietskörperschaftsbediensteten, finanziert durch einen Beitrag der Gebietskörperschaften \
+        auf ihre Lohnsumme. Das Gesetz vom 13. Juli 1987, getragen von Yves Galland, dem für die \
+        Gebietskörperschaften zuständigen beigeordneten Minister, überträgt diese Aufgabe einer \
+        einzigen öffentlichen Einrichtung: dem Centre national de la fonction publique territoriale."),
+    ("AGIRC_ARRCO_CET",
+        "Die contribution d'équilibre technique entstand mit der Fusion von Agirc und Arrco zum 1. \
+        Januar 2019, beschlossen durch das nationale branchenübergreifende Abkommen vom 30. Oktober \
+        2015, während der Rechnungshof 2014 die Erschöpfung der Rücklagen der Agirc, des Systems der \
+        cadres, bereits für 2018 vorhersagte. Sie folgt auf die „contribution exceptionnelle et \
+        temporaire“, die durch die Agirc-Abkommen vom 25. April 1996 eingeführt und zum 1. Januar \
+        1997 angewendet wurde: Das Kürzel CET hat die Fusion überlebt, wobei aus „temporaire“ \
+        „d'équilibre technique“ wurde."),
 
     // ──────────────────────────────── Suisse ───────────────────────────────
     ("CH_AVS",

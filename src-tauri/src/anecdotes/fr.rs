@@ -20,10 +20,14 @@ pub const TEXTES: &[(&str, &str)] = &[
         années au lieu de 10), Fillon (2003), Woerth (2010, 62 ans), Touraine (2014, durée de \
         cotisation), Borne (2023, 64 ans, adoptée par le 49.3 après des mois de manifestations)."),
     ("SS_VIEILLESSE_DEPLAF",
-        "Toucher aux retraites est resté la réforme la plus inflammable du pays. En novembre-décembre \
-        1995, le plan Juppé sur les \
-        régimes spéciaux provoque trois semaines de grèves des transports, et le gouvernement retire son \
-        volet retraites."),
+        "Toucher aux retraites est resté la réforme la plus inflammable du pays. Le 26 août 1995, \
+        Alain Madelin, ministre de l'Économie, qui voulait aligner les retraites du public sur \
+        celles du privé, démissionne. Le 15 novembre 1995, le Premier ministre Alain Juppé présente \
+        à l'Assemblée son plan de réforme de la Sécurité sociale, dont le passage de 37,5 à 40 \
+        annuités pour les fonctionnaires ; il s'était dit « droit dans [ses] bottes » dès le 6 \
+        juillet, en pleine affaire de son appartement. Après trois semaines de grèves des cheminots \
+        et des transports et des manifestations massives, il suspend le 10 décembre la réforme des \
+        régimes spéciaux, puis renonce le 15 décembre aux 40 annuités du public."),
     ("FAMILLE",
         "Les allocations familiales sont nées d'initiatives patronales : pendant la Grande Guerre, des \
         industriels versent un « sursalaire familial », puis s'organisent en caisses de compensation pour \
@@ -117,12 +121,144 @@ pub const TEXTES: &[(&str, &str)] = &[
         20 salariés. La loi de finances rectificative de l'été 2022 l'a étendue aux entreprises de 20 à \
         249 salariés, avec un montant plus faible."),
     ("FPT_CNRACL",
-        "La CNRACL a été créée en 1945 et reste gérée par la Caisse des dépôts, depuis Bordeaux. Longtemps \
-        excédentaire grâce à une démographie favorable, elle a dû \
-        reverser pendant des décennies une partie de ses ressources à d'autres régimes au titre de la \
-        « compensation démographique ». Le vieillissement de ses propres effectifs l'a fait basculer \
-        dans le déficit, d'où les hausses du taux employeur supportées par les collectivités et les \
-        hôpitaux."),
+        "La CNRACL est instituée par l'ordonnance du 17 mai 1945, neuf jours après la capitulation \
+        allemande et cinq mois avant les ordonnances d'octobre créant la Sécurité sociale ; elle \
+        reste gérée par la Caisse des dépôts, depuis Bordeaux. Longtemps excédentaire grâce à une \
+        démographie favorable, elle a dû reverser pendant des décennies une partie de ses ressources \
+        à d'autres régimes au titre de la « compensation démographique ». Le vieillissement de ses \
+        propres effectifs l'a fait basculer dans le déficit, d'où les hausses du taux employeur \
+        supportées par les collectivités et les hôpitaux."),
+    ("AGS",
+        "L'AGS (Association pour la gestion du régime de garantie des créances des salariés) naît de \
+        la loi du 27 décembre 1973, votée quelques mois après l'affaire Lip : en juin 1973, à \
+        Besançon, les ouvriers de l'horloger en faillite, emmenés par le syndicaliste CFDT Charles \
+        Piaget, mettent le stock de montres à l'abri le 12 juin et relancent la production le 18 \
+        sous le slogan « C'est possible : on fabrique, on vend, on se paie ». Jusque-là, le salarié \
+        d'une entreprise en faillite risquait de ne jamais toucher ses derniers salaires. Proposé \
+        par François Ceyrac, président du CNPF, le régime est financé par les seuls employeurs et \
+        géré par le patronat : il avance les salaires impayés lors des redressements et liquidations \
+        judiciaires, puis se rembourse sur l'actif comme créancier privilégié."),
+    ("APEC",
+        "L'Association pour l'emploi des cadres est créée le 27 décembre 1966 par les syndicats de \
+        cadres et le patronat, qui la gèrent à parité. Financée par une cotisation sur les seuls \
+        salaires des cadres, partagée entre employeur et salarié, elle accompagne cadres et jeunes \
+        diplômés dans leur recherche d'emploi. L'accord national interprofessionnel du 12 juillet \
+        2011 redéfinit son statut et ses missions ; en septembre 2011, FO, la CFDT et la CGT \
+        annoncent qu'elles le signeront, la CFDT y voyant le moyen d'éviter la scission de l'Apec \
+        entre service public et activités commerciales."),
+    ("CSA",
+        "La contribution solidarité autonomie est fille de la canicule d'août 2003 : 14 802 morts en \
+        excès du 1er au 20 août selon l'Inserm (rapport de Denis Hémon et Éric Jougla), surtout des \
+        personnes âgées. Le 11 août, le ministre de la Santé Jean-François Mattei répond au 20 \
+        heures de TF1 en polo, depuis sa maison de vacances du Var. Le gouvernement de Jean-Pierre \
+        Raffarin répond par la loi du 30 juin 2004 : une « journée de solidarité » travaillée sans \
+        être payée, dont l'employeur reverse l'équivalent, 0,3 % des salaires, à la Caisse nationale \
+        de solidarité pour l'autonomie créée par la même loi. Le premier lundi de Pentecôte \
+        travaillé, le 16 mai 2005, tourne au fiasco : préavis de grève en cascade, près d'un élève \
+        sur deux absent. La loi Leonetti du 16 avril 2008 laisse aux entreprises le choix de la \
+        date."),
+    ("DIALOGUE_SOCIAL",
+        "La contribution patronale au dialogue social (0,016 % des salaires) est créée par la loi du \
+        5 mars 2014 relative à la formation professionnelle, à l'emploi et à la démocratie sociale, \
+        portée par Michel Sapin, ministre du Travail. Elle alimente depuis 2015 un fonds paritaire, \
+        l'AGFPN, qui répartit l'argent entre syndicats de salariés et organisations patronales selon \
+        leur audience. Elle vient après le rapport de la commission d'enquête présidée par le député \
+        Nouveau Centre Nicolas Perruchot sur le financement des syndicats, rejeté le 30 novembre \
+        2011 et donc non publié, une première depuis 1958 pour une commission d'enquête, avant que \
+        Le Point n'en publie l'intégralité en février 2012."),
+    ("FNAL",
+        "Le Fonds national d'aide au logement est créé par la loi du 16 juillet 1971, qui institue \
+        l'allocation de logement sociale pour les personnes âgées, handicapées et les jeunes \
+        travailleurs, oubliés de l'allocation de logement familiale de la loi du 1er septembre 1948. \
+        Les employeurs le financent par cette contribution. La loi du 3 janvier 1977, présentée au \
+        nom du Premier ministre Raymond Barre par Jean-Pierre Fourcade, crée l'aide personnalisée au \
+        logement et déplace l'effort public de la construction vers les ménages. Le 22 juillet 2017, \
+        le gouvernement d'Édouard Philippe annonce une baisse des APL de 5 euros par mois au 1er \
+        octobre, mesure très contestée du début du premier quinquennat d'Emmanuel Macron."),
+    ("FORFAIT_SOCIAL_PREV",
+        "Le forfait social naît de la loi de financement de la sécurité sociale pour 2009, au taux de \
+        2 %, sur des sommes exonérées de cotisations : intéressement, participation, épargne \
+        salariale. Il grimpe vite : 4 % en 2010, 6 % en 2011, 8 % en 2012, année où il absorbe aussi \
+        les contributions patronales de prévoyance des employeurs d'au moins 10 salariés, à la place \
+        de l'ancienne taxe de prévoyance. Le 1er août 2012, sous le gouvernement de Jean-Marc \
+        Ayrault, il passe à 20 %, sauf pour la prévoyance, laissée à 8 %. Au 1er janvier 2019, la \
+        loi de financement de la sécurité sociale, reprenant une mesure du projet de loi Pacte de \
+        Bruno Le Maire, le supprime sur l'intéressement des entreprises de moins de 250 salariés."),
+    ("FORMATION_PROF",
+        "La formation professionnelle continue naît de l'accord national interprofessionnel du 9 \
+        juillet 1970, signé notamment par François Ceyrac pour le CNPF et par les cinq \
+        confédérations syndicales, puis de la loi du 16 juillet 1971, dont Jacques Delors, alors \
+        secrétaire général à la formation professionnelle et à la promotion sociale auprès du \
+        Premier ministre Jacques Chaban-Delmas, est tenu pour le père. Les entreprises doivent \
+        consacrer une part de leur masse salariale à former leurs salariés ou verser la différence. \
+        Le compte personnel de formation remplace le droit individuel à la formation le 1er janvier \
+        2015 (loi du 5 mars 2014) ; la loi « Avenir professionnel » du 5 septembre 2018, portée par \
+        Muriel Pénicaud, le convertit en euros, et la collecte de la contribution passe à l'Urssaf \
+        en janvier 2022."),
+    ("MUTUELLE",
+        "La complémentaire santé d'entreprise pour tous vient de l'accord national interprofessionnel \
+        du 11 janvier 2013, transcrit par la loi du 14 juin 2013 de sécurisation de l'emploi : \
+        depuis le 1er janvier 2016, tout employeur privé doit couvrir ses salariés et financer au \
+        moins la moitié de la cotisation. Le 13 juin 2013, le Conseil constitutionnel censure, au \
+        nom de la liberté contractuelle et de la liberté d'entreprendre, les clauses de désignation \
+        qui permettaient à une branche d'imposer un organisme unique. Les mutuelles descendent des \
+        sociétés de secours mutuels du XIXe siècle, dont la loi du 1er avril 1898, dite « charte de \
+        la mutualité », fixe le cadre."),
+    ("PEEC",
+        "Le « 1 % logement » est né en 1943 à Roubaix-Tourcoing : des industriels du textile, à \
+        l'initiative d'Albert Prouvost, créent le premier Comité interprofessionnel du logement et \
+        financent volontairement le logement de leurs ouvriers. Le décret du 9 août 1953 rend \
+        l'effort obligatoire, à 1 % des salaires, pour les entreprises d'au moins 10 salariés. Le \
+        taux est ramené à 0,45 % en 1992, le seuil relevé à 20 salariés en 2005, puis à 50 par la \
+        loi Pacte de 2019. Les collecteurs sont regroupés depuis le 1er janvier 2017 dans un groupe \
+        unique, Action Logement."),
+    ("PREVOYANCE_CONV",
+        "La loi du 31 décembre 1989, dite loi Évin du nom de Claude Évin, ministre de la Solidarité, \
+        de la Santé et de la Protection sociale du gouvernement de Michel Rocard, encadre la \
+        prévoyance collective : l'assureur d'un contrat collectif obligatoire ne peut écarter un \
+        salarié pour son état de santé, et la couverture santé se prolonge pour les anciens salariés \
+        et les ayants droit. La portabilité des garanties après la rupture du contrat de travail \
+        naît de l'article 14 de l'accord national interprofessionnel du 11 janvier 2008, étendu le \
+        23 juillet 2008, puis est généralisée par la loi du 14 juin 2013 : au 1er juin 2014 pour la \
+        santé, au 1er juin 2015 pour la prévoyance."),
+    ("TAXE_APPRENTISSAGE",
+        "La taxe d'apprentissage est créée par la loi de finances du 13 juillet 1925, six ans après \
+        la loi Astier du 25 juillet 1919 sur l'enseignement technique, du nom de Placide Astier, \
+        député puis sénateur de l'Ardèche, mort le 6 mars 1918 avant le vote définitif de son texte. \
+        La loi « Avenir professionnel » du 5 septembre 2018, portée par Muriel Pénicaud, réforme \
+        l'apprentissage ; depuis 2022, la taxe est collectée par l'Urssaf, et l'employeur affecte \
+        encore son solde de 0,09 % aux établissements de son choix sur la plateforme SOLTéA."),
+    ("VERSEMENT_MOBILITE",
+        "Le versement transport naît de la loi du 12 juillet 1971 pour la région parisienne, puis \
+        s'étend avec la loi du 11 juillet 1973 aux agglomérations de plus de 300 000 habitants ; le \
+        seuil descend à 100 000 en 1974, puis à 30 000 avec la loi du 4 août 1982. Les employeurs \
+        financent ainsi les transports collectifs qui amènent leurs salariés au travail. La loi \
+        d'orientation des mobilités du 24 décembre 2019, présentée en Conseil des ministres le 26 \
+        novembre 2018 par Élisabeth Borne, ministre chargée des Transports, le rebaptise « versement \
+        mobilité »."),
+    ("ESAT_AIDE_POSTE",
+        "Les ESAT s'appelaient centres d'aide par le travail (CAT), organisés par la loi \
+        d'orientation du 30 juin 1975 en faveur des personnes handicapées, défendue par Simone Veil, \
+        ministre de la Santé, et votée à l'unanimité. La loi du 11 février 2005 pour l'égalité des \
+        droits et des chances les rebaptise et institue la rémunération garantie, que complète une \
+        aide au poste versée par l'État. Les travailleurs d'ESAT restent des usagers, sans contrat \
+        de travail ; la loi pour le plein emploi du 18 décembre 2023 leur ouvre le droit syndical et \
+        le droit de grève au 1er janvier 2024, une complémentaire santé au 1er juillet 2024."),
+    ("FPT_CNFPT",
+        "Le statut de la fonction publique territoriale naît de la loi du 26 janvier 1984, portée par \
+        Anicet Le Pors, secrétaire d'État chargé de la Fonction publique, dans le sillage des lois \
+        de décentralisation de Gaston Defferre (loi du 2 mars 1982). La loi du 12 juillet 1984 \
+        organise la formation des agents territoriaux, financée par une cotisation des collectivités \
+        sur leur masse salariale. La loi du 13 juillet 1987, portée par Yves Galland, ministre \
+        délégué chargé des Collectivités locales, confie cette mission à un établissement public \
+        unique : le Centre national de la fonction publique territoriale."),
+    ("AGIRC_ARRCO_CET",
+        "La contribution d'équilibre technique est née avec la fusion de l'Agirc et de l'Arrco au 1er \
+        janvier 2019, décidée par l'accord national interprofessionnel du 30 octobre 2015, alors que \
+        la Cour des comptes prévoyait en 2014 l'épuisement des réserves de l'Agirc, régime des \
+        cadres, dès 2018. Elle succède à la « contribution exceptionnelle et temporaire » instaurée \
+        par les accords Agirc du 25 avril 1996 et appliquée au 1er janvier 1997 : le sigle CET a \
+        survécu à la fusion, la « temporaire » devenant « d'équilibre technique »."),
 
     // ──────────────────────────────── Suisse ───────────────────────────────
     ("CH_AVS",

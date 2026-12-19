@@ -264,6 +264,8 @@ ni placeholder ni valeur du mois.
 Même règle que pour les taux : **rien d'inventé**. Seuls des faits établis ; un code
 sans anecdote sûre n'en reçoit pas.
 
+Toute ligne d'un bulletin français (privé, ESAT, FPT) a son anecdote : le test `chaque_cotisation_francaise_a_son_anecdote` (`tests/regles_fr.rs`) échoue sinon. Les variantes d'une même cotisation (tranche, seuil, saisie, FPT) renvoient à l'anecdote de la famille dans `anecdote()` (`mod.rs`). Chaque nom, date et chiffre est vérifié sur une source avant intégration.
+
 Six langues, un fichier par langue (`fr.rs` fait référence ; `en/de/nl/it/es.rs` en
 sont des traductions fidèles, rien d'ajouté). **Qui ajoute une anecdote l'ajoute dans
 les six fichiers** : le test `memes_codes_dans_toutes_les_langues` exige les mêmes codes
