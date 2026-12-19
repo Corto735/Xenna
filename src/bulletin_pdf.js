@@ -317,6 +317,10 @@ export function composerBulletinPdf(b, opt = {}) {
   for (const e of (b.salarie?.elements || []).filter(x => x.code === 'FORFAIT_HORS_CONTRAT')) {
     L.push({ libelle: e.libelle, a_deduire: _m(-_n(e.montant)) });
   }
+  // Indemnité de fin de CDD : imprimée sur le dernier bulletin (C. trav. L1243-8).
+  const prec = b.salarie?.fin_cdd?.resultat?.precarite;
+  if (prec) L.push({ libelle: 'Indemnité de fin de contrat', base: _m(prec.base),
+                     taux: _num(Math.round(_n(prec.taux) * 1e4) / 100), a_payer: _m(prec.montant) });
   // Journée de solidarité (lot F7) : mention sans montant (L3133-8).
   if (b.salarie?.solidarite?.mention) L.push({ libelle: b.salarie.solidarite.mention });
 

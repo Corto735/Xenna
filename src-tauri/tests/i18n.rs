@@ -87,7 +87,7 @@ fn salarie_base(pays: Pays, brut: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, ratio_smic_rg: None, caisse_conges: false, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, ratio_smic_rg: None, caisse_conges: false, cdd: None, fin_cdd: None, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
     }
 }
 
@@ -234,6 +234,8 @@ async fn couverture_variantes_france() {
     // IDCC 0016 : indemnités de repas versées en net.
     let mut routier = salarie_base(Pays::France, "2500.00");
     routier.convention_idcc = Some("0016".into());
+    // CDD : contribution CPF-CDD.
+    routier.cdd = Some(Default::default());
     routier.indemnites_repas = Some(xenna_paie_lib::models::IndemnitesRepasCcn {
         repas_unique: 1.0, repas_unique_nuit: 1.0, speciale: 1.0, casse_croute: 1.0,
     });

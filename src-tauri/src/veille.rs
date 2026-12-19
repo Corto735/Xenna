@@ -79,6 +79,20 @@ pub const JOURNAL: &[MiseAJour] = &[
         date: "2026-12-19",
         pays: Pays::France,
         specificite: None,
+        objet: "Contrat à durée déterminée : cas de recours dans les Paramètres (L1242-2, L1242-3). Contribution CPF-CDD de 1 % de la rémunération soumise à cotisations depuis 2022 (L6331-6), hors saisonniers, contrats aidés et de professionnalisation. Ligne « Fin de CDD » du menu « + » : indemnité de fin de contrat de 10 % de la rémunération brute totale du contrat, 6 % par accord (L1243-8, L1243-9), dans le brut du dernier mois ; non due en cas de poursuite en CDI ni dans les quatre cas de L1243-10",
+        taux: false,
+        sources: &[
+            "https://code.travail.gouv.fr/code-du-travail/l6331-6",
+            "https://code.travail.gouv.fr/code-du-travail/l1243-8",
+            "https://code.travail.gouv.fr/code-du-travail/l1243-10",
+            "https://www.service-public.gouv.fr/particuliers/vosdroits/F40",
+            "https://entreprendre.service-public.gouv.fr/vosdroits/F22570",
+        ],
+    },
+    MiseAJour {
+        date: "2026-12-19",
+        pays: Pays::France,
+        specificite: None,
         objet: "Mutuelle : motif de la dispense d'adhésion (autre emploi y compris ayant droit, contrat individuel, complémentaire santé solidaire, présent à la mise en place, CDD ou mission de moins de 3 mois, dispense prévue par l'acte), chacun avec sa durée et son texte. Le régime local d'Alsace-Moselle au titre de son propre emploi n'est pas un motif de dispense (D911-2 3° d exige un autre emploi) : alerte, et rappel du tarif réduit du régime local (D911-1-1). Part employeur sous la moitié signalée (L911-7 II). Versement santé du CDD court : forfait légal 2026 de 22,27 € (7,44 € au régime local) × quotité × 125 %, versé en net, CSG/CRDS sans abattement, forfait social, imposable (lecture MSA)",
         taux: false,
         sources: &[

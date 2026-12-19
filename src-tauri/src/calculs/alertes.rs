@@ -351,6 +351,88 @@ pub fn caisse_conges(s: &Salarie, conge_pris: bool, date_paie: chrono::NaiveDate
     v
 }
 
+/// Alertes du contrat à durée déterminée (crate::calculs::cdd).
+pub fn cdd(s: &Salarie, date_paie: chrono::NaiveDate) -> Vec<Alerte> {
+    let mut out = Vec::new();
+    let mut pousser = |code: &str, niveau: &str, titre: &str, texte: String, source: &str, valeurs: Vec<(&str, String)>| {
+        out.push(Alerte {
+            code: code.into(),
+            valeurs: valeurs.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            niveau: niveau.into(), titre: titre.into(), texte, source: source.into(),
+        });
+    };
+    if s.esat { return Vec::new(); }
+    if let Some(c) = s.cdd.as_ref() {
+        match c.motif.as_str() {
+            "professionnalisation" => pousser("cdd_pro", "alerte", "Contrat de professionnalisation : règles propres non modélisées",
+                "Le contrat de professionnalisation a sa propre rémunération minimale, en pourcentage du SMIC selon \
+                 l'âge et la qualification : elle n'est pas contrôlée. Le bulletin applique les cotisations de droit \
+                 commun, sans contribution CPF-CDD ni indemnité de fin de contrat.".into(),
+                "C. trav., art. L1243-10 et L6331-6 ; service-public F40 et F22570", vec![]),
+            "l1242_3" => pousser("cdd_cpf_l1242_3", "info", "Contribution CPF-CDD due par défaut",
+                "Les CDD de formation ou d'alternance exclus de la contribution CPF-CDD sont listés par un décret qui \
+                 n'a pas pu être relu ; service-public n'y cite que le contrat d'accompagnement dans l'emploi, \
+                 l'apprentissage et la professionnalisation. La contribution est donc appliquée à ce contrat.".into(),
+                "C. trav., art. L6331-6 ; service-public F22570", vec![]),
+            _ => {}
+        }
+        if super::cdd::cpf_cdd_due(c) && date_paie < chrono::NaiveDate::from_ymd_opt(2022, 1, 1).unwrap() {
+            pousser("cdd_cpf_avant_2022", "info", "Contribution CPF-CDD non calculée avant 2022",
+                "La contribution CPF-CDD n'est recouvrée par l'Urssaf avec les cotisations du mois que depuis le \
+                 1er janvier 2022. Elle n'apparaît pas sur un bulletin antérieur.".into(),
+                "C. trav., art. L6331-6 (NOTA : ordonnance n° 2021-797)", vec![]);
+        }
+    }
+    let Some(f) = s.fin_cdd.as_ref() else { return out };
+    let Some(r) = f.resultat.as_ref() else { return out };
+    if r.sans_cdd {
+        pousser("cdd_fin_sans_cdd", "alerte", "Fin de CDD sans contrat à durée déterminée",
+            "Une fin de CDD est saisie mais le contrat n'est pas un CDD : choisissez « CDD » dans les Paramètres. \
+             Aucune indemnité de fin de contrat n'est calculée.".into(),
+            "C. trav., art. L1243-8", vec![]);
+        return out;
+    }
+    match r.non_due.as_deref() {
+        Some("cdi") => pousser("cdd_ifc_cdi", "info", "Pas d'indemnité de fin de contrat : poursuite en CDI",
+            "La relation de travail se poursuit par un contrat à durée indéterminée : l'indemnité de fin de contrat \
+             n'est pas due.".into(),
+            "C. trav., art. L1243-8", vec![]),
+        Some(cas) => pousser("cdd_ifc_non_due", "info", "Pas d'indemnité de fin de contrat",
+            format!("L'indemnité de fin de contrat n'est pas due dans le cas prévu au {cas} de l'article L1243-10 : \
+                     1° contrat saisonnier, d'usage ou de la politique de l'emploi et de la formation, sauf accord plus \
+                     favorable ; 2° jeune pendant ses vacances scolaires ou universitaires ; 3° refus d'un CDI \
+                     équivalent ; 4° rupture anticipée à l'initiative du salarié, pour faute grave ou force majeure."),
+            "C. trav., art. L1243-10", vec![("cas", cas.to_string())]),
+        None => {}
+    }
+    if let Some(p) = r.precarite.as_ref() {
+        let taux = fr((p.taux * Decimal::from(100)).normalize());
+        pousser("cdd_ifc", "info", "Indemnité de fin de contrat",
+            format!("{taux} % de la rémunération brute totale du contrat ({} €) = {} €. Complément de salaire, imprimé sur le \
+                     dernier bulletin : elle est soumise aux cotisations et à l'impôt comme le salaire ; la rubrique \
+                     du BOSS sur les indemnités de rupture n'a pas été relue.", euros(p.base), euros(p.montant)),
+            "C. trav., art. L1243-8 et L1243-9", vec![("taux", taux), ("base", euros(p.base)), ("montant", euros(p.montant))]);
+        if f.remuneration_anterieure.is_none() {
+            pousser("cdd_ifc_cumul", "alerte", "Indemnité calculée sur le seul mois",
+                "La rémunération des mois précédents du contrat n'est pas saisie : l'indemnité porte sur le salaire de \
+                 ce mois seulement. Saisissez-la dans la ligne « Fin de CDD » si le contrat a commencé avant.".into(),
+                "C. trav., art. L1243-8", vec![]);
+        }
+        if f.taux_reduit {
+            pousser("cdd_ifc_taux_reduit", "info", "Indemnité de fin de contrat à 6 %",
+                "Le taux de 6 % suppose un accord de branche étendu ou d'entreprise offrant des contreparties, \
+                 notamment un accès privilégié à la formation professionnelle.".into(),
+                "C. trav., art. L1243-9", vec![]);
+        }
+    }
+    pousser("cdd_iccp", "info", "Congés non pris : indemnité compensatrice non calculée",
+        "Les congés acquis et non pris à la fin du contrat donnent droit à une indemnité compensatrice, calculée \
+         sur la rémunération du contrat, indemnité de fin de contrat comprise. Elle n'est pas ajoutée à ce \
+         bulletin : le bouton « −1 » de Gaabrielle la chiffre.".into(),
+        "C. trav., art. L3141-28 ; service-public F24661", vec![]);
+    out
+}
+
 /// Alertes de la journée de solidarité (crate::calculs::solidarite).
 fn solidarite(s: &Salarie) -> Vec<Alerte> {
     use super::solidarite::{limite, Traitement};

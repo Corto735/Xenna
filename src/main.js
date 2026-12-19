@@ -147,7 +147,7 @@ function lienPdfSecours(el, u8, nom) {
 // ── État global ──────────────────────────────────────────────────────────────
 let lastBulletin = null;
 // Paramètres figés au dernier CALCULER — voir « Paramètres appliqués ».
-const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: '10', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, tauxAt: null, tauxVm: null, mutuelle: null, prevoyance: null, pasZone: 'metropole', contratCourt: false, caisseCp: false, hsStruct: null };
+const PARAMS_DEFAUT = { statut: 'non_cadre', etp: 100, hMois: 151.67, effectif: '10', ccn: '', ccnClasse: '', anciennete: 1, tauxPas: null, tauxAt: null, tauxVm: null, mutuelle: null, prevoyance: null, pasZone: 'metropole', contratCourt: false, caisseCp: false, cdd: null, hsStruct: null };
 let _params = { ...PARAMS_DEFAUT };
 let _etpPrev = 100; // ETP de référence pour le recalcul brut proportionnel
 
@@ -3218,6 +3218,7 @@ function buildAlertes(b) {
     solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela',
     mutuelle_dispense: 'al.mut_dispense', commission_bareme_invalide: 'al.com_invalide',
     commission_hors_bareme: 'al.com_hors', caisse_cp_avant_2026: 'al.caisse_avant', caisse_cp_conge: 'al.caisse_conge',
+    cdd_pro: 'al.cdd_pro', cdd_cpf_l1242_3: 'al.cdd_cpf_l1242_3', cdd_cpf_avant_2022: 'al.cdd_cpf_2022', cdd_fin_sans_cdd: 'al.cdd_sans', cdd_ifc_cdi: 'al.cdd_ifc_cdi', cdd_ifc_non_due: 'al.cdd_ifc_non', cdd_ifc: 'al.cdd_ifc', cdd_ifc_cumul: 'al.cdd_ifc_cumul', cdd_ifc_taux_reduit: 'al.cdd_ifc_six', cdd_iccp: 'al.cdd_iccp',
     mutuelle_regime_local: 'al.mut_rl', mutuelle_regime_local_tarif: 'al.mut_rl_tarif', mutuelle_part_employeur: 'al.mut_part_pat', mutuelle_motif_autre_emploi: 'al.mut_m_autre', mutuelle_motif_individuel: 'al.mut_m_indiv', mutuelle_motif_c2s: 'al.mut_m_c2s', mutuelle_motif_evin: 'al.mut_m_evin', mutuelle_motif_cdd_court: 'al.mut_m_cdd', mutuelle_motif_acte: 'al.mut_m_acte' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
@@ -4517,6 +4518,9 @@ async function calculate(source) {
         contrat_court: !paysEtranger && _params.contratCourt,
         // Caisse de congés payés (France privé) : indemnité versée par la caisse, RGDU × 100/90.
         caisse_conges: !paysEtranger && !isFPT && !!_params.caisseCp,
+        // CDD (France privé) : contribution CPF-CDD ; fin du contrat (menu « + ») : indemnité.
+        cdd: (!paysEtranger && !isFPT) ? _params.cdd : null,
+        fin_cdd: (!paysEtranger && !isFPT) ? getFinCdd() : null,
         indemnites_repas: (!paysEtranger && !isFPT) ? getIndemnitesRepas() : null,
         // Avantages en nature (France privé) : ajoutés au brut, retenus sur le net.
         avantages_nature: (!paysEtranger && !isFPT) ? getAvantagesNature() : [],
@@ -4612,13 +4616,13 @@ async function calculate(source) {
 const LIEN_CHAMPS = ['statut', 'alsace-moselle', 'ea', 'ea-tranche', 'esat', 'ccn', 'ccn-classe', 'be-region',
   'ca-province', 'us-state', 'emirati-national', 'inde-regime', 'steuerklasse',
   'kinderlos', 'kirchenmitglied', 'land', 'assujetti-is', 'canton', 'tarif-is',
-  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-motif', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'prev-sal2', 'prev-pat2', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court', 'caisse-cp'];
+  'effectif', 'taux-at', 'taux-vm', 'mut-assiette', 'mut-motif', 'mut-sal', 'mut-pat', 'prev-assiette', 'prev-sal', 'prev-pat', 'prev-sal2', 'prev-pat2', 'anciennete', 'taux-pas', 'pas-zone', 'contrat-court', 'caisse-cp', 'contrat', 'cdd-motif'];
 // Le bureau ne sert pas de lien partageable : on renvoie vers le site public.
 const LIEN_BASE_BUREAU = 'https://www.payetonbulletin.fr/';
 // Types d'éléments de rémunération admis à la relecture (le reste est ignoré).
 // Fonction et non constante : HEURE_TYPES est déclaré plus bas dans le module.
 const _lienRemTypeValide = t => _estPrime(t) || _estHeure(t) || _estFrais(t) || _estAN(t) || _estApres(t)
-  || _estReleve(t) || _estFerie(t) || _estForfait(t) || _estAstreinte(t) || _estAmenagement(t) || _estSolidarite(t) || _estCommissionBareme(t);
+  || _estReleve(t) || _estFerie(t) || _estForfait(t) || _estAstreinte(t) || _estAmenagement(t) || _estSolidarite(t) || _estCommissionBareme(t) || _estFinCdd(t);
 
 // Options d'une ligne du menu « + » (semaines d'un relevé, date d'un férié,
 // jours d'un forfait…) : « type:montant:clé=valeur;clé=valeur ». Dans une
@@ -5407,7 +5411,7 @@ window.onTogglePays = function(pays, checked) {
     }
   });
   // Indemnités IDCC 0016 : France privé seulement.
-  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type) && !_estForfait(l.type) && !_estAstreinte(l.type) && !_estAmenagement(l.type) && !_estSolidarite(l.type) && !_estCommissionBareme(l.type));
+  if (!isFrancePrive) _remLines = _remLines.filter(l => !_estFrais(l.type) && !_estAN(l.type) && !_estApres(l.type) && !_estReleve(l.type) && !_estFerie(l.type) && !_estForfait(l.type) && !_estAstreinte(l.type) && !_estAmenagement(l.type) && !_estSolidarite(l.type) && !_estCommissionBareme(l.type) && !_estFinCdd(l.type));
   // ESAT : même périmètre ; en sortir rend le brut saisi avant.
   if (!isFrancePrive && document.getElementById('d-esat')?.checked) window.onToggleESAT('d', false);
   ['d-date', 'm-date'].forEach(id => {
@@ -5946,6 +5950,8 @@ function _paramsSaisis() {
     pasZone:    ['grm', 'gm'].includes(val('pas-zone')) ? val('pas-zone') : 'metropole',
     contratCourt: !!document.getElementById('d-contrat-court')?.checked,
     caisseCp:   !!document.getElementById('d-caisse-cp')?.checked,
+    // Contrat à durée déterminée (France privé) : cas de recours ; null = CDI.
+    cdd:        val('contrat') === 'cdd' ? { motif: val('cdd-motif') || '' } : null,
     hsStruct,
   };
 }
@@ -6040,7 +6046,8 @@ function getRemOptions(etp) {
     { value: ASTREINTE_TYPE, label: 'Astreinte' },
     { value: AMENAGEMENT_TYPE, label: 'Aménagement sur plusieurs semaines (cycle, annualisation)' },
     { value: SOLIDARITE_TYPE, label: 'Journée de solidarité' },
-    { value: COMMISSION_BAREME_TYPE, label: 'Commission sur chiffre d\'affaires (barème progressif)' }] : [];
+    { value: COMMISSION_BAREME_TYPE, label: 'Commission sur chiffre d\'affaires (barème progressif)' },
+    { value: FIN_CDD_TYPE, label: 'Fin de CDD (indemnité de fin de contrat)' }] : [];
   return [ ...heures.map(v => ({ value: v, label: HEURE_TYPES[v].label })), ...releve, ...common, ...avantages, ...frais, ...apres ];
 }
 
@@ -6255,6 +6262,7 @@ function _remLineHtml(l, opts, etp) {
   if (_estAmenagement(l.type)) return _remAmenagementLineHtml(l, selOpts);
   if (_estSolidarite(l.type)) return _remSolidariteLineHtml(l, selOpts);
   if (_estCommissionBareme(l.type)) return _remCommissionLineHtml(l, selOpts);
+  if (_estFinCdd(l.type)) return _remFinCddLineHtml(l, selOpts);
   if (_estFrais(l.type)) {
     // Montant unitaire daté : celui du dernier bulletin calculé (backend).
     const lf = (lastBulletin?.frais_professionnels || []).find(f => f.code === FRAIS_TYPES[l.type].code);
@@ -6805,6 +6813,54 @@ function _remSolidariteLineHtml(l, selOpts) {
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
 }
 
+// Fin de CDD (calculs/cdd.rs) : issue du contrat, rémunération des mois
+// précédents, taux de 6 % par accord (L1243-9), indemnité prévue par accord
+// malgré le cas de recours (L1243-10 1°). Le moteur rend l'indemnité dans
+// salarie.fin_cdd.resultat ; il faut aussi « CDD » dans les Paramètres.
+const FIN_CDD_TYPE = 'fin_cdd';
+const _estFinCdd = type => type === FIN_CDD_TYPE;
+const FIN_CDD_ISSUES = [
+  ['terme', 'Au terme prévu'], ['commun_accord', 'Rupture d\'un commun accord'],
+  ['cdi', 'Poursuite en CDI'], ['refus_cdi', 'Refus d\'un CDI équivalent'],
+  ['initiative_salarie', 'Rupture anticipée à l\'initiative du salarié'], ['faute_grave', 'Faute grave'],
+  ['force_majeure', 'Force majeure'], ['vacances', 'Jeune pendant ses vacances scolaires'],
+];
+function getFinCdd() {
+  const l = _remLines.find(x => _estFinCdd(x.type));
+  if (!l) return null;
+  const o = l.opt || {};
+  const ant = parseFloat(String(o.ant ?? '').replace(',', '.'));
+  return {
+    issue: FIN_CDD_ISSUES.some(([v]) => v === o.issue) ? o.issue : 'terme',
+    remuneration_anterieure: Number.isFinite(ant) && ant > 0 ? ant.toFixed(2) : null,
+    taux_reduit: o.six === true,
+    due_par_accord: o.accord === true,
+  };
+}
+function _remFinCddLineHtml(l, selOpts) {
+  const o = l.opt || {};
+  const id = l.id;
+  const f = lastBulletin?.salarie?.fin_cdd?.resultat;
+  const p = f?.precarite;
+  const issue = `<label class="rem-an-fld">Issue du contrat
+      <select class="rem-an-sel" onchange="onRemAnOpt('${id}','issue',this.value,true)">${
+      FIN_CDD_ISSUES.map(([v, t]) => `<option value="${v}"${(o.issue || 'terme') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const ant = `<label class="rem-an-fld">Brut versé les mois précédents du contrat (€)
+      <input type="text" inputmode="decimal" maxlength="12" size="9" value="${esc(String(o.ant ?? ''))}" placeholder="0"
+      oninput="onRemAnOpt('${id}','ant',this.value)"></label>`;
+  const chk = (k, lbl) => `<label class="rem-an-fld"><input type="checkbox"${o[k] === true ? ' checked' : ''}
+      onchange="onRemAnOpt('${id}','${k}',this.checked)"> ${lbl}</label>`;
+  const pct = v => (parseFloat(v) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const detail = (p ? `${fmt(p.base)} × ${pct(p.taux)} % = <b>${fmt(p.montant)}</b> (${fmt(p.anterieure)} les mois précédents + ${fmt(p.du_mois)} ce mois)<br>` : '')
+    + (_params.cdd ? '' : '<b>Choisissez « CDD » dans les Paramètres.</b><br>')
+    + '<span class="rem-h-base">Indemnité de fin de contrat : 10 % de la rémunération brute totale versée pendant le contrat (C. trav. L1243-8), 6 % si un accord le prévoit avec des contreparties de formation (L1243-9). Non due en cas de poursuite en CDI, ni dans les cas de L1243-10 : contrat saisonnier, d\'usage ou aidé (sauf accord plus favorable), jeune en vacances, refus d\'un CDI équivalent, rupture anticipée à l\'initiative du salarié, faute grave, force majeure.</span>';
+  return _remLineRow(id, `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, p ? fmt(p.montant) : '') + `
+      <div class="rem-an-opts">${issue}${ant}</div>
+      <div class="rem-an-opts">${chk('six', 'taux de 6 % par accord (L1243-9)')}${chk('accord', 'due par accord malgré le cas de recours')}</div>
+      <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
+}
+
 // Ligne « Commission sur chiffre d'affaires » (lot D). Montant et détail
 // viennent du dernier bulletin (élément COMMISSION_BAREME, salarie.commission_bareme).
 function _remCommissionLineHtml(l, selOpts) {
@@ -7008,6 +7064,10 @@ window.syncParam = function(paramName, value) {
     const e = document.getElementById(`${p}-${k}`); if (e) e.hidden = value === 'dispense';
     const m = document.getElementById(`${p}-mut-motif`); if (m) m.hidden = value !== 'dispense';
   }));
+  // CDD : le cas de recours n'apparaît qu'alors.
+  if (paramName === 'contrat') ['d', 'm'].forEach(p => {
+    const r = document.getElementById(`${p}-cdd-motif-row`); if (r) r.hidden = value !== 'cdd';
+  });
 };
 
 // ── Classement conventionnel (IDCC 0016) ─────────────────────────────────────

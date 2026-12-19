@@ -89,7 +89,7 @@ Aujourd'hui le salarié porte tout. Un bulletin dépend pourtant de l'employeur 
 
 ### Lot B — Les contributions patronales manquantes
 
-Fait le 16/12/2026 (migration 0158, `calculs/contributions.rs`) : FNAL, CSA, dialogue social, formation professionnelle, taxe d'apprentissage (Alsace-Moselle comprise), PEEC, forfait social sur la prévoyance, versement mobilité (taux saisi) ; taux AT saisi (lot A). Restent : CPF-CDD (pas de notion de CDD), contribution supplémentaire à l'apprentissage, report en DSN de ces contributions. Imputation de la réduction générale : FAITE le 19/12/2026 (BOSS §1160).
+Fait le 16/12/2026 (migration 0158, `calculs/contributions.rs`) : FNAL, CSA, dialogue social, formation professionnelle, taxe d'apprentissage (Alsace-Moselle comprise), PEEC, forfait social sur la prévoyance, versement mobilité (taux saisi) ; taux AT saisi (lot A). CPF-CDD : FAITE le 19/12/2026 (`calculs/cdd.rs`, migration 0163). Restent : contribution supplémentaire à l'apprentissage, report en DSN de ces contributions. Imputation de la réduction générale : FAITE le 19/12/2026 (BOSS §1160).
 
 Toutes s'imputent en part patronale ; leur absence faussait le coût employeur (E7). Statuts revus le 19/12/2026.
 
@@ -100,7 +100,7 @@ Toutes s'imputent en part patronale ; leur absence faussait le coût employeur (
 | Contribution au dialogue social | 0,016 % | `FAIT` (0158) |
 | Versement mobilité | taux saisi, ≥ 11 salariés | `FAIT` (0158) |
 | Formation professionnelle | 0,55 % (< 11) ; 1 % (≥ 11) | `FAIT` (0158) |
-| CPF-CDD | 1 % du brut des CDD | `ABSENT` |
+| CPF-CDD | 1 % du brut des CDD | `FAIT` (19/12/2026, L6331-6, depuis 2022 ; hors saisonnier, CUI, professionnalisation) |
 | Taxe d'apprentissage | part principale + solde (E6) ; contribution supplémentaire à partir de 250 | `FAIT` (0158), sauf la contribution supplémentaire |
 | Participation à l'effort de construction | 0,45 %, ≥ 50 salariés | `FAIT` (0158) |
 | Forfait social sur la prévoyance | 8 % des contributions patronales de prévoyance et de santé, ≥ 11 salariés | `FAIT` (0158) ; la participation du CSE à la prévoyance y entre (cas 32) : non saisissable |
@@ -248,7 +248,7 @@ Reste à faire :
 | Règle | Cas | Statut |
 |---|---|---|
 | **Mandataire social** assimilé salarié (gérant minoritaire de SARL, président de SAS) : ni chômage ni AGS ni réduction générale ; liste exacte des contributions dues **à établir sur le BOSS** (le recueil exclut le versement mobilité : à vérifier) | 33 | `ABSENT` |
-| CDD : CPF-CDD, précarité (lot H) | 7, 23, 25, 26, 31 | `ABSENT` |
+| CDD : CPF-CDD, précarité (lot H) | 7, 23, 25, 26, 31 | `FAIT` (19/12/2026, `calculs/cdd.rs` : CDD et cas de recours dans les Paramètres, ligne « Fin de CDD » du menu « + », L1243-8 à L1243-10 ; indemnité compensatrice de congés non calculée dans le bulletin mensuel, régime social de l'indemnité non relu au BOSS) |
 | Grève : retenue sans motif sur le bulletin (mention interdite) | 35 | `FAIT` (19/12/2026 : type d'absence « Grève », retenue sèche comme le sans solde, libellé « absence non rémunérée », R3243-4 lu ; aucune acquisition de congés) |
 | Remise sur les produits de l'entreprise : tolérance de 30 % ; au-delà, **toute** la remise devient avantage en nature | 9 | `ABSENT` |
 

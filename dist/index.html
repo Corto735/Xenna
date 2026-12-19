@@ -4368,7 +4368,7 @@
     .bn-conv.err { color: var(--orange); }
   </style>
   <script src="/altcha.min.js" async defer type="module"></script>
-  <script type="module" crossorigin src="/assets/index-CYKKGDUY.js"></script>
+  <script type="module" crossorigin src="/assets/index-Cu3kjdlf.js"></script>
 </head>
 <body>
   <noscript><p style="padding:1rem;color:#d8dde6">Paye ton bulletin est un simulateur de bulletin de paie : il a besoin de JavaScript. Sans lui, vous pouvez consulter les <a href="/taux">taux de cotisations et le SMIC</a>, la <a href="/veille">veille des barèmes</a> et la <a href="/methode">méthode</a>.</p></noscript>
@@ -4984,6 +4984,26 @@
               <option value="gm">Guyane, Mayotte</option>
             </select>
           </div>
+          <div class="duree-row" title="Contrat à durée déterminée (France privé) : contribution CPF-CDD de 1 % de la rémunération (C. trav. L6331-6, depuis 2022), hors saisonniers et contrats d'alternance. L'indemnité de fin de contrat se saisit le dernier mois par la ligne « Fin de CDD » du menu « + ».">
+            <label for="d-contrat">Contrat</label>
+            <select id="d-contrat" onchange="syncParam('contrat', this.value)" class="etp-sel" style="flex:1">
+              <option value="">CDI</option>
+              <option value="cdd">CDD</option>
+            </select>
+          </div>
+          <div class="duree-row" id="d-cdd-motif-row" hidden title="Cas de recours du CDD (C. trav. L1242-2 et L1242-3). Il décide de la contribution CPF-CDD (non due pour un saisonnier, un contrat aidé ou de professionnalisation) et de l'indemnité de fin de contrat (non due pour un saisonnier, un contrat d'usage, aidé, de professionnalisation ou de L1242-3, sauf accord plus favorable : L1243-10).">
+            <label for="d-cdd-motif">Cas de recours</label>
+            <select id="d-cdd-motif" onchange="syncParam('cdd-motif', this.value)" class="etp-sel" style="flex:1">
+              <option value="">— non précisé —</option>
+              <option value="remplacement">Remplacement d'un salarié absent</option>
+              <option value="accroissement">Accroissement temporaire d'activité</option>
+              <option value="saisonnier">Emploi saisonnier</option>
+              <option value="usage">CDD d'usage</option>
+              <option value="cui">Contrat aidé (CUI, parcours emploi compétences)</option>
+              <option value="professionnalisation">Contrat de professionnalisation</option>
+              <option value="l1242_3">Autre cas de L1242-3 (formation, recherche, reconversion)</option>
+            </select>
+          </div>
           <div class="duree-row">
             <label title="CDD ou contrat de mission dont le terme initial n'excède pas deux mois, dans les deux premiers mois d'embauche : abattement d'un demi-SMIC sur l'assiette du PAS au taux par défaut (art. 204 H, III-1-d CGI).">Contrat court (≤ 2 mois)</label>
             <input type="checkbox" id="d-contrat-court" onchange="syncParam('contrat-court', this.checked)" />
@@ -5525,6 +5545,26 @@
                 <option value="metropole">Métropole ou hors de France</option>
                 <option value="grm">Guadeloupe, Martinique, La Réunion</option>
                 <option value="gm">Guyane, Mayotte</option>
+              </select>
+            </div>
+            <div class="duree-row" title="Contrat à durée déterminée (France privé) : contribution CPF-CDD de 1 % de la rémunération (C. trav. L6331-6, depuis 2022), hors saisonniers et contrats d'alternance. L'indemnité de fin de contrat se saisit le dernier mois par la ligne « Fin de CDD » du menu « + ».">
+              <label for="m-contrat">Contrat</label>
+              <select id="m-contrat" onchange="syncParam('contrat', this.value)" class="etp-sel" style="flex:1">
+                <option value="">CDI</option>
+                <option value="cdd">CDD</option>
+              </select>
+            </div>
+            <div class="duree-row" id="m-cdd-motif-row" hidden title="Cas de recours du CDD (C. trav. L1242-2 et L1242-3). Il décide de la contribution CPF-CDD (non due pour un saisonnier, un contrat aidé ou de professionnalisation) et de l'indemnité de fin de contrat (non due pour un saisonnier, un contrat d'usage, aidé, de professionnalisation ou de L1242-3, sauf accord plus favorable : L1243-10).">
+              <label for="m-cdd-motif">Cas de recours</label>
+              <select id="m-cdd-motif" onchange="syncParam('cdd-motif', this.value)" class="etp-sel" style="flex:1">
+                <option value="">— non précisé —</option>
+                <option value="remplacement">Remplacement d'un salarié absent</option>
+                <option value="accroissement">Accroissement temporaire d'activité</option>
+                <option value="saisonnier">Emploi saisonnier</option>
+                <option value="usage">CDD d'usage</option>
+                <option value="cui">Contrat aidé (CUI, parcours emploi compétences)</option>
+                <option value="professionnalisation">Contrat de professionnalisation</option>
+                <option value="l1242_3">Autre cas de L1242-3 (formation, recherche, reconversion)</option>
               </select>
             </div>
             <div class="duree-row">

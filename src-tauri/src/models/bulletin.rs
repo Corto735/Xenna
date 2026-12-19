@@ -314,6 +314,14 @@ pub struct Salarie {
     /// coefficient de la réduction générale × 100/90 (BOSS RGDU §410-430).
     #[serde(default)]
     pub caisse_conges: bool,
+    /// Contrat à durée déterminée (Paramètres) : None = CDI. France privé
+    /// (crate::calculs::cdd) : contribution CPF-CDD, indemnité de fin de contrat.
+    #[serde(default)]
+    pub cdd: Option<crate::calculs::cdd::Cdd>,
+    /// Fin du CDD dans le mois (ligne du menu « + ») ; le moteur y rend
+    /// l'indemnité de fin de contrat (`resultat`).
+    #[serde(default)]
+    pub fin_cdd: Option<crate::calculs::cdd::FinCdd>,
     /// Convention collective appliquée (code IDCC sur 4 chiffres, ex. "0016").
     /// None = aucune (régime légal). France privé uniquement.
     #[serde(default)]

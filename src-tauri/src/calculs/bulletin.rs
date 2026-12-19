@@ -129,6 +129,7 @@ pub fn generer_bulletin(mut salarie: Salarie, ctx: &ContextPaie, absence: Option
             bulletin.alertes.extend(super::alertes::forfait_absence(a, ctx.date_paie, bulletin.salarie.alsace_moselle));
         }
         bulletin.alertes.extend(super::alertes::caisse_conges(&bulletin.salarie, bulletin.conges.is_some(), ctx.date_paie));
+        bulletin.alertes.extend(super::alertes::cdd(&bulletin.salarie, ctx.date_paie));
     } else if bulletin.salarie.pays != Pays::FonctionPublique {
         bulletin.alertes.extend(super::alertes::lignes_sans_montant(&bulletin.cotisations));
     }
@@ -278,6 +279,28 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     let ijss_brut = absence_res.as_ref().map(|r| r.ijss_brut).unwrap_or(Decimal::ZERO);
     let ijss_net = absence_res.as_ref().map(|r| r.ijss_net).unwrap_or(Decimal::ZERO);
 
+    // Fin de CDD (L1243-8) : indemnité de 10 % (6 % par accord, L1243-9) de la
+    // rémunération brute versée pendant tout le contrat, celle du mois
+    // comprise, hors IJSS (versées par la caisse) et hors part des
+    // titres-restaurant réintégrée. « Complément de salaire » : elle entre
+    // dans l'assiette des cotisations et le net imposable.
+    let mut fin_cdd = salarie.fin_cdd.clone();
+    let mut montant_precarite = Decimal::ZERO;
+    if let Some(f) = fin_cdd.as_mut() {
+        let mut r = super::cdd::ResultatFin::default();
+        match salarie.cdd.as_ref().filter(|_| !salarie.esat) {
+            None => r.sans_cdd = true,
+            Some(c) => {
+                r.non_due = super::cdd::non_due(c, f).map(Into::into);
+                let excedent_titres = titres.excedent.as_ref().map_or(Decimal::ZERO, |l| l.montant);
+                r.precarite = super::cdd::precarite(c, f, assiette_ref - ijss_brut - excedent_titres);
+                montant_precarite = r.precarite.as_ref().map_or(Decimal::ZERO, |p| p.montant);
+            }
+        }
+        f.resultat = Some(r);
+    }
+    let assiette_ref = assiette_ref + montant_precarite;
+
     // Ajustement du net (garantie du net) : les IJSS brutes déduites du brut
     // échappent aux cotisations salariales → sans correction, le salarié
     // percevrait un net supérieur au bulletin de référence. On retient donc en
@@ -399,7 +422,7 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
         frais_professionnels,
         avantages_nature, pas: None, droits: None, alertes: Vec::new(), evolutions: Vec::new(),
         apres_net: titres.retenue.into_iter().collect(), assiettes,
-        salarie: salarie_saisi,
+        salarie: Salarie { fin_cdd, ..salarie_saisi },
     }
 }
 

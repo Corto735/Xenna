@@ -71,7 +71,7 @@ fn salarie(brut: &str, statut: Statut, effectif: &str) -> Salarie {
         us_state: None,
         inde_regime: None,
         emirati_national: None,
-        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, ratio_smic_rg: None, caisse_conges: false, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
+        taux_at: None, taux_vm: None, mutuelle: None, prevoyance: None, elements: Vec::new(), sans_complement_smic: false, csg_sans_abattement: rust_decimal::Decimal::ZERO, ratio_smic_rg: None, caisse_conges: false, cdd: None, fin_cdd: None, apres_net: None, releve_heures: None, feries_travailles: Vec::new(), forfait_jours: None, astreinte: None, amenagement: None, solidarite: None, commission_bareme: None,
     }
 }
 
@@ -678,10 +678,82 @@ async fn chaque_cotisation_francaise_a_son_anecdote() {
     verifier(&generer_bulletin(esat, &ctx, None));
     let mut hors_am = salarie("2600", Statut::NonCadre, "60");
     hors_am.alsace_moselle = false;
+    hors_am.cdd = Some(Default::default());
     verifier(&generer_bulletin(hors_am, &ctx, None));
     let mut fpt = salarie("2800", Statut::NonCadre, "60");
     fpt.pays = Pays::FonctionPublique;
     verifier(&generer_bulletin(fpt, &ctx, None));
     assert!(manquants.is_empty(), "sans anecdote : {manquants:?}");
+    nettoyer(&path);
+}
+
+/// CDD : contribution CPF-CDD de 1 % (L6331-6, depuis 2022) et indemnité de
+/// fin de contrat de 10 % de la rémunération totale (L1243-8), comptée dans le
+/// brut, donc cotisée et imposable ; cas où elle n'est pas due (L1243-10).
+#[tokio::test]
+async fn cdd_contribution_cpf_et_indemnite_de_fin() {
+    use xenna_paie_lib::calculs::cdd::{Cdd, FinCdd};
+    let (pool, path) = base_test().await;
+    let ctx = ContextPaie::charger(&pool, date("2026-03-31")).await.unwrap();
+    let code = |b: &Bulletin, c: &str| b.alertes.iter().any(|a| a.code == c);
+    let cdd = |motif: &str| Some(Cdd { motif: motif.into() });
+
+    let mut s = salarie("2100", Statut::NonCadre, "20");
+    s.salaire_base = Some("2100".into());
+    let cdi = generer_bulletin(s.clone(), &ctx, None);
+    assert!(cdi.cotisations.iter().all(|l| l.code != "CPF_CDD"));
+
+    s.cdd = cdd("accroissement");
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    let l = ligne(&b, "CPF_CDD");
+    assert_eq!((l.base, l.taux_pat, l.montant_pat), (d("2100"), d("0.01"), d("21.00")));
+    assert_eq!(b.brut, cdi.brut);
+
+    // Saisonnier et alternance : pas de CPF-CDD ; usage : due.
+    for (motif, due) in [("saisonnier", false), ("cui", false), ("professionnalisation", false), ("usage", true)] {
+        s.cdd = cdd(motif);
+        let b = generer_bulletin(s.clone(), &ctx, None);
+        assert_eq!(b.cotisations.iter().any(|l| l.code == "CPF_CDD"), due, "{motif}");
+    }
+    // Avant 2022 : non recouvrée avec la paie.
+    s.cdd = cdd("accroissement");
+    let ctx21 = ContextPaie::charger(&pool, date("2021-06-30")).await.unwrap();
+    let b21 = generer_bulletin(s.clone(), &ctx21, None);
+    assert!(b21.cotisations.iter().all(|l| l.code != "CPF_CDD") && code(&b21, "cdd_cpf_avant_2022"));
+
+    // Fin au terme : 10 % de (5 000 + 2 100) = 710 € dans le brut.
+    s.fin_cdd = Some(FinCdd { remuneration_anterieure: Some(d("5000")), ..Default::default() });
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    let p = b.salarie.fin_cdd.as_ref().unwrap().resultat.as_ref().unwrap().precarite.clone().expect("indemnité due");
+    assert_eq!((p.base, p.montant), (d("7100"), d("710.00")));
+    assert_eq!(b.brut, d("2810.00"));
+    assert_eq!(ligne(&b, "CPF_CDD").base, d("2810.00"));
+    assert!(b.net_imposable > cdi.net_imposable + d("500"));
+    assert!(code(&b, "cdd_ifc") && code(&b, "cdd_iccp") && !code(&b, "cdd_ifc_cumul"));
+
+    // Sans la rémunération antérieure : le seul mois, et une alerte.
+    s.fin_cdd = Some(FinCdd::default());
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    assert_eq!(b.brut, d("2310.00"));
+    assert!(code(&b, "cdd_ifc_cumul"));
+
+    // Non due : poursuite en CDI, contrat d'usage (sauf accord), faute grave.
+    for (motif, issue, alerte) in [("accroissement", "cdi", "cdd_ifc_cdi"), ("usage", "terme", "cdd_ifc_non_due"),
+                                   ("remplacement", "faute_grave", "cdd_ifc_non_due")] {
+        s.cdd = cdd(motif);
+        s.fin_cdd = Some(FinCdd { issue: issue.into(), ..Default::default() });
+        let b = generer_bulletin(s.clone(), &ctx, None);
+        assert_eq!(b.brut, d("2100"), "{motif} {issue}");
+        assert!(code(&b, alerte), "{motif} {issue}");
+    }
+    s.fin_cdd = Some(FinCdd { issue: "terme".into(), due_par_accord: true, ..Default::default() });
+    s.cdd = cdd("usage");
+    assert_eq!(generer_bulletin(s.clone(), &ctx, None).brut, d("2310.00"));
+
+    // Fin de CDD saisie sur un CDI : rien, et une alerte.
+    s.cdd = None;
+    let b = generer_bulletin(s, &ctx, None);
+    assert_eq!(b.brut, d("2100"));
+    assert!(code(&b, "cdd_fin_sans_cdd"));
     nettoyer(&path);
 }

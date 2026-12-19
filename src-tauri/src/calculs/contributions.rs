@@ -105,6 +105,21 @@ pub fn contributions_patronales(
             "C. trav. art. L6131-2", ctx));
     }
 
+    // Contribution CPF-CDD : 1 % du revenu d'activité d'un CDD (L6331-6),
+    // hors saisonniers et contrats d'alternance (crate::calculs::cdd).
+    if salarie.cdd.as_ref().is_some_and(super::cdd::cpf_cdd_due) {
+        let t = ctx.taux_pat("CPF_CDD");
+        if t > Decimal::ZERO {
+            l.push(ligne("CPF_CDD", ctx.libelle("CPF_CDD", "Contribution CPF-CDD"), brut, t,
+                ctx.expl("CPF_CDD", "Contribution CPF-CDD : 1 % de la rémunération soumise à cotisations des \
+                    salariés en contrat à durée déterminée, versée à France compétences pour financer le compte \
+                    personnel de formation. Les contrats saisonniers et les contrats de formation ou \
+                    d'alternance (contrat d'accompagnement dans l'emploi, apprentissage, \
+                    professionnalisation) en sont exclus."),
+                "C. trav. art. L6331-6", ctx));
+        }
+    }
+
     // Taxe d'apprentissage : part principale et solde, ou taux local en Alsace-Moselle.
     let expl_ta = ctx.expl("TAXE_APPRENTISSAGE", "Taxe d'apprentissage : 0,68 % de la masse salariale, \
         dont une part principale (0,59 %) qui finance l'apprentissage et un solde (0,09 %) que \

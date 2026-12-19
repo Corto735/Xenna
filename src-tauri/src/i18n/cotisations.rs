@@ -140,6 +140,14 @@ pub fn t_libelle(code: &str, lang: &str) -> Option<&'static str> {
             "es" => "Contribución al diálogo social",
             _ => return None,
         },
+        "CPF_CDD" => match lang {
+            "en" => "CPF-CDD contribution (fixed-term contracts)",
+            "de" => "CPF-CDD-Beitrag (befristete Verträge)",
+            "nl" => "CPF-CDD-bijdrage (tijdelijke contracten)",
+            "it" => "Contributo CPF-CDD (contratti a termine)",
+            "es" => "Contribución CPF-CDD (contratos temporales)",
+            _ => return None,
+        },
         "FORMATION_PROF" => match lang {
             "en" => "Vocational training contribution",
             "de" => "Beitrag zur beruflichen Weiterbildung",
@@ -784,6 +792,14 @@ pub fn t_explication(key: &str, lang: &str) -> Option<&'static str> {
             "nl" => "Bijdrage aan het paritaire fonds dat vakbonden en werkgeversorganisaties financiert, ingevoerd in 2015.",
             "it" => "Contributo al fondo paritetico che finanzia i sindacati dei lavoratori e le organizzazioni dei datori di lavoro, creato nel 2015.",
             "es" => "Contribución al fondo paritario que financia los sindicatos de trabajadores y las organizaciones empresariales, creada en 2015.",
+            _ => return None,
+        },
+        "CPF_CDD" => match lang {
+            "en" => "CPF-CDD contribution: 1% of the pay subject to contributions of employees on fixed-term contracts, paid to France compétences to fund the personal training account. Seasonal contracts and training or work-study contracts (employment support contract, apprenticeship, professionalisation) are excluded.",
+            "de" => "CPF-CDD-Beitrag: 1 % des beitragspflichtigen Entgelts von Beschäftigten mit befristetem Vertrag, an France compétences gezahlt zur Finanzierung des persönlichen Weiterbildungskontos. Saisonverträge sowie Ausbildungs- oder duale Verträge (Beschäftigungsförderungsvertrag, Lehre, Professionalisierung) sind ausgenommen.",
+            "nl" => "CPF-CDD-bijdrage: 1% van het aan premies onderworpen loon van werknemers met een tijdelijk contract, betaald aan France compétences ter financiering van de persoonlijke opleidingsrekening. Seizoenscontracten en opleidings- of duale contracten (begeleidingscontract naar werk, leercontract, professionaliseringscontract) zijn uitgesloten.",
+            "it" => "Contributo CPF-CDD: 1% della retribuzione soggetta a contributi dei dipendenti a tempo determinato, versato a France compétences per finanziare il conto personale di formazione. Sono esclusi i contratti stagionali e quelli di formazione o alternanza (contratto di accompagnamento al lavoro, apprendistato, professionalizzazione).",
+            "es" => "Contribución CPF-CDD: 1 % de la remuneración sujeta a cotizaciones de los asalariados con contrato temporal, abonada a France compétences para financiar la cuenta personal de formación. Quedan excluidos los contratos de temporada y los de formación o alternancia (contrato de acompañamiento en el empleo, aprendizaje, profesionalización).",
             _ => return None,
         },
         "FORMATION_PROF" => match lang {

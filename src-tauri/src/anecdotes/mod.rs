@@ -65,6 +65,7 @@ pub fn anecdote(code: &str, lang: &str) -> Option<&'static str> {
         "FPT_CSA" => "CSA",
         "FPT_MALADIE" => "SS_MALADIE",
         "FORMATION_PROF_MOINS11" => "FORMATION_PROF",
+        "CPF_CDD" => "FORMATION_PROF",
         "TAXE_APPRENTISSAGE_SOLDE" | "TAXE_APPRENTISSAGE_AM" => "TAXE_APPRENTISSAGE",
         "PREVOYANCE_CONV_T2" => "PREVOYANCE_CONV",
         "ESAT_COMPENSATION" => "ESAT_AIDE_POSTE",
