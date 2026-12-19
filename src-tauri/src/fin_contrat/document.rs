@@ -156,6 +156,15 @@ fn solde_de_tout_compte(sal: &SalarieGaab, motif: Motif, e: &Employeur, s: &Sold
         },
         eur(s.salaire_mois),
     )];
+    if let Some(t) = s.treizieme {
+        elements.push((
+            format!(
+                "13e mois au prorata : {} € × {} jours de présence du {} au {} ÷ {} jours",
+                euros(t.annuel), t.jours, date_longue(t.debut), date_longue(s.sortie), t.jours_annee,
+            ),
+            eur(t.montant),
+        ));
+    }
     if let Some((precarite, base)) = s.precarite {
         elements.push((
             format!(

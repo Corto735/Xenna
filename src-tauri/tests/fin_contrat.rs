@@ -187,3 +187,29 @@ async fn csg_sans_abattement_dans_le_moteur() {
     assert_eq!(csg.base, d("4947.50"));
     nettoyer(&path);
 }
+
+/// 13e mois au prorata (choix de l'utilisateur, loi muette) : démission au
+/// 30/04/2026, 13e de 1 995 € → 1 995 × 120 jours (1er janvier – 30 avril)
+/// ÷ 365 = 655,89 €, ajouté au brut, hors du 1/10e. Embauche en cours
+/// d'année : prorata depuis l'embauche. Fin de CDD : dans la précarité.
+#[tokio::test]
+async fn treizieme_mois_au_prorata() {
+    let s = salarie("1985-03-01", "2020-01-06", "15");
+    let sans = solde(&s, Motif::Demission, "2026-04-30", Options::default()).await.unwrap();
+    let opt = || Options { treizieme: Some(d("1995")), ..Default::default() };
+    let r = solde(&s, Motif::Demission, "2026-04-30", opt()).await.unwrap();
+    let t = r.treizieme.unwrap();
+    assert_eq!((t.jours, t.jours_annee, t.montant), (120, 365, d("655.89")));
+    assert_eq!(r.brut_total - sans.brut_total, d("655.89"));
+    assert_eq!(r.conges.dixieme, sans.conges.dixieme);
+    assert!(r.hypotheses.iter().any(|h| h.contains("13e mois au prorata")));
+
+    let s = salarie("1990-05-05", "2026-03-01", "15");
+    let r = solde(&s, Motif::FinCdd, "2026-06-30", opt()).await.unwrap();
+    let t = r.treizieme.unwrap();
+    assert_eq!(t.jours, 122);
+    let (prec, base) = r.precarite.unwrap();
+    let sans = solde(&s, Motif::FinCdd, "2026-06-30", Options::default()).await.unwrap();
+    assert_eq!(base - sans.precarite.unwrap().1, t.montant);
+    assert!(prec > sans.precarite.unwrap().0);
+}

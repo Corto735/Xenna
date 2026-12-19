@@ -155,6 +155,7 @@ pub async fn generer_fin_contrat_pdf(
     preavis: Option<crate::fin_contrat::Preavis>,
     prorata: Option<crate::fin_contrat::Prorata>,
     indemnite_versee: Option<String>,
+    treizieme: Option<String>,
 ) -> Result<crate::contrat::ReponsePdf, String> {
     let date = NaiveDate::parse_from_str(&date_sortie, "%Y-%m-%d")
         .map_err(|_| format!("Date invalide : '{date_sortie}' (format attendu : YYYY-MM-DD)"))?;
@@ -166,6 +167,7 @@ pub async fn generer_fin_contrat_pdf(
         preavis: preavis.unwrap_or_default(),
         prorata: prorata.unwrap_or_default(),
         indemnite_versee,
+        treizieme,
     };
     let (pdf_base64, pages) = crate::fin_contrat::generer_base64(&req, &ctx)?;
     Ok(crate::contrat::ReponsePdf { pdf_base64, pages })

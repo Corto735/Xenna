@@ -153,6 +153,20 @@ pub struct Options {
     /// Indemnité de rupture effectivement versée, si elle dépasse le minimum
     /// légal (indemnité négociée ou conventionnelle).
     pub indemnite_versee: Option<Decimal>,
+    /// Montant annuel du 13e mois, s'il est dû au prorata en cas de départ
+    /// (convention, contrat ou usage : la loi ne le prévoit pas).
+    pub treizieme: Option<Decimal>,
+}
+
+/// 13e mois au prorata des jours calendaires de présence dans l'année civile
+/// de la sortie (choix de l'utilisateur, la loi étant muette).
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Treizieme {
+    pub annuel: Decimal,
+    pub debut: NaiveDate,
+    pub jours: u32,
+    pub jours_annee: u32,
+    pub montant: Decimal,
 }
 
 /// Le salarié tel que Gaabrielle le décrit (`GAAB_EMPLOYES`).
@@ -247,6 +261,7 @@ pub struct Solde {
     pub prorata: Prorata,
     /// Indemnité de fin de CDD (précarité) et la rémunération dont elle est le dixième.
     pub precarite: Option<(Decimal, Decimal)>,
+    pub treizieme: Option<Treizieme>,
     pub conges: Conges,
     pub indemnite: Option<Indemnite>,
     pub preavis: String,
@@ -502,13 +517,32 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
         hypotheses.push("Plafond de la sécurité sociale du dernier mois NON réduit pour la sortie en cours de mois : la règle de prorata (BOSS) n'a pas pu être relue.".into());
     }
 
+    // ── 13e mois au prorata ─────────────────────────────────────────────────
+    // Aucune règle légale : le prorata et sa méthode relèvent de la
+    // convention, du contrat ou de l'usage. Méthode choisie par l'utilisateur :
+    // jours calendaires de présence dans l'année civile ÷ jours de l'année.
+    let treizieme = opt.treizieme.filter(|a| *a > Decimal::ZERO).map(|annuel| {
+        let debut = NaiveDate::from_ymd_opt(sortie.year(), 1, 1).expect("1er janvier").max(embauche);
+        let jours = (sortie - debut).num_days() as u32 + 1;
+        let jours_annee = if NaiveDate::from_ymd_opt(sortie.year(), 2, 29).is_some() { 366 } else { 365 };
+        let montant = arrondi(annuel * Decimal::from(jours) / Decimal::from(jours_annee));
+        Treizieme { annuel, debut, jours, jours_annee, montant }
+    });
+    if treizieme.is_some() {
+        hypotheses.push("13e mois au prorata des jours calendaires de présence dans l'année civile de la sortie, sur les jours de l'année : la loi ne prévoit rien, le droit au prorata et sa méthode relèvent de la convention collective, du contrat ou de l'usage (méthode choisie à l'écran). 13e mois réputé couvrir l'année civile et non encore versé ; soumis comme du salaire ; exclu de l'assiette du 1/10e des congés, comme dans le bulletin du mois.".into());
+    }
+    let treizieme_montant = treizieme.map_or(Decimal::ZERO, |t| t.montant);
+
     // ── Indemnité de fin de CDD (précarité) ─────────────────────────────────
     let precarite = if motif == Motif::FinCdd {
         let (m, j) = duree(embauche, lendemain);
         if m > 18 || (m == 18 && j > 0) {
             return Err("Fin de CDD : la durée totale d'un CDD ne peut excéder 18 mois, renouvellements compris, hors accord de branche et cas à 9 ou 24 mois (art. L1242-8-1). Choisissez un salarié embauché depuis moins de 18 mois (+1).".into());
         }
-        let remuneration = arrondi(brut_sur(embauche, sortie, mensuel, methode));
+        let remuneration = arrondi(brut_sur(embauche, sortie, mensuel, methode)) + treizieme_montant;
+        if treizieme.is_some() {
+            hypotheses.push("Assiette de la précarité : le 13e mois proratisé y entre (rémunération brute totale, art. L1243-8) ; un 13e mois versé une année précédente du contrat n'y est pas compté.".into());
+        }
         hypotheses.push("Indemnité de fin de contrat au taux légal de 10 % (art. L1243-8) : aucun des cas de l'article L1243-10 où elle n'est pas due, pas de convention collective qui la limite à 6 % (service-public F40). Complément de salaire figurant sur le bulletin (L1243-8), elle est traitée comme du salaire ; son régime social et fiscal n'a pas pu être relu.".into());
         Some((arrondi(remuneration / dec!(10)), remuneration))
     } else {
@@ -686,7 +720,7 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
     // d'impôt au-delà de 2 PASS) : à retirer de la base du prélèvement.
     let non_imposable = indemnite.as_ref().map_or(Decimal::ZERO, |i| (i.exoneree_impot - i.exoneree_cotisations).max(Decimal::ZERO));
     let precarite_montant = precarite.map_or(Decimal::ZERO, |p| p.0);
-    let brut_soumis = salaire_mois + conges.indemnite + precarite_montant + indem_cot;
+    let brut_soumis = salaire_mois + conges.indemnite + precarite_montant + treizieme_montant + indem_cot;
     let mut salarie: Salarie = serde_json::from_value(serde_json::json!({
         "nom": s.nom,
         "prenom": s.prenom,
@@ -738,6 +772,7 @@ pub fn calculer(s: &SalarieGaab, motif: Motif, sortie_iso: &str, opt: &Options, 
         jours_mois,
         prorata: methode,
         precarite,
+        treizieme,
         conges,
         brut_total: brut_soumis + indem_exo,
         indemnite,

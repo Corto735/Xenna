@@ -513,8 +513,9 @@ Six motifs (licenciement, rupture conventionnelle, démission, fin de CDD, dépa
 volontaire et mise à la retraite) et trois sélecteurs à côté du bouton : préavis
 effectué ou non (dispense de l'employeur : indemnité compensatrice), méthode de
 prorata d'un mois incomplet (jours calendaires, ouvrés, ouvrables, hors fêtes
-légales de L3133-1), indemnité négociée au-delà du minimum légal. Un champ sans
-objet pour le motif est caché et n'est pas envoyé.
+légales de L3133-1), indemnité négociée au-delà du minimum légal, montant annuel du 13e mois (proratisé en
+jours calendaires de présence dans l'année civile, méthode choisie par l'utilisateur, la
+loi étant muette). Un champ sans objet pour le motif est caché et n'est pas envoyé.
 
 1. **Tout vit côté Rust** (`calcul.rs`, `document.rs`, `mise_en_page.rs`), à
    l'inverse du contrat : ce sont des calculs de droit, et le net vient de

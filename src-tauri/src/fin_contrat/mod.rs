@@ -38,6 +38,9 @@ pub struct FinContratReq {
     /// Indemnité de rupture versée au-delà du minimum légal, en euros.
     #[serde(default, rename = "indemniteVersee")]
     pub indemnite_versee: Option<String>,
+    /// Montant annuel du 13e mois dû au prorata, en euros.
+    #[serde(default)]
+    pub treizieme: Option<String>,
 }
 
 impl FinContratReq {
@@ -53,7 +56,18 @@ impl FinContratReq {
                 Some(v.round_dp(2))
             }
         };
-        Ok(Options { preavis: self.preavis, prorata: self.prorata, indemnite_versee })
+        let treizieme = match self.treizieme.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(t) => {
+                let v: rust_decimal::Decimal = t.replace(',', ".").replace(' ', "").parse()
+                    .map_err(|_| format!("13e mois invalide : « {t} »."))?;
+                if v < rust_decimal::Decimal::ZERO || v > rust_decimal_macros::dec!(1000000) {
+                    return Err("13e mois hors limites (0 à 1 000 000 €).".into());
+                }
+                Some(v.round_dp(2))
+            }
+        };
+        Ok(Options { preavis: self.preavis, prorata: self.prorata, indemnite_versee, treizieme })
     }
 }
 
@@ -91,6 +105,7 @@ mod tests {
             jours_mois: 31,
             prorata: calcul::Prorata::Calendaires,
             precarite: None,
+            treizieme: None,
             conges: calcul::Conges {
                 debut_periode: d("2026-06-01"),
                 jours: 18,

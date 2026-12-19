@@ -129,7 +129,7 @@ Aujourd'hui le moteur reçoit un brut et un salaire de base. Or chaque assiette 
 | **Dixième des congés payés** | Inclut base, heures supp., primes de rendement individuel, ancienneté (selon accord) ; exclut 13e mois et primes annuelles qui rémunèrent indistinctement travail et congés | 5, 13, 21, 31 | `FAIT` (12 × éléments admis, salaire constant) |
 | Maintien de salaire des CP | peut exclure les commissions (selon accord) | 21 | `ABSENT` |
 | Commission à **barème progressif** par tranches de chiffre d'affaires | calcul pédagogique sur le modèle des tranches | 2 | `ABSENT` |
-| 13e mois proratisé au départ | selon contrat ou CCN ; le recueil prend 13e × mois de présence ÷ 12 | 28 | `ABSENT` |
+| 13e mois proratisé au départ | selon contrat ou CCN ; le recueil prend 13e × mois de présence ÷ 12 | 28 | `FAIT` (19/12/2026, −1 : montant annuel saisi, × jours calendaires de présence dans l'année civile ÷ jours de l'année — méthode choisie par l'utilisateur, la loi étant muette ; soumis comme du salaire, hors du 1/10e, dans l'assiette de la précarité). Bulletin du mois : la ligne « 13e mois » prend le montant saisi |
 
 Modèle proposé : `ElementRemuneration { code, libelle, montant, nature }`, où `nature` décide des inclusions par défaut (`Base`, `PrimeIndividuelle`, `PrimeCollective`, `Anciennete`, `ConditionsTravail`, `Annuelle`, `Exceptionnelle`, `Commission`, `AvantageNature`…). Un réglage d'entreprise peut forcer une inclusion (cas 13 : « l'entreprise retient l'ancienneté »). Le panneau f(x) de chaque assiette dit quels éléments il a pris et pourquoi.
 

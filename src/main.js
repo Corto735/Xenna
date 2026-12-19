@@ -8018,6 +8018,7 @@ window.gaabFinContrat = async function () {
       preavis: champ('gaab-fin-preavis') || 'effectue',
       prorata: champ('gaab-fin-prorata') || 'calendaires',
       indemniteVersee: champ('gaab-fin-indemnite').trim() || null,
+      treizieme: champ('gaab-fin-treizieme').trim() || null,
       employeur: {
         raison_sociale: id.emp_raison_sociale, forme: id.emp_forme,
         adresse: id.emp_adresse_etab, ville: _gaabVille(id.emp_adresse_etab),
