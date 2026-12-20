@@ -425,11 +425,52 @@ pub fn cdd(s: &Salarie, date_paie: chrono::NaiveDate) -> Vec<Alerte> {
                 "C. trav., art. L1243-9", vec![]);
         }
     }
-    pousser("cdd_iccp", "info", "Congés non pris : indemnité compensatrice non calculée",
-        "Les congés acquis et non pris à la fin du contrat donnent droit à une indemnité compensatrice, calculée \
-         sur la rémunération du contrat, indemnité de fin de contrat comprise. Elle n'est pas ajoutée à ce \
-         bulletin : le bouton « −1 » de Gaabrielle la chiffre.".into(),
-        "C. trav., art. L3141-28 ; service-public F24661", vec![]);
+    // Indemnité compensatrice de congés payés (L1242-16, L3141-28).
+    let lc = "C. trav., art. L1242-16 et L3141-24 ; service-public F24661";
+    match (r.iccp.as_ref(), r.iccp_absente.as_deref()) {
+        (Some(i), _) => {
+            let (dix, mnt, base) = (euros(i.dixieme), euros(i.montant), euros(i.base));
+            match (i.jours_restants, i.maintien) {
+                (Some(j), Some(m)) => pousser("cdd_iccp", "info", "Indemnité compensatrice de congés payés",
+                    format!("{} jours non pris. Dixième : 1/10 de la rémunération du contrat, indemnité de fin de contrat \
+                             comprise ({base} €), au prorata des jours restants = {dix} € ; maintien : salaire mensuel ÷ {} \
+                             par jour = {} €. Le plus favorable est retenu : {mnt} €. Le salaire journalier du maintien est \
+                             une convention du simulateur ; un 13e mois ou une prime annuelle versés les mois précédents ne \
+                             doivent pas figurer dans la rémunération saisie.", fr(j), fr(i.diviseur), euros(m)),
+                    lc, vec![("jours", fr(j)), ("base", base), ("dixieme", dix), ("diviseur", fr(i.diviseur)),
+                             ("maintien", euros(m)), ("montant", mnt)]),
+                _ => pousser("cdd_iccp_dixieme", "alerte", "Indemnité de congés : aucun congé supposé pris",
+                    format!("Les jours de congés acquis ne sont pas saisis : aucun congé n'est supposé pris pendant le contrat. \
+                             L'indemnité est le dixième de la rémunération du contrat, indemnité de fin de contrat comprise \
+                             ({base} €) = {mnt} €, plancher de L1242-16, sans comparaison au maintien. Saisissez les jours \
+                             acquis et pris dans la ligne « Fin de CDD »."),
+                    lc, vec![("base", base), ("montant", mnt)]),
+            }
+            if r.arret {
+                pousser("cdd_iccp_arret", "alerte", "Arrêt de travail : assiette des congés à reconstituer",
+                    "Un arrêt de travail tombe ce mois-ci. Pour le dixième, la période d'arrêt compte comme rémunérée : \
+                     à 100 % pour un accident du travail ou une maladie professionnelle, à 80 % pour une maladie \
+                     ordinaire. Le simulateur retient le brut versé, sans cette reconstitution.".into(),
+                    "C. trav., art. L3141-24 3° et 4° ; service-public F24661", vec![]);
+            }
+        }
+        (None, Some("cdi")) => pousser("cdd_iccp_cdi", "info", "Pas d'indemnité de congés : poursuite en CDI",
+            "Le CDD se poursuit par un contrat à durée indéterminée : l'indemnité compensatrice de congés payés n'est \
+             pas versée, les congés acquis restent à prendre.".into(),
+            "C. trav., art. L1242-16", vec![]),
+        (None, Some("caisse")) => pousser("cdd_iccp_caisse", "info", "Indemnité de congés versée par la caisse",
+            "L'employeur est affilié à une caisse de congés payés : c'est la caisse qui verse l'indemnité \
+             compensatrice ; l'employeur remet au salarié un certificat de ses droits. Rien n'est ajouté au bulletin.".into(),
+            "Service-public F24661", vec![]),
+        (None, Some("solde")) => pousser("cdd_iccp_solde", "info", "Pas d'indemnité de congés : tous les jours pris",
+            "Les jours de congés acquis pendant le contrat ont tous été pris : aucune indemnité compensatrice n'est due.".into(),
+            "C. trav., art. L3141-28", vec![]),
+        (None, Some(_)) => pousser("cdd_iccp_acquis", "alerte", "Indemnité de congés non calculée",
+            "Des jours de congés pris sont saisis sans les jours acquis : la fraction non prise est inconnue. \
+             Saisissez les jours acquis pendant le contrat (2,5 jours ouvrables par mois de travail effectif).".into(),
+            "C. trav., art. L3141-3 et L3141-28", vec![]),
+        (None, None) => {}
+    }
     out
 }
 

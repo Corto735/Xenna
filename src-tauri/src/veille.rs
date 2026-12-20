@@ -79,6 +79,19 @@ pub const JOURNAL: &[MiseAJour] = &[
         date: "2026-12-19",
         pays: Pays::France,
         specificite: None,
+        objet: "Fin de CDD : indemnité compensatrice de congés payés dans le bulletin du dernier mois (L1242-16, L3141-28). Dixième de la rémunération brute du contrat, indemnité de fin de contrat comprise (service-public F24661), au prorata des jours acquis non pris, comparé au maintien du salaire (L3141-24) ; sans jours saisis, dixième de tout le contrat (plancher de L1242-16). Due quelle que soit l'issue, sauf poursuite en CDI ; versée par la caisse de congés payés quand l'employeur y est affilié. Soumise aux cotisations et à l'impôt comme le salaire",
+        taux: false,
+        sources: &[
+            "https://code.travail.gouv.fr/code-du-travail/l1242-16",
+            "https://code.travail.gouv.fr/code-du-travail/l3141-28",
+            "https://code.travail.gouv.fr/code-du-travail/l3141-24",
+            "https://www.service-public.gouv.fr/particuliers/vosdroits/F24661",
+        ],
+    },
+    MiseAJour {
+        date: "2026-12-19",
+        pays: Pays::France,
+        specificite: None,
         objet: "Contrat à durée déterminée : cas de recours dans les Paramètres (L1242-2, L1242-3). Contribution CPF-CDD de 1 % de la rémunération soumise à cotisations depuis 2022 (L6331-6), hors saisonniers, contrats aidés et de professionnalisation. Ligne « Fin de CDD » du menu « + » : indemnité de fin de contrat de 10 % de la rémunération brute totale du contrat, 6 % par accord (L1243-8, L1243-9), dans le brut du dernier mois ; non due en cas de poursuite en CDI ni dans les quatre cas de L1243-10",
         taux: false,
         sources: &[

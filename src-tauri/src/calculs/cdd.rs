@@ -29,6 +29,31 @@
 //!
 //! Non relus (rubrique « Indemnités de rupture » du BOSS) : régime social de
 //! l'indemnité, traitée comme du salaire (« complément de salaire », L1243-8).
+//!
+//! Indemnité compensatrice de congés payés (relue le 19/12/2026) :
+//! - L1242-16 : due au titulaire d'un CDD pour le travail accompli, quelle
+//!   qu'ait été la durée du contrat ; au moins le dixième de la rémunération
+//!   totale brute perçue pendant le contrat ; versée à la fin du contrat, sauf
+//!   s'il se poursuit par un CDI ;
+//! - L3141-28 : pour la fraction de congé dont le salarié n'a pas bénéficié,
+//!   déterminée d'après L3141-24 à L3141-27, quelle que soit l'origine de la
+//!   rupture ;
+//! - L3141-24 : dixième de la rémunération brute totale de la période,
+//!   proportionnellement au congé dû (I), sans être inférieur au maintien du
+//!   salaire (II) ;
+//! - L3141-3 : 2,5 jours ouvrables par mois de travail effectif ;
+//! - service-public F24661 (vérifié le 23/01/2026), onglet CDD : indemnité de
+//!   fin de contrat comprise dans l'assiette (exemple : (18 300 + 1 830) / 10),
+//!   prime de fin d'année, de bilan, intéressement et participation exclus ;
+//!   versée par la caisse de congés payés quand l'employeur y est affilié ;
+//!   soumise aux cotisations et à l'impôt comme le salaire ;
+//! - BOSS RGDU §720 (version du 01/08/2026) : indemnité compensatrice et
+//!   indemnité de fin de contrat écartées du prorata du SMIC à la sortie (le
+//!   prorata du simulateur ne les voit pas : il part du salaire de base).
+//!
+//! Hypothèse (la loi ne fixe pas le salaire journalier du maintien pour des
+//! congés qui ne seront pas pris) : salaire mensuel ÷ 26 par jour ouvrable,
+//! ÷ 21,67 par jour ouvré, comme le −1 de Gaabrielle.
 
 use rust_decimal::Decimal;
 use rust_decimal_macros::dec;
@@ -64,6 +89,16 @@ pub struct FinCdd {
     /// (L1243-10 1° : « sauf dispositions conventionnelles plus favorables »).
     #[serde(default)]
     pub due_par_accord: bool,
+    /// Jours de congés acquis pendant le contrat (2,5 ouvrables par mois,
+    /// L3141-3) ; None : non saisis.
+    #[serde(default, with = "rust_decimal::serde::str_option")]
+    pub conges_acquis: Option<Decimal>,
+    /// Jours de congés déjà pris pendant le contrat, ceux du mois compris.
+    #[serde(default, with = "rust_decimal::serde::str_option")]
+    pub conges_pris: Option<Decimal>,
+    /// Unité des jours : "ouvrables" (défaut) ou "ouvres".
+    #[serde(default)]
+    pub conges_unite: String,
     /// Rendu par le moteur.
     #[serde(default)]
     pub resultat: Option<ResultatFin>,
@@ -78,6 +113,45 @@ pub struct ResultatFin {
     pub non_due: Option<String>,
     /// La fin de CDD a été saisie sans que le contrat soit un CDD.
     pub sans_cdd: bool,
+    /// Indemnité compensatrice de congés payés, si elle est due et chiffrée.
+    #[serde(default)]
+    pub iccp: Option<Iccp>,
+    /// Pourquoi elle n'est pas sur le bulletin : "cdi" (L1242-16), "caisse"
+    /// (versée par la caisse de congés payés), "solde" (tous les jours pris),
+    /// "acquis" (jours pris saisis sans les jours acquis : rien de chiffré).
+    #[serde(default)]
+    pub iccp_absente: Option<String>,
+    /// Arrêt de travail (maladie, AT/MP) dans le mois : son salaire n'est pas
+    /// reconstitué dans l'assiette du dixième (L3141-24 3° et 4°).
+    #[serde(default)]
+    pub arret: bool,
+}
+
+/// Indemnité compensatrice de congés payés de fin de CDD.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Iccp {
+    /// Assiette du dixième : rémunération du contrat, indemnité de fin de
+    /// contrat comprise (F24661).
+    #[serde(with = "rust_decimal::serde::str")]
+    pub base: Decimal,
+    /// Jours acquis et restants (None : non saisis, tout est supposé restant).
+    #[serde(default, with = "rust_decimal::serde::str_option")]
+    pub jours_acquis: Option<Decimal>,
+    #[serde(default, with = "rust_decimal::serde::str_option")]
+    pub jours_restants: Option<Decimal>,
+    pub unite: String,
+    /// Dixième proratisé aux jours restants.
+    #[serde(with = "rust_decimal::serde::str")]
+    pub dixieme: Decimal,
+    /// Maintien : salaire mensuel ÷ diviseur × jours restants (None sans jours).
+    #[serde(default, with = "rust_decimal::serde::str_option")]
+    pub maintien: Option<Decimal>,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub diviseur: Decimal,
+    #[serde(with = "rust_decimal::serde::str")]
+    pub montant: Decimal,
+    /// "dixieme" ou "maintien".
+    pub methode: String,
 }
 
 /// Indemnité de fin de contrat du mois.
@@ -134,6 +208,42 @@ pub fn precarite(c: &Cdd, f: &FinCdd, brut_du_mois: Decimal) -> Option<Precarite
     Some(Precarite { anterieure, du_mois, base, taux, montant: (base * taux).round_dp(2) })
 }
 
+/// Indemnité compensatrice de congés payés (L1242-16, L3141-28, L3141-24).
+/// `base` : rémunération brute du contrat, indemnité de fin de contrat
+/// comprise ; `mensuel` : salaire mensuel du maintien. Rend l'indemnité, ou
+/// la raison de son absence.
+pub fn iccp(f: &FinCdd, base: Decimal, mensuel: Decimal) -> Result<Iccp, &'static str> {
+    if f.issue == "cdi" {
+        return Err("cdi");
+    }
+    let ouvres = f.conges_unite == "ouvres";
+    let (unite, diviseur) = if ouvres { ("ouvres", dec!(21.67)) } else { ("ouvrables", dec!(26)) };
+    let base = base.max(Decimal::ZERO).round_dp(2);
+    let dixieme_total = base / dec!(10);
+    let pris = f.conges_pris.unwrap_or(Decimal::ZERO).max(Decimal::ZERO);
+    let (jours_acquis, jours_restants, dixieme) = match f.conges_acquis.filter(|a| *a > Decimal::ZERO) {
+        // Rien de saisi : aucun congé supposé pris, le dixième de tout le
+        // contrat (plancher de L1242-16).
+        None if pris.is_zero() => (None, None, dixieme_total),
+        None => return Err("acquis"),
+        Some(a) => {
+            let r = (a - pris).max(Decimal::ZERO);
+            if r.is_zero() {
+                return Err("solde");
+            }
+            (Some(a), Some(r), dixieme_total * r.min(a) / a)
+        }
+    };
+    let dixieme = dixieme.round_dp(2);
+    let maintien = jours_restants.map(|r| (mensuel.max(Decimal::ZERO) / diviseur * r).round_dp(2));
+    let (montant, methode) = match maintien {
+        Some(m) if m > dixieme => (m, "maintien"),
+        _ => (dixieme, "dixieme"),
+    };
+    Ok(Iccp { base, jours_acquis, jours_restants, unite: unite.into(), dixieme, maintien, diviseur,
+              montant, methode: methode.into() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,5 +288,34 @@ mod tests {
         assert!(!cpf_cdd_due(&cdd("saisonnier")));
         assert!(!cpf_cdd_due(&cdd("cui")));
         assert!(!cpf_cdd_due(&cdd("professionnalisation")));
+    }
+
+    #[test]
+    fn iccp_dixieme_du_contrat_precarite_comprise() {
+        // F24661 : (18 300 + 1 830) / 10 = 2 013 €, rien n'est pris.
+        let i = iccp(&fin("terme"), dec!(20130), dec!(1830)).unwrap();
+        assert_eq!(i.montant, dec!(2013.00));
+        assert!(i.maintien.is_none());
+        // 25 jours ouvrables acquis, 10 pris : 15/25 du dixième contre le
+        // maintien 2 000 / 26 × 15.
+        let f = FinCdd { conges_acquis: Some(dec!(25)), conges_pris: Some(dec!(10)), ..fin("terme") };
+        let i = iccp(&f, dec!(20000), dec!(2000)).unwrap();
+        assert_eq!(i.dixieme, dec!(1200.00));
+        assert_eq!(i.maintien, Some(dec!(1153.85)));
+        assert_eq!((i.montant, i.methode.as_str()), (dec!(1200.00), "dixieme"));
+        // Salaire élevé en fin de contrat : le maintien l'emporte.
+        let i = iccp(&f, dec!(20000), dec!(2600)).unwrap();
+        assert_eq!((i.montant, i.methode.as_str()), (dec!(1500.00), "maintien"));
+    }
+
+    #[test]
+    fn iccp_absente() {
+        assert_eq!(iccp(&fin("cdi"), dec!(1000), dec!(1000)).unwrap_err(), "cdi");
+        let f = FinCdd { conges_pris: Some(dec!(3)), ..fin("terme") };
+        assert_eq!(iccp(&f, dec!(1000), dec!(1000)).unwrap_err(), "acquis");
+        let f = FinCdd { conges_acquis: Some(dec!(5)), conges_pris: Some(dec!(5)), ..fin("terme") };
+        assert_eq!(iccp(&f, dec!(1000), dec!(1000)).unwrap_err(), "solde");
+        // Faute grave : pas de précarité, mais l'indemnité de congés reste due.
+        assert!(iccp(&fin("faute_grave"), dec!(1000), dec!(1000)).is_ok());
     }
 }

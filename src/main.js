@@ -3218,7 +3218,7 @@ function buildAlertes(b) {
     solidarite_ferie: 'al.sol_ferie', solidarite_au_dela: 'al.sol_au_dela',
     mutuelle_dispense: 'al.mut_dispense', commission_bareme_invalide: 'al.com_invalide',
     commission_hors_bareme: 'al.com_hors', caisse_cp_avant_2026: 'al.caisse_avant', caisse_cp_conge: 'al.caisse_conge',
-    cdd_pro: 'al.cdd_pro', cdd_cpf_l1242_3: 'al.cdd_cpf_l1242_3', cdd_cpf_avant_2022: 'al.cdd_cpf_2022', cdd_fin_sans_cdd: 'al.cdd_sans', cdd_ifc_cdi: 'al.cdd_ifc_cdi', cdd_ifc_non_due: 'al.cdd_ifc_non', cdd_ifc: 'al.cdd_ifc', cdd_ifc_cumul: 'al.cdd_ifc_cumul', cdd_ifc_taux_reduit: 'al.cdd_ifc_six', cdd_iccp: 'al.cdd_iccp',
+    cdd_pro: 'al.cdd_pro', cdd_cpf_l1242_3: 'al.cdd_cpf_l1242_3', cdd_cpf_avant_2022: 'al.cdd_cpf_2022', cdd_fin_sans_cdd: 'al.cdd_sans', cdd_ifc_cdi: 'al.cdd_ifc_cdi', cdd_ifc_non_due: 'al.cdd_ifc_non', cdd_ifc: 'al.cdd_ifc', cdd_ifc_cumul: 'al.cdd_ifc_cumul', cdd_ifc_taux_reduit: 'al.cdd_ifc_six', cdd_iccp: 'al.cdd_iccp', cdd_iccp_dixieme: 'al.cdd_iccp_dix', cdd_iccp_arret: 'al.cdd_iccp_arret', cdd_iccp_cdi: 'al.cdd_iccp_cdi', cdd_iccp_caisse: 'al.cdd_iccp_caisse', cdd_iccp_solde: 'al.cdd_iccp_solde', cdd_iccp_acquis: 'al.cdd_iccp_acquis',
     mutuelle_regime_local: 'al.mut_rl', mutuelle_regime_local_tarif: 'al.mut_rl_tarif', mutuelle_part_employeur: 'al.mut_part_pat', mutuelle_motif_autre_emploi: 'al.mut_m_autre', mutuelle_motif_individuel: 'al.mut_m_indiv', mutuelle_motif_c2s: 'al.mut_m_c2s', mutuelle_motif_evin: 'al.mut_m_evin', mutuelle_motif_cdd_court: 'al.mut_m_cdd', mutuelle_motif_acte: 'al.mut_m_acte' };
   const phrase = (x, quoi) => {
     const k = cle[x.code];
@@ -6830,11 +6830,15 @@ function getFinCdd() {
   if (!l) return null;
   const o = l.opt || {};
   const ant = parseFloat(String(o.ant ?? '').replace(',', '.'));
+  const jours = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) && x >= 0 ? String(Math.min(x, 400)) : null; };
   return {
     issue: FIN_CDD_ISSUES.some(([v]) => v === o.issue) ? o.issue : 'terme',
     remuneration_anterieure: Number.isFinite(ant) && ant > 0 ? ant.toFixed(2) : null,
     taux_reduit: o.six === true,
     due_par_accord: o.accord === true,
+    conges_acquis: jours(o.cacq),
+    conges_pris: jours(o.cpris),
+    conges_unite: o.cuni === 'ouvres' ? 'ouvres' : 'ouvrables',
   };
 }
 function _remFinCddLineHtml(l, selOpts) {
@@ -6851,13 +6855,24 @@ function _remFinCddLineHtml(l, selOpts) {
   const chk = (k, lbl) => `<label class="rem-an-fld"><input type="checkbox"${o[k] === true ? ' checked' : ''}
       onchange="onRemAnOpt('${id}','${k}',this.checked)"> ${lbl}</label>`;
   const pct = v => (parseFloat(v) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-  const detail = (p ? `${fmt(p.base)} × ${pct(p.taux)} % = <b>${fmt(p.montant)}</b> (${fmt(p.anterieure)} les mois précédents + ${fmt(p.du_mois)} ce mois)<br>` : '')
+  const ic = f?.iccp;
+  const nb = v => parseFloat(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const jfld = (k, lbl) => `<label class="rem-an-fld">${lbl}
+      <input type="text" inputmode="decimal" maxlength="6" size="5" value="${esc(String(o[k] ?? ''))}" placeholder="—"
+      oninput="onRemAnOpt('${id}','${k}',this.value)"></label>`;
+  const unite = `<label class="rem-an-fld">en jours
+      <select class="rem-an-sel" onchange="onRemAnOpt('${id}','cuni',this.value,true)">${
+      [['ouvrables', 'ouvrables'], ['ouvres', 'ouvrés']].map(([v, t]) => `<option value="${v}"${(o.cuni || 'ouvrables') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const total = (p ? parseFloat(p.montant) : 0) + (ic ? parseFloat(ic.montant) : 0);
+  const detail = (p ? `Fin de contrat : ${fmt(p.base)} × ${pct(p.taux)} % = <b>${fmt(p.montant)}</b> (${fmt(p.anterieure)} les mois précédents + ${fmt(p.du_mois)} ce mois)<br>` : '')
+    + (ic ? `Congés non pris${ic.jours_restants ? ` (${nb(ic.jours_restants)} j)` : ''} : dixième ${fmt(ic.dixieme)}${ic.maintien ? `, maintien ${fmt(ic.maintien)}` : ''} → <b>${fmt(ic.montant)}</b><br>` : '')
     + (_params.cdd ? '' : '<b>Choisissez « CDD » dans les Paramètres.</b><br>')
-    + '<span class="rem-h-base">Indemnité de fin de contrat : 10 % de la rémunération brute totale versée pendant le contrat (C. trav. L1243-8), 6 % si un accord le prévoit avec des contreparties de formation (L1243-9). Non due en cas de poursuite en CDI, ni dans les cas de L1243-10 : contrat saisonnier, d\'usage ou aidé (sauf accord plus favorable), jeune en vacances, refus d\'un CDI équivalent, rupture anticipée à l\'initiative du salarié, faute grave, force majeure.</span>';
+    + '<span class="rem-h-base">Indemnité de fin de contrat : 10 % de la rémunération brute totale versée pendant le contrat (C. trav. L1243-8), 6 % si un accord le prévoit avec des contreparties de formation (L1243-9). Non due en cas de poursuite en CDI, ni dans les cas de L1243-10 : contrat saisonnier, d\'usage ou aidé (sauf accord plus favorable), jeune en vacances, refus d\'un CDI équivalent, rupture anticipée à l\'initiative du salarié, faute grave, force majeure.<br>Congés non pris : indemnité compensatrice due quelle que soit l\'issue, sauf poursuite en CDI (L1242-16, L3141-28) ; le plus favorable du dixième de la rémunération du contrat, indemnité de fin de contrat comprise, et du maintien du salaire (L3141-24). Jours acquis : 2,5 jours ouvrables par mois de travail effectif (L3141-3) ; jours pris : ceux du contrat, ce mois compris.</span>';
   return _remLineRow(id, `
-        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, p ? fmt(p.montant) : '') + `
+        <select class="rem-type-sel" onchange="onRemTypeChange('${id}',this.value)">${selOpts}</select>`, total ? fmt(total) : '') + `
       <div class="rem-an-opts">${issue}${ant}</div>
       <div class="rem-an-opts">${chk('six', 'taux de 6 % par accord (L1243-9)')}${chk('accord', 'due par accord malgré le cas de recours')}</div>
+      <div class="rem-an-opts">${jfld('cacq', 'Congés acquis sur le contrat')}${jfld('cpris', 'déjà pris')}${unite}</div>
       <div class="rem-h-detail" data-rl="${id}">${detail}</div>`;
 }
 

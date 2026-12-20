@@ -321,6 +321,11 @@ export function composerBulletinPdf(b, opt = {}) {
   const prec = b.salarie?.fin_cdd?.resultat?.precarite;
   if (prec) L.push({ libelle: 'Indemnité de fin de contrat', base: _m(prec.base),
                      taux: _num(Math.round(_n(prec.taux) * 1e4) / 100), a_payer: _m(prec.montant) });
+  // Indemnité compensatrice de congés payés de fin de CDD (L1242-16) : base
+  // = jours non pris quand ils sont saisis.
+  const iccp = b.salarie?.fin_cdd?.resultat?.iccp;
+  if (iccp) L.push({ libelle: 'Indemnité compensatrice de congés payés',
+                     base: iccp.jours_restants ? _num(_n(iccp.jours_restants)) : '', a_payer: _m(iccp.montant) });
   // Journée de solidarité (lot F7) : mention sans montant (L3133-8).
   if (b.salarie?.solidarite?.mention) L.push({ libelle: b.salarie.solidarite.mention });
 

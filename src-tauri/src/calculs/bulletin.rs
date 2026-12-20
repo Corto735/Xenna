@@ -284,8 +284,17 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
     // comprise, hors IJSS (versées par la caisse) et hors part des
     // titres-restaurant réintégrée. « Complément de salaire » : elle entre
     // dans l'assiette des cotisations et le net imposable.
+    //
+    // Puis l'indemnité compensatrice de congés payés (L1242-16, L3141-28) :
+    // dixième de la rémunération du contrat, indemnité de fin de contrat
+    // comprise (F24661), 13e mois et prime exceptionnelle du mois exclus
+    // (primes versées pour l'année, comme au dixième des congés pris), contre
+    // le maintien du salaire mensuel pour les jours restants. Salaire : dans
+    // l'assiette des cotisations et le net imposable (F24661). Caisse de
+    // congés payés : versée par la caisse, absente du bulletin.
     let mut fin_cdd = salarie.fin_cdd.clone();
     let mut montant_precarite = Decimal::ZERO;
+    let mut montant_iccp = Decimal::ZERO;
     if let Some(f) = fin_cdd.as_mut() {
         let mut r = super::cdd::ResultatFin::default();
         match salarie.cdd.as_ref().filter(|_| !salarie.esat) {
@@ -293,13 +302,23 @@ fn calculer_bulletin_pays(salarie: Salarie, ctx: &ContextPaie, absence: Option<&
             Some(c) => {
                 r.non_due = super::cdd::non_due(c, f).map(Into::into);
                 let excedent_titres = titres.excedent.as_ref().map_or(Decimal::ZERO, |l| l.montant);
-                r.precarite = super::cdd::precarite(c, f, assiette_ref - ijss_brut - excedent_titres);
+                let du_mois = assiette_ref - ijss_brut - excedent_titres;
+                r.precarite = super::cdd::precarite(c, f, du_mois);
                 montant_precarite = r.precarite.as_ref().map_or(Decimal::ZERO, |p| p.montant);
+                let base_cp = f.remuneration_anterieure.unwrap_or(Decimal::ZERO).max(Decimal::ZERO)
+                    + (du_mois - hors_prorata).max(Decimal::ZERO) + montant_precarite;
+                r.arret = absence_res.is_some()
+                    && absence.is_some_and(|a| !matches!(a.type_arret.as_str(), "greve" | "sans_solde"));
+                match super::cdd::iccp(f, base_cp, base_ref) {
+                    Ok(_) if salarie.caisse_conges => r.iccp_absente = Some("caisse".into()),
+                    Ok(i) => { montant_iccp = i.montant; r.iccp = Some(i); }
+                    Err(e) => r.iccp_absente = Some(e.into()),
+                }
             }
         }
         f.resultat = Some(r);
     }
-    let assiette_ref = assiette_ref + montant_precarite;
+    let assiette_ref = assiette_ref + montant_precarite + montant_iccp;
 
     // Ajustement du net (garantie du net) : les IJSS brutes déduites du brut
     // échappent aux cotisations salariales → sans correction, le salarié

@@ -248,7 +248,7 @@ Reste à faire :
 | Règle | Cas | Statut |
 |---|---|---|
 | **Mandataire social** assimilé salarié (gérant minoritaire de SARL, président de SAS) : ni chômage ni AGS ni réduction générale ; liste exacte des contributions dues **à établir sur le BOSS** (le recueil exclut le versement mobilité : à vérifier) | 33 | `ABSENT` |
-| CDD : CPF-CDD, précarité (lot H) | 7, 23, 25, 26, 31 | `FAIT` (19/12/2026, `calculs/cdd.rs` : CDD et cas de recours dans les Paramètres, ligne « Fin de CDD » du menu « + », L1243-8 à L1243-10 ; indemnité compensatrice de congés non calculée dans le bulletin mensuel, régime social de l'indemnité non relu au BOSS) |
+| CDD : CPF-CDD, précarité (lot H) | 7, 23, 25, 26, 31 | `FAIT` (19/12/2026, `calculs/cdd.rs` : CDD et cas de recours dans les Paramètres, ligne « Fin de CDD » du menu « + », L1243-8 à L1243-10 ; indemnité compensatrice de congés FAITE le 19/12/2026 dans la même ligne (L1242-16, L3141-28, F24661) ; régime social de l'indemnité de fin de contrat non relu au BOSS) |
 | Grève : retenue sans motif sur le bulletin (mention interdite) | 35 | `FAIT` (19/12/2026 : type d'absence « Grève », retenue sèche comme le sans solde, libellé « absence non rémunérée », R3243-4 lu ; aucune acquisition de congés) |
 | Remise sur les produits de l'entreprise : tolérance de 30 % ; au-delà, **toute** la remise devient avantage en nature | 9 | `ABSENT` |
 

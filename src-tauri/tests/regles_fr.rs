@@ -721,34 +721,65 @@ async fn cdd_contribution_cpf_et_indemnite_de_fin() {
     let b21 = generer_bulletin(s.clone(), &ctx21, None);
     assert!(b21.cotisations.iter().all(|l| l.code != "CPF_CDD") && code(&b21, "cdd_cpf_avant_2022"));
 
-    // Fin au terme : 10 % de (5 000 + 2 100) = 710 € dans le brut.
+    // Fin au terme : 10 % de (5 000 + 2 100) = 710 € dans le brut, puis
+    // l'indemnité de congés : 1/10 de (7 100 + 710) = 781 € (F24661).
     s.fin_cdd = Some(FinCdd { remuneration_anterieure: Some(d("5000")), ..Default::default() });
     let b = generer_bulletin(s.clone(), &ctx, None);
-    let p = b.salarie.fin_cdd.as_ref().unwrap().resultat.as_ref().unwrap().precarite.clone().expect("indemnité due");
+    let r = b.salarie.fin_cdd.as_ref().unwrap().resultat.clone().unwrap();
+    let p = r.precarite.clone().expect("indemnité due");
     assert_eq!((p.base, p.montant), (d("7100"), d("710.00")));
-    assert_eq!(b.brut, d("2810.00"));
-    assert_eq!(ligne(&b, "CPF_CDD").base, d("2810.00"));
-    assert!(b.net_imposable > cdi.net_imposable + d("500"));
-    assert!(code(&b, "cdd_ifc") && code(&b, "cdd_iccp") && !code(&b, "cdd_ifc_cumul"));
+    let i = r.iccp.clone().expect("indemnité de congés due");
+    assert_eq!((i.base, i.montant), (d("7810.00"), d("781.00")));
+    assert_eq!(b.brut, d("3591.00"));
+    assert_eq!(ligne(&b, "CPF_CDD").base, d("3591.00"));
+    assert!(b.net_imposable > cdi.net_imposable + d("1200"));
+    assert!(code(&b, "cdd_ifc") && code(&b, "cdd_iccp_dixieme") && !code(&b, "cdd_ifc_cumul"));
+
+    // Jours saisis : 7,5 acquis, 2,5 pris → 5/7,5 du dixième (520,67 €)
+    // contre le maintien 2 100 / 26 × 5 (403,85 €).
+    let jours = |acq: &str, pris: &str| FinCdd { remuneration_anterieure: Some(d("5000")),
+        conges_acquis: Some(d(acq)), conges_pris: Some(d(pris)), ..Default::default() };
+    s.fin_cdd = Some(jours("7.5", "2.5"));
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    let i = b.salarie.fin_cdd.as_ref().unwrap().resultat.as_ref().unwrap().iccp.clone().unwrap();
+    assert_eq!((i.dixieme, i.maintien, i.montant), (d("520.67"), Some(d("403.85")), d("520.67")));
+    assert_eq!(b.brut, d("3330.67"));
+    assert!(code(&b, "cdd_iccp"));
+    // Tous les jours pris : rien ; caisse de congés : versée par la caisse.
+    s.fin_cdd = Some(jours("5", "5"));
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    assert!(b.brut == d("2810.00") && code(&b, "cdd_iccp_solde"));
+    s.fin_cdd = Some(FinCdd { remuneration_anterieure: Some(d("5000")), ..Default::default() });
+    s.caisse_conges = true;
+    let b = generer_bulletin(s.clone(), &ctx, None);
+    assert!(b.brut == d("2810.00") && code(&b, "cdd_iccp_caisse"));
+    s.caisse_conges = false;
+    // Jours pris sans les jours acquis : non chiffrée, alerte.
+    s.fin_cdd = Some(FinCdd { conges_pris: Some(d("2")), ..Default::default() });
+    assert!(code(&generer_bulletin(s.clone(), &ctx, None), "cdd_iccp_acquis"));
 
     // Sans la rémunération antérieure : le seul mois, et une alerte.
+    // 2 100 + 210 de précarité + 231 de congés.
     s.fin_cdd = Some(FinCdd::default());
     let b = generer_bulletin(s.clone(), &ctx, None);
-    assert_eq!(b.brut, d("2310.00"));
+    assert_eq!(b.brut, d("2541.00"));
     assert!(code(&b, "cdd_ifc_cumul"));
 
-    // Non due : poursuite en CDI, contrat d'usage (sauf accord), faute grave.
-    for (motif, issue, alerte) in [("accroissement", "cdi", "cdd_ifc_cdi"), ("usage", "terme", "cdd_ifc_non_due"),
-                                   ("remplacement", "faute_grave", "cdd_ifc_non_due")] {
+    // Précarité non due : poursuite en CDI (ni congés : L1242-16), contrat
+    // d'usage (sauf accord), faute grave ; l'indemnité de congés reste due
+    // hors CDI (L3141-28 : quelle que soit l'origine de la rupture).
+    for (motif, issue, alerte, brut) in [("accroissement", "cdi", "cdd_iccp_cdi", "2100"),
+                                         ("usage", "terme", "cdd_ifc_non_due", "2310.00"),
+                                         ("remplacement", "faute_grave", "cdd_ifc_non_due", "2310.00")] {
         s.cdd = cdd(motif);
         s.fin_cdd = Some(FinCdd { issue: issue.into(), ..Default::default() });
         let b = generer_bulletin(s.clone(), &ctx, None);
-        assert_eq!(b.brut, d("2100"), "{motif} {issue}");
+        assert_eq!(b.brut, d(brut), "{motif} {issue}");
         assert!(code(&b, alerte), "{motif} {issue}");
     }
     s.fin_cdd = Some(FinCdd { issue: "terme".into(), due_par_accord: true, ..Default::default() });
     s.cdd = cdd("usage");
-    assert_eq!(generer_bulletin(s.clone(), &ctx, None).brut, d("2310.00"));
+    assert_eq!(generer_bulletin(s.clone(), &ctx, None).brut, d("2541.00"));
 
     // Fin de CDD saisie sur un CDI : rien, et une alerte.
     s.cdd = None;
